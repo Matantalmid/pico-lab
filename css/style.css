@@ -1100,3 +1100,18 @@ body.rf-full .page { flex: 1; min-height: 0; max-width: none; width: 100%; margi
 .qz-order li code { flex: 1 1 auto; min-width: 0; }
 .qz-opt { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .qz-k-fill .qz-opt code { white-space: pre-wrap; word-break: break-all; }
+
+/* ---------- accounts: sign in, user settings, class list ---------- */
+.user-btn { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.user-btn.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.acct-form { display: grid; gap: 10px; max-width: 460px; margin-block: 14px; }
+.acct-form h2 { margin: 0; font-size: 1.05rem; }
+.acct-form p { margin: 0; }
+.acct-me { margin-block: 14px; }
+.acct-me p { margin: 0 0 6px; }
+.acct-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.acct-msg { min-height: 1.2em; font-size: .9rem; margin: 0; }
+.acct-msg.err { color: #c62828; }
+.acct-msg.ok { color: var(--muted); }
+.acct-tip { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; padding: 8px 16px; background: var(--accent-soft); font-size: .92rem; }
+@media print { .acct-tip, .user-btn { display: none; } }
