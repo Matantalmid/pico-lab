@@ -116,9 +116,49 @@
     var stretchMat = new THREE.MeshBasicMaterial({ color: 0xf2994a, depthTest: false, transparent: true, opacity: 0.95 });
 
     var arcMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false }), rotGeos = [];
-    var dirty = true, theta = 0, focusIds = [], chainFirst = null, measurePts = [], handles = [], byId = {};
-    function hScale() { var hs = Math.max(0.7, Math.min(3, orb.r / 260)); handles.forEach(function (m) { if (!m.userData.fix) m.scale.setScalar(hs); }); }
-    function clear(group) { while (group.children.length) group.remove(group.children[0]); }
+    var dirty = true, theta = 0, focusIds = [], chainFirst = null, measurePts = [], handles = [], byId = {}, touchy = false, hoverId = null;
+    /* marks that come and go without redrawing the design: the part under the pointer, and the part that blocks a move */
+    var hoverG = new THREE.Group(), blockG = new THREE.Group();
+    scene.add(hoverG); scene.add(blockG);
+    var hoverMat = new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.75 }), groupMat = new THREE.LineBasicMaterial({ color: 0x8ab4ff, depthTest: false, transparent: true, opacity: 0.8 });
+    function hScale() { var hs = Math.max(0.7, Math.min(3, orb.r / 260)) * (touchy ? 1.6 : 1); handles.forEach(function (m) { if (!m.userData.fix) m.scale.setScalar(hs); }); }   // a finger needs bigger arrows than a mouse
+    /* empty a group. Most geometries are shared (robot-kit.js); what a part made for itself is released here */
+    function clear(group) {
+      while (group.children.length) {
+        var ch = group.children[0];
+        group.remove(ch);
+        ch.traverse(function (o) {
+          if (o.isInstancedMesh && o.dispose) o.dispose();
+          else if (o.isSprite) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+          else if (o.geometry && o.geometry.type === 'SphereGeometry') o.geometry.dispose();
+        });
+      }
+    }
+
+    /* a person 175 cm tall beside the robot, for a sense of size. Not a part of the design */
+    var person = new THREE.Group();
+    (function () {
+      var body = new THREE.MeshStandardMaterial({ color: 0x5b7c99, roughness: 0.9, transparent: true, opacity: 0.88 });
+      function limb(geo, x, y, z) { var m = new THREE.Mesh(geo, body); m.position.set(x, y, z); m.castShadow = true; person.add(m); }
+      limb(new THREE.SphereGeometry(11, 16, 12), 0, 164, 0);
+      limb(new THREE.CylinderGeometry(4, 5, 8, 10), 0, 150, 0);
+      limb(new THREE.BoxGeometry(22, 56, 40), 0, 119, 0);
+      [-1, 1].forEach(function (s) {
+        limb(new THREE.CylinderGeometry(4.5, 3.8, 62, 10), 0, 114, s * 25);
+        limb(new THREE.CylinderGeometry(7, 5, 91, 10), 0, 45.5, s * 10);
+      });
+      scene.add(person);
+    })();
+    function designBox() {
+      var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], any = false;
+      store.d.parts.forEach(function (p) { var g = store.A.G[p.id]; if (g && g.box) { any = true; for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], g.box.min[k]); hi[k] = Math.max(hi[k], g.box.max[k]); } } });
+      return any ? { lo: lo, hi: hi } : null;
+    }
+    function placePerson() {
+      var b = designBox();
+      person.visible = !!store.person;
+      person.position.set(b ? (b.lo[0] + b.hi[0]) / 2 : 0, 0, b ? b.hi[2] + 45 : 110);
+    }
 
     /* ---------- drawing the design ---------- */
     function boxFor(g, A) {
@@ -127,13 +167,20 @@
       if (g.c) return { min: g.c.map(function (v) { return v - 3; }), max: g.c.map(function (v) { return v + 3; }) };
       return null;
     }
-    function outline(g, material) {
+    function outline(g, material, group) {
       var b = boxFor(g, store.A);
       if (!b) return;
       var l = new THREE.LineSegments(edgeGeo, material);
       l.position.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
       l.scale.set(b.max[0] - b.min[0] + 0.5, b.max[1] - b.min[1] + 0.5, b.max[2] - b.min[2] + 0.5);
-      l.renderOrder = 20; marksG.add(l);
+      l.renderOrder = 20; (group || marksG).add(l);
+    }
+    /* a red frame on what stands in the way of a move or of a new part */
+    function showBlock(ids) {
+      if (!blockG.children.length && !(ids && ids.length)) return;
+      clear(blockG);
+      (ids || []).forEach(function (id) { var g = store.A.G[id]; if (g && !g.bad && id !== store.sel) outline(g, badMat, blockG); });
+      dirty = true;
     }
     function refresh() {
       var A = store.A;
@@ -150,6 +197,10 @@
       if (chainFirst && A.G[chainFirst] && !A.G[chainFirst].bad) outline(A.G[chainFirst], pickMat);
       var sg = store.sel && A.G[store.sel];
       if (sg && !sg.bad) outline(sg, selMat);
+      /* the profiles bolted to the selected one move with it: show them */
+      if (sg && !sg.bad && sg.type === 'profile') D.component(store.d, store.sel).forEach(function (id) { if (id !== store.sel && A.G[id] && !A.G[id].bad) outline(A.G[id], groupMat); });
+      clear(blockG); clear(hoverG); hoverId = null;
+      placePerson();
       buildHandles(sg && !sg.bad ? sg : null);
       hScale();
       bed.visible = !!store.bed;
@@ -230,28 +281,27 @@
     }
 
     /* ---------- camera ---------- */
-    var target = new THREE.Vector3(0, 36, 0), orb = { th: 0.9, ph: 1.18, r: 300 };
-    function placeCam() {
-      cam.position.set(target.x + orb.r * Math.sin(orb.ph) * Math.sin(orb.th), target.y + orb.r * Math.cos(orb.ph), target.z + orb.r * Math.sin(orb.ph) * Math.cos(orb.th));
-      cam.lookAt(target); cam.updateMatrixWorld(); dirty = true;
-      hScale();
-      if (store.camMoved) store.camMoved(orb.th, orb.ph);
-    }
-    function fit() {
-      var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], any = false;
-      store.d.parts.forEach(function (p) { var g = store.A.G[p.id]; if (g && g.box) { any = true; for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], g.box.min[k]); hi[k] = Math.max(hi[k], g.box.max[k]); } } });
-      if (!any) { target.set(0, 20, 0); orb.r = 220; return; }
-      target.set((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2);
-      orb.r = Math.max(150, Math.min(900, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 1.9));
+    /* the orbit camera is shared with the guided view (robot-cam.js): it glides to a new view, and remembers the last one */
+    var C = P.robotCam(THREE, cam, { target: [0, 36, 0], th: 0.9, ph: 1.18, r: 300, key: 'pico.robot.cam.free', onPlace: function () { dirty = true; hScale(); if (store.camMoved) store.camMoved(orb.th, orb.ph); } });
+    var target = C.target, orb = C.orb, VIEWS = P.robotCam.VIEWS;
+    function placeCam() { C.place(); }
+    function fitView() {
+      var b = designBox();
+      if (b && store.person) {                        // the person is part of the picture when shown
+        var px = person.position.x, pz = person.position.z;
+        b = { lo: [Math.min(b.lo[0], px - 12), 0, Math.min(b.lo[2], pz - 30)], hi: [Math.max(b.hi[0], px + 12), Math.max(b.hi[1], 175), Math.max(b.hi[2], pz + 30)] };
+      }
+      return b ? C.boxView(b.lo, b.hi) : { t: [0, 20, 0], r: 220 };
     }
     function setView(name) {
-      var v = { iso: [0.9, 1.18], front: [Math.PI / 2, 1.5], side: [0, 1.5], top: [0, 0.02] }[name] || [0.9, 1.18];
-      orb.th = v[0]; orb.ph = v[1]; fit(); placeCam();
+      var v = VIEWS[name === 'side' ? 'right' : name] || VIEWS.iso, s = fitView();
+      s.th = v[0]; s.ph = v[1]; C.animateTo(s);
     }
-    function focus(ids) {
-      focusIds = ids || [];
-      var g = focusIds.length && store.A.G[focusIds[0]], b = g && !g.bad && boxFor(g, store.A);
-      if (b) { target.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2); orb.r = Math.min(orb.r, 190); placeCam(); }
+    /* bring parts to the middle of the view. `quiet` leaves out the red frames, which are for "show me the problem" */
+    function focus(ids, quiet) {
+      focusIds = quiet ? [] : ids || [];
+      var g = ids && ids.length && store.A.G[ids[0]], b = g && !g.bad && boxFor(g, store.A);
+      if (b) C.animateTo({ t: [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2], r: Math.min(orb.r, Math.max(90, Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) * 2.2 + 50)) });
       refresh();
     }
 
@@ -295,6 +345,7 @@
       lastTry = res;
       if (res.newId && res.A.G[res.newId] && !res.A.G[res.newId].bad) ghostG.add(kit.mesh(res.A.G[res.newId], { mat: res.ok ? ghostOk : ghostBad }));
       store.hint(res.ok ? null : res.t, res.ok);
+      showBlock(res.ok ? null : res.ids);
       dirty = true;
     }
     function clickTool(e) {
@@ -318,9 +369,10 @@
         var rc = store.addChain(first, g.id);
         return store.toolDone(rc.ok ? null : rc.t);
       }
-      var res = store.tryAdd(t.type, hit, t.opts);
+      var res = store.tryAdd(t.type, hit, t.opts), keep = res.ok && !!e.shiftKey;      // with Shift held the part stays in hand, for the next one
       clear(ghostG);
-      if (res.ok) store.apply(res, res.newId);
+      if (res.ok) store.apply(res, keep ? null : res.newId);
+      if (keep) return true;
       store.toolDone(res.ok ? null : res.t);
       return res.ok;
     }
@@ -358,9 +410,11 @@
     el.addEventListener('pointerdown', function (e) {
       ptrs[e.pointerId] = [e.clientX, e.clientY]; moved = 0; downAt = [e.clientX, e.clientY];
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      if (Object.keys(ptrs).length > 1) { if (drag && drag.live) store.dragEnd(); drag = { mode: 'pinch' }; return; }
-      /* right button turns the view, the pressed wheel (or Shift) moves it; the left button is for parts. One finger on a touch screen turns the view */
-      drag = { mode: e.button === 2 ? 'orbit' : e.button === 1 || e.shiftKey ? 'pan' : e.pointerType === 'touch' ? 'orbit' : 'none' };
+      if (touchy !== (e.pointerType === 'touch')) { touchy = e.pointerType === 'touch'; hScale(); dirty = true; }
+      if (Object.keys(ptrs).length > 1) { if (drag && drag.live) { flushDrag(); store.dragEnd(); } drag = { mode: 'pinch' }; return; }
+      /* the right button turns the view, the pressed wheel (or Shift) moves it. The left button is for parts, and on anything
+         else it turns the view too, once the pointer has really moved (`lazy`), so a plain click still selects. One finger on a touch screen turns the view */
+      drag = { mode: e.button === 1 || (e.shiftKey && e.button !== 2) ? 'pan' : 'orbit', lazy: e.button === 0 && e.pointerType !== 'touch' };
       if (e.button === 1) e.preventDefault();
       if (store.tool || e.button !== 0) return;
       aim(e);
@@ -371,42 +425,55 @@
       if (g && hit.id === store.sel && (g.type === 'profile' || g.type === 'deck')) drag = { mode: 'plane', y: hit.pt[1], p0: hit.pt, plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.pt[1]) };
     });
     el.addEventListener('pointermove', function (e) {
-      var p = ptrs[e.pointerId];
-      if (!p) { if (store.tool) showGhost(e); return; }
+      var p = ptrs[e.pointerId], at = { clientX: e.clientX, clientY: e.clientY };
+      if (!p) { if (store.tool) ghostPend = at; else hoverPend = at; return; }      // drawn once per frame, however many moves arrive
       var dx = e.clientX - p[0], dy = e.clientY - p[1], ids = Object.keys(ptrs);
       moved = Math.max(moved, Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]));     // how far from where the press began, so a shaky click still counts as a click
       ptrs[e.pointerId] = [e.clientX, e.clientY];
       if (ids.length === 2) {
         var a = ptrs[ids[0]], b = ptrs[ids[1]], dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (pinch) orb.r = Math.max(60, Math.min(1200, orb.r * pinch / dist));
-        pinch = dist; pan(dx / 2, dy / 2); placeCam(); return;
+        if (pinch) C.zoomAt(null, pinch / dist);
+        pinch = dist; C.pan(dx / 2, dy / 2); return;
       }
       if (!drag) return;
+      if (drag.mode === 'handle') drag.pend = at;
+      else if (drag.mode === 'plane') { if (moved >= 5) drag.pend = at; }
+      else if (drag.mode === 'pan') C.pan(dx, dy);
+      else if (drag.mode === 'orbit' && (!drag.lazy || moved >= 5)) C.orbit(dx, dy);
+    });
+    /* one step of dragging a part: the last place the pointer reached, tried once per frame */
+    function told(res) { store.hint(res.ok ? null : res.t, res.ok); showBlock(res.ok ? null : res.ids); }
+    function flushDrag() {
+      if (!drag || !drag.pend) return;
+      var at = drag.pend;
+      drag.pend = null; aim(at);
       if (drag.mode === 'handle') {
-        aim(e);
         var t = alongAxis(drag.h);
-        if (t !== null) { var r = applyHandle(drag.h, t - drag.t0); store.hint(r.ok ? null : r.t, r.ok); }
+        if (t !== null) told(applyHandle(drag.h, t - drag.t0));
       } else if (drag.mode === 'plane') {
-        if (moved < 5) return;
         if (!drag.live) { store.dragStart(); drag.live = true; }
-        aim(e);
         if (ray.ray.intersectPlane(drag.plane, tmp)) {
           var id = store.sel, v = [tmp.x - drag.p0[0], 0, tmp.z - drag.p0[2]];
-          var res = store.dragTo(function (n, A0) { var q = D.find(n, id), set = q.type === 'profile' ? D.component(n, id) : [id]; D.moveProfiles(n, set, D.snapDelta(A0, set, v)); });
-          store.hint(res.ok ? null : res.t, res.ok);
+          told(store.dragTo(function (n, A0) { var q = D.find(n, id), set = q.type === 'profile' ? D.component(n, id) : [id]; D.moveProfiles(n, set, D.snapDelta(A0, set, v)); }));
         }
-      } else if (drag.mode === 'pan') { pan(dx, dy); placeCam(); }
-      else if (drag.mode === 'orbit') { orb.th -= dx * 0.008; orb.ph = Math.max(0.02, Math.min(2.3, orb.ph - dy * 0.006)); placeCam(); }
-    });
-    function pan(dx, dy) {
-      var k = orb.r * 0.0012, right = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 1);
-      target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
-      target.y = Math.max(0, target.y);
+      }
+    }
+    /* a light frame on the part under the pointer, and a cursor that says what a press will do */
+    var ghostPend = null, hoverPend = null;
+    function doHover(at) {
+      aim(at);
+      var h = hitHandle(), hit = h ? null : hitPart(), id = (hit && hit.id) || null;
+      el.style.cursor = h ? 'grab' : id ? 'pointer' : '';
+      if (id === hoverId) return;
+      hoverId = id; clear(hoverG);
+      if (id && id !== store.sel && store.A.G[id] && !store.A.G[id].bad) outline(store.A.G[id], hoverMat, hoverG);
+      dirty = true;
     }
     function up(e) {
       var had = ptrs[e.pointerId];
       delete ptrs[e.pointerId]; pinch = 0;
       if (!had) return;
+      flushDrag(); showBlock(null);
       if (drag && drag.live) { store.dragEnd(); store.hint(null); }
       else if (drag && drag.mode === 'rot') { if (moved < 10) store.rotate(drag.h.k, e.shiftKey ? -1 : 1); }
       else if (moved < 8 && (!drag || drag.mode !== 'pinch') && e.button === 0) {
@@ -416,9 +483,28 @@
       drag = null;
     }
     el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; pinch = 0; if (drag && drag.live) store.dragEnd(); drag = null; });
-    el.addEventListener('pointerleave', function () { if (store.tool) { clear(ghostG); dirty = true; } });
-    el.addEventListener('wheel', function (e) { e.preventDefault(); orb.r = Math.max(60, Math.min(1200, orb.r * (e.deltaY > 0 ? 1.1 : 0.9))); placeCam(); }, { passive: false });
+    el.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; pinch = 0; if (drag && drag.live) store.dragEnd(); drag = null; showBlock(null); });
+    el.addEventListener('pointerleave', function () {
+      ghostPend = hoverPend = null;
+      if (store.tool) { clear(ghostG); dirty = true; }
+      if (hoverId) { hoverId = null; clear(hoverG); dirty = true; }
+      showBlock(null); el.style.cursor = '';
+    });
+    /* the wheel zooms towards what is under the pointer: a part, or the ground */
+    el.addEventListener('wheel', function (e) {
+      e.preventDefault(); aim(e);
+      var hit = hitPart();
+      C.zoomAt(hit ? new THREE.Vector3(hit.pt[0], hit.pt[1], hit.pt[2]) : null, e.deltaY > 0 ? 1.1 : 0.9);
+    }, { passive: false });
+    /* a double click brings the part to the middle of the view; on the ground it shows the whole robot */
+    el.addEventListener('dblclick', function (e) {
+      if (store.tool) return;
+      aim(e);
+      var hit = hitPart();
+      if (hit && hit.id) focus([hit.id], true); else C.animateTo(fitView());
+    });
+    el.tabIndex = 0;
+    if (store.label) el.setAttribute('aria-label', store.label);
 
     /* ---------- turning ---------- */
     function spin() {
@@ -447,18 +533,27 @@
       if (!host.isConnected) { kit.dispose(); renderer.dispose(); return; }       // the page was left
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (store.run) { theta += dt * 3.2; spin(); dirty = true; }
+      C.tick(now);
+      flushDrag();
+      if (ghostPend) { var ga = ghostPend; ghostPend = null; if (store.tool) showGhost(ga); }
+      if (hoverPend) { var ha = hoverPend; hoverPend = null; if (!store.tool && !Object.keys(ptrs).length) doHover(ha); }
       if (dirty) { renderer.render(scene, cam); dirty = false; }
       requestAnimationFrame(frame);
     }
-    size(); refresh(); fit(); placeCam(); requestAnimationFrame(frame);
+    size(); refresh();
+    if (!C.restore()) C.jump(fitView());
+    requestAnimationFrame(frame);
 
     return {
-      refresh: refresh, setView: setView, focus: focus, fit: function () { fit(); placeCam(); },
+      refresh: refresh, setView: setView, focus: function (ids) { focus(ids); }, fit: function () { C.animateTo(fitView()); },
+      /* the selected part to the middle of the view, or the whole robot when nothing is selected */
+      focusSel: function () { if (store.sel && store.A.G[store.sel]) focus([store.sel], true); else C.animateTo(fitView()); },
       look: function (f) {                             // a face of the view cube
-        if (f === 'py') orb.ph = 0.02; else if (f === 'ny') orb.ph = 2.3; else { orb.ph = 1.5; orb.th = { px: Math.PI / 2, nx: -Math.PI / 2, pz: 0, nz: Math.PI }[f]; }
-        placeCam();
+        if (f === 'py') C.animateTo({ ph: VIEWS.top[1] }); else if (f === 'ny') C.animateTo({ ph: VIEWS.under[1] });
+        else { var v = VIEWS[{ px: 'front', nx: 'back', pz: 'right', nz: 'left' }[f]]; C.animateTo({ th: v[0], ph: v[1] }); }
       },
-      zoom: function (f) { orb.r = Math.max(60, Math.min(1200, orb.r * f)); placeCam(); },
+      zoom: function (f) { C.zoomBy(f); },
+      screenAxes: C.screenAxes,
       over: function (x, y) { return document.elementFromPoint(x, y) === el; },
       ghostAt: showGhost, dropAt: clickTool, clearGhost: function () { clear(ghostG); dirty = true; },
       chainPicked: function () { return chainFirst; },

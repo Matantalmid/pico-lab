@@ -39,7 +39,9 @@
     doneText: B('סובבו אותו, הפעילו את המנועים, ולחצו על כל חלק כדי לראות מה תפקידו.', 'Turn it round, run the motors, and click any part to see what it does.'),
     uses: B('החלקים בשלב הזה', 'Parts in this step'), stepsH: B('כל השלבים', 'All the steps'),
     explode: B('פירוק', 'Explode'), run: B('הפעלת מנועים', 'Run the motors'), bed: B('ערוגה', 'Crop bed'), labels: B('מידות', 'Dimensions'), view: B('איפוס מבט', 'Reset view'),
-    hint: B('החזיקו את המקש הימני כדי לסובב את המבט, החזיקו את הגלגלת כדי להזיז אותו, וגללו כדי לקרב ולהרחיק. לחצו על חלק כדי לראות פרטים.', 'Hold the right button to turn the view, hold the wheel to move it, scroll to zoom. Click a part for details.'),
+    hint: B('גררו כדי לסובב את המבט, גררו עם Shift או עם הגלגלת לחוצה כדי להזיז אותו, וגללו כדי לקרב אל הסמן. לחצו על חלק כדי לראות פרטים.', 'Drag to turn the view, drag with Shift or with the wheel pressed to move it, and scroll to zoom towards the pointer. Click a part for details.'),
+    views: { front: B('חזית', 'Front'), right: B('צד', 'Side'), top: B('מעל', 'Top') },
+    canvasLabel: B('מודל תלת-ממדי של הרובוט', 'A 3D model of the robot'),
     role: B('מה הוא עושה', 'What it does'), to: B('לאן הוא מתחבר', 'Where it connects'), qty: B('כמות', 'Quantity'),
     inBox: B('מה יש בקופסת הבקרה', 'What is inside the control box'),
     partsLead: B('החלקים שדרושים לרובוט במידות שבחרתם. לחצו על שורה כדי לראות את הפרטים.', 'The parts a robot of the chosen dimensions needs. Click a row for details.'),
@@ -105,7 +107,8 @@
       '<div class="rb"><div class="rb-view card"><div class="rb-canvas" id="rb-canvas"><p class="muted rb-msg">' + T(L.loading) + '</p></div>' +
       '<div class="rb-tools"><label>' + T(L.explode) + ' <input type="range" id="rb-explode" min="0" max="100" value="0"></label>' +
       '<button type="button" class="chip" id="rb-run">▶ ' + T(L.run) + '</button><button type="button" class="chip on" id="rb-bed">' + T(L.bed) + '</button>' +
-      '<button type="button" class="chip on" id="rb-labels">' + T(L.labels) + '</button><button type="button" class="chip" id="rb-reset">' + T(L.view) + '</button></div>' +
+      '<button type="button" class="chip on" id="rb-labels">' + T(L.labels) + '</button><button type="button" class="chip" id="rb-reset">' + T(L.view) + '</button>' +
+      '<span class="rb-views" id="rb-views">' + Object.keys(L.views).map(function (v) { return '<button type="button" class="chip" data-view="' + v + '">' + T(L.views[v]) + '</button>'; }).join('') + '</span></div>' +
       '<p class="muted rb-hint">' + T(L.hint) + '</p><div id="rb-info"></div></div>' +
       '<div class="rb-side"><div class="chips rb-tabs" id="rb-tabs">' + ['dims', 'build', 'parts'].map(function (t) {
         return '<button type="button" class="chip" data-tab="' + t + '">' + T(L['tab' + t.charAt(0).toUpperCase() + t.slice(1)]) + '</button>';
@@ -221,6 +224,7 @@
     }
     toggle('rb-run', 'run'); toggle('rb-bed', 'bed'); toggle('rb-labels', 'labels');
     document.getElementById('rb-reset').addEventListener('click', function () { if (view) view.resetCam(); });
+    document.getElementById('rb-views').addEventListener('click', function (e) { var b = e.target.closest('[data-view]'); if (b && view) view.look(b.getAttribute('data-view')); });
 
     renderPanel();
     loadThree(function (ok) {
@@ -285,7 +289,7 @@
       model = RB.build(THREE, st.dims);
       Object.keys(model.groups).forEach(function (id) { scene.add(model.groups[id]); });
       makeLabels(model.o);
-      target.set(0, st.dims.H * 0.48, 0);
+      if (!C.moving()) { target.set(0, st.dims.H * 0.48, 0); placeCam(); }
       sync(false);
     }
     function rebuild() { if (!rebuildQueued) { rebuildQueued = true; requestAnimationFrame(rebuildNow); } }
@@ -306,63 +310,68 @@
     }
 
     /* ---------- camera ---------- */
-    var target = new THREE.Vector3(0, 36, 0), orb = { th: 0.9, ph: 1.18, r: 290 };
-    function placeCam() {
-      cam.position.set(target.x + orb.r * Math.sin(orb.ph) * Math.sin(orb.th), target.y + orb.r * Math.cos(orb.ph), target.z + orb.r * Math.sin(orb.ph) * Math.cos(orb.th));
-      cam.lookAt(target); dirty = true;
-    }
-    function resetCam() { target.set(0, 36, 0); orb.th = 0.9; orb.ph = 1.18; orb.r = 290; placeCam(); }
-    /* the same buttons as the free build: right button turns the view, the pressed wheel (or Shift) moves it,
-       the left button picks a part. One finger on a touch screen turns the view */
+    /* the orbit camera is shared with the free build (robot-cam.js). Here it stays above the ground and closer in */
+    var HOME = { t: [0, 36, 0], th: 0.9, ph: 1.18, r: 290 };
+    var C = P.robotCam(THREE, cam, { target: HOME.t, th: HOME.th, ph: HOME.ph, r: HOME.r, phMin: 0.15, phMax: 1.52, rMin: 90, rMax: 700, key: 'pico.robot.cam.guided', onPlace: function () { dirty = true; } });
+    var target = C.target, orb = C.orb;
+    function placeCam() { C.place(); }
+    function resetCam() { C.animateTo({ t: [0, st.dims.H * 0.48, 0], th: HOME.th, ph: HOME.ph, r: HOME.r }); }
+    function lookFrom(name) { var v = P.robotCam.VIEWS[name]; if (v) C.animateTo({ t: [0, st.dims.H * 0.48, 0], th: v[0], ph: v[1] }); }
+    /* the same buttons as the free build: dragging turns the view (a plain click picks a part), the pressed wheel or Shift
+       moves it, the wheel zooms towards the pointer. One finger on a touch screen turns the view, two move and zoom it */
     var el = renderer.domElement, ptrs = {}, moved = 0, pinch = 0, mode = 'none', downAt = [0, 0];
-    el.style.touchAction = 'none';
+    el.style.touchAction = 'none'; el.tabIndex = 0;
+    el.setAttribute('aria-label', T(L.canvasLabel));
     el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     el.addEventListener('mousedown', function (e) { if (e.button === 1) e.preventDefault(); });
     el.addEventListener('auxclick', function (e) { if (e.button === 1) e.preventDefault(); });
     el.addEventListener('pointerdown', function (e) {
       ptrs[e.pointerId] = [e.clientX, e.clientY]; moved = 0; downAt = [e.clientX, e.clientY];
-      mode = e.button === 2 ? 'orbit' : e.button === 1 || e.shiftKey ? 'pan' : e.pointerType === 'touch' ? 'orbit' : 'none';
+      mode = e.button === 1 || (e.shiftKey && e.button !== 2) ? 'pan' : 'orbit';
       if (e.button === 1) e.preventDefault();
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     });
-    function pan(dx, dy) {
-      var k = orb.r * 0.0012, right = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 0), upv = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 1);
-      target.addScaledVector(right, -dx * k).addScaledVector(upv, dy * k);
-      target.y = Math.max(0, target.y);
-    }
     el.addEventListener('pointermove', function (e) {
       var p = ptrs[e.pointerId];
       if (!p) return;
-      var ids = Object.keys(ptrs);
-      if (ids.length === 1) {
-        var dx = e.clientX - p[0], dy = e.clientY - p[1];
-        moved = Math.max(moved, Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]));
-        if (mode === 'orbit') { orb.th -= dx * 0.008; orb.ph = Math.max(0.15, Math.min(1.52, orb.ph - dy * 0.006)); }
-        else if (mode === 'pan') pan(dx, dy);
-      }
+      var ids = Object.keys(ptrs), dx = e.clientX - p[0], dy = e.clientY - p[1];
       ptrs[e.pointerId] = [e.clientX, e.clientY];
-      if (ids.length === 2) {
+      if (ids.length === 1) {
+        moved = Math.max(moved, Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]));
+        if (moved < 5) return;                        // a shaky click is still a click
+        if (mode === 'orbit') C.orbit(dx, dy); else C.pan(dx, dy);
+      } else if (ids.length === 2) {
         var a = ptrs[ids[0]], b = ptrs[ids[1]], dist = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (pinch) orb.r = Math.max(90, Math.min(700, orb.r * pinch / dist));
-        pinch = dist; moved = 99;
+        if (pinch) C.zoomAt(null, pinch / dist);
+        pinch = dist; moved = 99; C.pan(dx / 2, dy / 2);
       }
-      placeCam();
     });
     function up(e) {
       if (ptrs[e.pointerId] && moved < 8 && e.button === 0 && Object.keys(ptrs).length === 1) pick(e);
       delete ptrs[e.pointerId]; pinch = 0;
     }
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; pinch = 0; });
-    el.addEventListener('wheel', function (e) { e.preventDefault(); orb.r = Math.max(90, Math.min(700, orb.r * (e.deltaY > 0 ? 1.1 : 0.9))); placeCam(); }, { passive: false });
 
-    var ray = new THREE.Raycaster();
-    function pick(e) {
-      var r = el.getBoundingClientRect(), m = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      ray.setFromCamera(m, cam);
+    var ray = new THREE.Raycaster(), groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), tmp = new THREE.Vector3();
+    function aim(e) {
+      var r = el.getBoundingClientRect();
+      ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
+    }
+    function hitModel() {
       var objs = Object.keys(model.groups).filter(function (id) { return model.groups[id].visible; }).map(function (id) { return model.groups[id]; });
-      var hit = ray.intersectObjects(objs, true)[0];
+      return ray.intersectObjects(objs, true)[0] || null;
+    }
+    function pick(e) {
+      aim(e);
+      var hit = hitModel();
       if (hit && hit.object.userData.part) onPick(hit.object.userData.part);
     }
+    el.addEventListener('wheel', function (e) {
+      e.preventDefault(); aim(e);
+      var hit = model && hitModel(), pt = hit ? hit.point : ray.ray.intersectPlane(groundPlane, tmp) && Math.hypot(tmp.x, tmp.z) < 260 ? tmp : null;
+      C.zoomAt(pt, e.deltaY > 0 ? 1.1 : 0.9);
+    }, { passive: false });
+    el.addEventListener('dblclick', function () { resetCam(); });
 
     function size() {
       var w = host.clientWidth, h = host.clientHeight;
@@ -385,10 +394,13 @@
         });
         if (st.run) { theta += dt * 3.2; model.spin(theta); dirty = true; }
       }
+      C.tick(now);
       if (dirty) { renderer.render(scene, cam); dirty = false; }
       requestAnimationFrame(frame);
     }
-    size(); placeCam(); rebuildNow(); requestAnimationFrame(frame);
-    return { rebuild: rebuild, sync: sync, resetCam: resetCam, _dbg: { scene: scene, cam: cam, orb: orb, place: placeCam, model: function () { return model; } } };
+    size(); rebuildNow();
+    if (!C.restore()) placeCam();
+    requestAnimationFrame(frame);
+    return { rebuild: rebuild, sync: sync, resetCam: resetCam, look: lookFrom, _dbg: { scene: scene, cam: cam, orb: orb, place: placeCam, model: function () { return model; } } };
   }
 })(window.PICO);

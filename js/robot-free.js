@@ -12,7 +12,29 @@
     tabs: { checks: B('מה חסר', 'What is missing'), drive: B('תמסורת', 'Drive train'), lists: B('רשימות', 'Lists'), save: B('תכנונים', 'Designs') },
     box: B('ארגז חלקים', 'Parts box'), boxTip: B('גררו חלק אל המודל', 'Drag a part onto the model'), guided: B('מדריך שלב אחר שלב', 'Step-by-step guide'),
     home: B('מבט כללי', 'Overview'), zin: B('קירוב', 'Zoom in'), zout: B('הרחקה', 'Zoom out'),
-    cube: { px: B('חזית', 'Front'), nx: B('גב', 'Back'), pz: B('צד', 'Side'), nz: B('צד', 'Side'), py: B('מעל', 'Top'), ny: B('מתחת', 'Under') },
+    cube: { px: B('חזית', 'Front'), nx: B('גב', 'Back'), pz: B('ימין', 'Right'), nz: B('שמאל', 'Left'), py: B('מעל', 'Top'), ny: B('מתחת', 'Under') },
+    person: B('אדם', 'Person'), personTip: B('דמות אדם בגובה 175 ס"מ ליד הרובוט, כדי לראות את הגודל האמיתי שלו', 'A person 175 cm tall beside the robot, to show its real size'),
+    copy: B('שכפלו', 'Duplicate'), copyNo: B('אין מקום פנוי ליד החלק בשביל עותק.', 'There is no free room beside the part for a copy.'),
+    canvasLabel: B('מודל תלת-ממדי של הרובוט. הכפתור ? מציג את קיצורי המקלדת.', 'A 3D model of the robot. The ? button lists the keyboard shortcuts.'),
+    keysH: B('קיצורי עכבר ומקלדת', 'Mouse and keyboard shortcuts'),
+    keys: [
+      [B('גרירה', 'Drag'), B('מסובבת את המבט. על החלק שנבחר היא מזיזה אותו.', 'Turns the view. On the selected part it moves the part.')],
+      [B('Shift + גרירה', 'Shift + drag'), B('מזיזה את המבט. גם גרירה בגלגלת לחוצה עושה זאת.', 'Moves the view. Dragging with the wheel pressed does the same.')],
+      [B('גלגלת', 'Wheel'), B('מקרבת ומרחיקה, אל הנקודה שמתחת לסמן.', 'Zooms in and out, towards the point under the pointer.')],
+      [B('לחיצה כפולה', 'Double click'), B('מביאה את החלק למרכז המבט.', 'Brings the part to the middle of the view.')],
+      ['F', B('מתמקד בחלק שנבחר, או בכל הרובוט.', 'Focuses on the selected part, or on the whole robot.')],
+      ['Home', B('מבט כללי על כל הרובוט.', 'An overview of the whole robot.')],
+      ['1 3 7', B('מבט מהחזית, מהצד ומלמעלה.', 'The view from the front, the side and the top.')],
+      ['+ −', B('קירוב והרחקה.', 'Zoom in and out.')],
+      ['← → ↑ ↓', B('מזיזים את החלק שנבחר ב-0.5 ס"מ. עם Shift, ב-5 ס"מ.', 'Move the selected part by 0.5 cm. With Shift, by 5 cm.')],
+      ['PgUp PgDn', B('מרימים ומורידים את החלק שנבחר.', 'Raise and lower the selected part.')],
+      ['R', B('מסובב את החלק ב-90°. עם Shift, לכיוון ההפוך.', 'Turns the part 90°. With Shift, the other way.')],
+      ['Ctrl+D', B('משכפל את החלק שנבחר.', 'Duplicates the selected part.')],
+      ['Ctrl+Z  Ctrl+Y', B('ביטול, וביצוע מחדש.', 'Undo, and redo.')],
+      ['Delete', B('מוחק את החלק שנבחר.', 'Deletes the selected part.')],
+      ['Esc', B('מבטל את הבחירה, או מפסיק להניח חלק.', 'Clears the selection, or stops placing a part.')],
+      [B('Shift + לחיצה', 'Shift + click'), B('בזמן הנחת חלק: החלק נשאר ביד, להנחה נוספת.', 'While placing a part: the part stays in hand, for another one.')]
+    ],
     rot: B('סיבוב ב-90°', 'Turn 90°'), rotAx: [B('סביב X', 'about X'), B('סביב Y (אנכי)', 'about Y (upright)'), B('סביב Z', 'about Z')], rotProf: B('סביב הפרופיל', 'around the profile'),
     mirrorS: B('שיקוף', 'Mirror'), dropS: B('לקרקע', 'To ground'), runS: B('מנועים', 'Motors'),
     dragTip: B('שחררו את החלק על נקודה ירוקה.', 'Let go of the part on a green spot.'),
@@ -20,8 +42,8 @@
     undo: B('בטלו', 'Undo'), redo: B('בצעו שוב', 'Redo'), run: B('הפעלת מנועים', 'Run the motors'), bed: B('ערוגה', 'Crop bed'), measure: B('מדידה', 'Measure'),
     drop: B('הנמיכו לקרקע', 'Drop to ground'), mirror: B('שיקוף לצד השני', 'Mirror to the other side'),
     views: { iso: B('מבט כללי', 'Overview'), front: B('חזית', 'Front'), side: B('צד', 'Side'), top: B('מעל', 'Top') },
-    idle: B('גררו חלק מהארגז אל המודל, או לחצו על חלק כדי לבחור אותו. החזיקו את המקש הימני כדי לסובב את המבט, החזיקו את הגלגלת כדי להזיז אותו, וגללו כדי לקרב ולהרחיק.', 'Drag a part from the box onto the model, or click a part to select it. Hold the right button to turn the view, hold the wheel to move it, scroll to zoom.'),
-    selTip: B('החצים הישרים מזיזים את החלק, והחצים המעוגלים מסובבים אותו ב-90°. אפשר גם להקליד ערך מדויק בלוח.', 'Straight arrows move the part, curved arrows turn it 90°. You can also type an exact value in the panel.'),
+    idle: B('גררו חלק מהארגז אל המודל, או לחצו על חלק כדי לבחור אותו. גררו על מקום ריק כדי לסובב את המבט, וגללו כדי לקרב אל הסמן. הכפתור ? מציג את כל הקיצורים.', 'Drag a part from the box onto the model, or click a part to select it. Drag on an empty spot to turn the view, and scroll to zoom towards the pointer. The ? button lists all the shortcuts.'),
+    selTip: B('החצים הישרים מזיזים את החלק, והחצים המעוגלים מסובבים אותו ב-90°. גם מקשי החצים מזיזים אותו, ואפשר להקליד ערך מדויק בלוח.', 'Straight arrows move the part, curved arrows turn it 90°. The arrow keys move it too, and you can type an exact value in the panel.'),
     tool: {
       profile: B('לחצו על הקרקע, או על פאה של פרופיל אחר. המקש R מחליף את הכיוון.', 'Click the ground, or a face of another profile. The R key changes direction.'),
       bracket: B('לחצו על פרופיל, ליד פינה שבה הוא נוגע בפרופיל אחר.', 'Click a profile near a corner where it touches another profile.'),
@@ -147,7 +169,6 @@
     var T = P.t, esc = P.esc, D = P.robotDesign, RB = P.robot;
     function f1(v) { return (Math.round(v * 10) / 10).toString(); }
     function f2(v) { return (Math.round(v * 100) / 100).toString(); }
-    function shekel(v) { return '₪' + Math.round(v).toLocaleString('en-US'); }
     function ls(key, val) {
       try { if (val === undefined) return JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* ignore */ }
       return null;
@@ -155,7 +176,8 @@
     function valid(d) { return d && Array.isArray(d.parts) && d.parts.every(function (p) { return p && typeof p.id === 'string' && typeof p.type === 'string' && D.NAMES[p.type]; }); }
 
     var saved = ls('pico.robot.free'), d0 = valid(saved) ? saved : D.newDesign();
-    var store = { d: d0, A: D.analyse(d0), sel: null, tool: null, run: false, bed: true };
+    var ui = ls('pico.robot.ui') || {};              // how the workshop looks on this computer; not a part of the design
+    var store = { d: d0, A: D.analyse(d0), sel: null, tool: null, run: false, bed: true, person: ui.person === true, label: T(L.canvasLabel) };
     var dragT = null;
     var st = { tab: null, hist: [], fut: [], opts: { profile: { ax: 'x', len: 40, sec: '4040', wide: null }, cube: { sec: '4040' }, plate: { la: 20, lt: 20 }, shaft: { len: 30 }, sprocket: { n: 15 }, wheel: { d: 12 }, caster: { d: 100 }, motor: { model: 'my1016' }, deck: { lx: 60, lz: 80, crates: 2 } }, confirmDel: false, hint: null, measured: null, base: null, changed: false }, view = null;
 
@@ -163,13 +185,14 @@
     root.innerHTML = '<div class="rf-stage" id="rf-stage"><div class="rf-canvas" id="rf-canvas"><p class="muted rb-msg">' + T(L.loading) + '</p></div>' +
       '<div class="rf-top" id="rf-bar"></div>' +
       '<div class="rf-left"><div class="rf-cubebox"><div class="rf-cube" id="rf-cube">' + ['px', 'nx', 'pz', 'nz', 'py', 'ny'].map(function (f) { return '<button type="button" class="f-' + f + '" data-look="' + f + '">' + T(L.cube[f]) + '</button>'; }).join('') + '</div></div>' +
-      '<div class="rf-zoom"><button type="button" data-cam="home" title="' + T(L.home) + '" aria-label="' + T(L.home) + '">⌂</button><button type="button" data-cam="in" title="' + T(L.zin) + '" aria-label="' + T(L.zin) + '">+</button><button type="button" data-cam="out" title="' + T(L.zout) + '" aria-label="' + T(L.zout) + '">−</button></div></div>' +
+      '<div class="rf-zoom"><button type="button" data-cam="home" title="' + T(L.home) + '" aria-label="' + T(L.home) + '">⌂</button><button type="button" data-cam="in" title="' + T(L.zin) + '" aria-label="' + T(L.zin) + '">+</button><button type="button" data-cam="out" title="' + T(L.zout) + '" aria-label="' + T(L.zout) + '">−</button><button type="button" data-cam="keys" title="' + T(L.keysH) + '" aria-label="' + T(L.keysH) + '">?</button></div></div>' +
+      '<div class="rf-float rf-keys" id="rf-keys" hidden></div>' +
       '<div class="rf-float rf-inspbox" id="rf-inspbox" hidden></div>' +
       '<div class="rf-float rf-drawer" id="rf-drawer" hidden><div class="rf-drawer-head"><b id="rf-drawer-title"></b><button type="button" class="rf-x" id="rf-drawer-close" aria-label="' + T(L.close) + '">✕</button></div><div class="rf-drawer-body" id="rf-panel"></div></div>' +
       '<aside class="rf-float rf-parts" id="rf-parts"></aside>' +
-      '<div class="rf-hint" id="rf-hint"></div><img class="rf-dragimg" id="rf-dragimg" alt="" hidden></div><input type="file" id="rf-file" accept=".json,application/json" hidden>';
+      '<div class="rf-hint" id="rf-hint" role="status" aria-live="polite"></div><img class="rf-dragimg" id="rf-dragimg" alt="" hidden></div><input type="file" id="rf-file" accept=".json,application/json" hidden>';
     var stage = document.getElementById('rf-stage'), panel = document.getElementById('rf-panel'), host = document.getElementById('rf-canvas'), hintEl = document.getElementById('rf-hint'), bar = document.getElementById('rf-bar'),
-      partsEl = document.getElementById('rf-parts'), inspBox = document.getElementById('rf-inspbox'), drawer = document.getElementById('rf-drawer'), cubeEl = document.getElementById('rf-cube'), dragImg = document.getElementById('rf-dragimg');
+      partsEl = document.getElementById('rf-parts'), inspBox = document.getElementById('rf-inspbox'), drawer = document.getElementById('rf-drawer'), cubeEl = document.getElementById('rf-cube'), dragImg = document.getElementById('rf-dragimg'), keysEl = document.getElementById('rf-keys');
 
     /* ---------- the store: every change to the design comes through here ---------- */
     function persist() { ls('pico.robot.free', store.d); }
@@ -250,9 +273,9 @@
       bar.innerHTML = '<div class="rf-grp">' + chip('rf-guided', '☰ ' + T(L.guided)) + '</div><div class="rf-grp">' +
         chip('rf-undo', '↶ ' + T(L.undo), false, !st.hist.length) + chip('rf-redo', '↷ ' + T(L.redo), false, !st.fut.length) + '<span class="rf-sep"></span>' +
         chip('rf-mirror', '⇋ ' + T(L.mirrorS)) + chip('rf-drop', '⤓ ' + T(L.dropS)) + chip('rf-measure', T(L.measure), store.tool && store.tool.type === 'measure') + '<span class="rf-sep"></span>' +
-        chip('rf-run', '▶ ' + T(L.runS), store.run) + chip('rf-bed', T(L.bed), store.bed) + '</div><div class="rf-grp">' +
+        chip('rf-run', '▶ ' + T(L.runS), store.run) + chip('rf-bed', T(L.bed), store.bed) + chip('rf-person', T(L.person), store.person) + '</div><div class="rf-grp">' +
         Object.keys(L.tabs).map(function (t) { return '<button type="button" class="chip' + (st.tab === t ? ' on' : '') + '" data-tab="' + t + '">' + T(L.tabs[t]) + (t === 'checks' && n ? ' <span class="rf-count">' + n + '</span>' : '') + '</button>'; }).join('') + '</div>';
-      [['rf-mirror', L.mirror], ['rf-drop', L.drop], ['rf-run', L.run]].forEach(function (q) { var b = document.getElementById(q[0]); if (b) b.title = T(q[1]); });
+      [['rf-mirror', L.mirror], ['rf-drop', L.drop], ['rf-run', L.run], ['rf-person', L.personTip]].forEach(function (q) { var b = document.getElementById(q[0]); if (b) b.title = T(q[1]); });
     }
     function renderHint() {
       var h = st.hint, t = store.tool, text, cls = '';
@@ -346,7 +369,7 @@
       if (info) html += '<p class="muted rf-role">' + esc(T(info.role)) + ' ' + esc(T(info.to)) + '</p>';
       var deps = D.dependents(store.d, id).length;
       if (st.confirmDel) acts = '<span class="rf-ask">' + deps + ' ' + T(L.delAsk) + '.</span><button type="button" class="btn small" data-act="delAll">' + T(L.delAll) + '</button><button type="button" class="btn ghost small" data-act="delNo">' + T(L.cancel) + '</button>';
-      else acts += (st.opts[p.type] || D.SLOT[p.type] || p.type === 'wheel' || p.type === 'bracket' ? '<button type="button" class="btn ghost small" data-act="dup">' + T(L.dup) + '</button>' : '') + '<button type="button" class="btn ghost small" data-act="del">' + T(L.del) + '</button>';
+      else acts += (p.type === 'profile' ? '<button type="button" class="btn ghost small" data-act="copy" title="Ctrl+D">' + T(L.copy) + '</button>' : '') + (st.opts[p.type] || D.SLOT[p.type] || p.type === 'wheel' || p.type === 'bracket' ? '<button type="button" class="btn ghost small" data-act="dup">' + T(L.dup) + '</button>' : '') + '<button type="button" class="btn ghost small" data-act="del">' + T(L.del) + '</button>';
       return html + '<div class="rf-acts">' + acts + '</div>';
     }
     function startButtons() { return '<div class="rf-acts"><button type="button" class="btn ghost small" data-start="empty">' + T(L.startEmpty) + '</button><button type="button" class="btn ghost small" data-start="frame">' + T(L.startFrame) + '</button><button type="button" class="btn ghost small" data-start="robot">' + T(L.startRobot) + '</button></div>'; }
@@ -507,6 +530,20 @@
       if (a === 'del') { if (D.dependents(store.d, id).length) { st.confirmDel = true; return renderInspector(); } a = 'delAll'; }
       if (a === 'delNo') { st.confirmDel = false; return renderInspector(); }
       if (a === 'delAll') { remember(store.d); var n = D.clone(store.d); D.remove(n, id); return setDesign(n, null, null); }
+      if (a === 'copy') {                             // a true copy of a profile, set down in the first free place beside it
+        var g0 = store.A.G[id];
+        if (p.type !== 'profile' || !g0 || g0.bad) return act('dup');
+        var tries = [[2, 1], [2, -1], [0, 1], [0, -1], [1, 1]], newId = null, got = null;
+        tries.some(function (q) {
+          var dl = [0, 0, 0];
+          dl[q[0]] = q[1] * (D.snap(g0.box.max[q[0]] - g0.box.min[q[0]]) + 4);
+          var res = D.attempt(store.d, store.A, function (nn) { var c = D.clone(p); delete c.id; c.p = [p.p[0] + dl[0], p.p[1] + dl[1], p.p[2] + dl[2]]; newId = D.push(nn, c); });
+          if (res.ok) got = res;
+          return res.ok;
+        });
+        if (got) store.apply(got, newId); else store.hint(L.copyNo, false);
+        return;
+      }
       if (a === 'dup') {
         if (p.type === 'profile' && p.cube) { st.opts.cube = { sec: D.secOf(p) }; return setTool('cube'); }
         if (p.type === 'profile') st.opts.profile = { ax: p.ax, len: p.len, sec: D.secOf(p), wide: p.wide || null };
@@ -552,6 +589,7 @@
       else if (b.getAttribute('data-tab')) { var tb = b.getAttribute('data-tab'); st.tab = st.tab === tb ? null : tb; renderBar(); renderPanel(); }
       else if (b.id === 'rf-run') { store.run = !store.run; render(); }
       else if (b.id === 'rf-bed') { store.bed = !store.bed; render(); }
+      else if (b.id === 'rf-person') { store.person = !store.person; ui.person = store.person; ls('pico.robot.ui', ui); render(); if (view) view.fit(); }
       else if (b.id === 'rf-measure') setTool(store.tool && store.tool.type === 'measure' ? null : 'measure');
       else if (b.id === 'rf-drop') store.edit(function (n) { D.dropToGround(n, store.A); });
       else if (b.id === 'rf-mirror') mirror();
@@ -562,7 +600,8 @@
       var b = e.target.closest('button, [data-sel]'), v;
       if (!b || bar.contains(b) || partsEl.contains(b)) return;
       if ((v = b.getAttribute('data-look'))) { if (view) view.look(v); }
-      else if ((v = b.getAttribute('data-cam'))) { if (view) { if (v === 'home') view.setView('iso'); else view.zoom(v === 'in' ? 0.8 : 1.25); } }
+      else if ((v = b.getAttribute('data-cam'))) { if (v === 'keys') showKeys(keysEl.hidden); else if (view) { if (v === 'home') view.setView('iso'); else view.zoom(v === 'in' ? 0.8 : 1.25); } }
+      else if (b.id === 'rf-keys-close') showKeys(false);
       else if (b.id === 'rf-drawer-close') { st.tab = null; renderBar(); renderPanel(); }
       else if ((v = b.getAttribute('data-ax'))) { st.opts.profile.ax = v; renderPanel(); }
       else if ((v = b.getAttribute('data-pick'))) pick(v);
@@ -623,13 +662,49 @@
       if (!root.isConnected) return document.removeEventListener('keydown', onKey);
       var tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      var k = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
-      else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); }
-      else if (k === 'escape') { if (store.tool) setTool(null); else if (store.sel) store.select(null); }
-      else if ((k === 'delete' || k === 'backspace') && store.sel) { e.preventDefault(); act(st.confirmDel ? 'delAll' : 'del'); }
-      else if ((k === 'r' || k === 'ר') && store.tool && store.tool.type === 'profile') { var o = st.opts.profile; o.ax = { x: 'z', z: 'y', y: 'x' }[o.ax]; renderPanel(); }
-      else if ((k === 'r' || k === 'ר') && !store.tool && store.sel) { var sg = store.A.G[store.sel]; if (sg && !sg.bad) store.rotate(D.SLOT[sg.type] ? sg.a : 1, e.shiftKey ? -1 : 1); }
+      /* the physical key (e.code), not the letter it types: the shortcuts work the same in a Hebrew keyboard layout */
+      var c = e.code || '', mod = e.ctrlKey || e.metaKey;
+      if (mod && c === 'KeyZ') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+      else if (mod && c === 'KeyY') { e.preventDefault(); redo(); }
+      else if (mod && c === 'KeyD') { if (store.sel && !store.tool) { e.preventDefault(); act('copy'); } }
+      else if (mod || e.altKey) return;
+      else if (c === 'Escape') { if (!keysEl.hidden) showKeys(false); else if (store.tool) setTool(null); else if (store.sel) store.select(null); }
+      else if ((c === 'Delete' || c === 'Backspace') && store.sel) { e.preventDefault(); act(st.confirmDel ? 'delAll' : 'del'); }
+      else if (c === 'KeyR' && store.tool && store.tool.type === 'profile') { var o = st.opts.profile; o.ax = { x: 'z', z: 'y', y: 'x' }[o.ax]; renderPanel(); }
+      else if (c === 'KeyR' && !store.tool && store.sel) { var sg = store.A.G[store.sel]; if (sg && !sg.bad) store.rotate(D.SLOT[sg.type] ? sg.a : 1, e.shiftKey ? -1 : 1); }
+      else if (!view) return;
+      else if (c === 'KeyF') view.focusSel();
+      else if (c === 'Home') { e.preventDefault(); view.setView('iso'); }
+      else if (c === 'Digit1' || c === 'Numpad1') view.setView('front');
+      else if (c === 'Digit3' || c === 'Numpad3') view.setView('side');
+      else if (c === 'Digit7' || c === 'Numpad7') view.setView('top');
+      else if (c === 'Equal' || c === 'NumpadAdd') view.zoom(0.8);
+      else if (c === 'Minus' || c === 'NumpadSubtract') view.zoom(1.25);
+      else if (/^(Arrow(Left|Right|Up|Down)|PageUp|PageDown)$/.test(c) && store.sel && !store.tool) { e.preventDefault(); nudge(c, e.shiftKey ? 5 : 0.5); }
+    }
+    /* the arrow keys move the selected part the way the student sees it: "right" is right on the screen */
+    function nudge(code, step) {
+      var id = store.sel, p = D.find(store.d, id), g = store.A.G[id];
+      if (!p || !g || g.bad) return;
+      var ax = view.screenAxes(), k, sg;
+      if (code === 'PageUp' || code === 'PageDown') { k = 1; sg = code === 'PageUp' ? 1 : -1; }
+      else { var q = code === 'ArrowRight' || code === 'ArrowLeft' ? ax.right : ax.away; k = q[0]; sg = q[1] * (code === 'ArrowRight' || code === 'ArrowUp' ? 1 : -1); }
+      if (p.p) {
+        if (p.type === 'deck' && k === 1) return;
+        var dl = [0, 0, 0];
+        dl[k] = sg * step;
+        store.edit(function (n) { D.moveProfiles(n, p.type === 'profile' ? D.component(n, id) : [id], dl); });
+      } else if (p.on && typeof p.on.s === 'number') {      // a part that slides along a profile or a shaft moves only along it
+        var slide = D.SLOT[p.type] ? g.a : (p.type === 'shaft' && !g.coup) || (p.type === 'sprocket' && store.A.G[p.on.id].type === 'shaft') ? g.axis : -1;
+        if (k === slide) store.edit(function (n) { var x = D.find(n, id); x.on.s = Math.round((x.on.s + sg * step) * 1000) / 1000; });
+      }
+    }
+    function showKeys(on) {
+      keysEl.hidden = !on;
+      if (on) keysEl.innerHTML = '<h3>' + T(L.keysH) + '<button type="button" class="rf-x" id="rf-keys-close" aria-label="' + T(L.close) + '">✕</button></h3><table><tbody>' + L.keys.map(function (r) {
+        var key = typeof r[0] === 'string' ? '<span>' + r[0].split(/\s+/).map(function (s) { return '<kbd>' + esc(s) + '</kbd>'; }).join(' ') + '</span>' : esc(T(r[0]));
+        return '<tr><td>' + key + '</td><td>' + esc(T(r[1])) + '</td></tr>';
+      }).join('') + '</tbody></table>';
     }
     document.addEventListener('keydown', onKey);
 

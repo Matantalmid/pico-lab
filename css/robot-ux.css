@@ -1,0 +1,31 @@
+/* Robot workshop: the styles added with the camera and control work
+   (js/robot-cam.js). Kept apart from style.css. */
+
+/* the view cube follows the colour scheme */
+:root[data-theme="dark"] .rf-cube button { background: #2a3136; color: #e6eaed; border-color: #56626b; }
+:root[data-theme="dark"] .rf-cube button:hover { background: #1f4a70; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rf-cube button { background: #2a3136; color: #e6eaed; border-color: #56626b; }
+  :root:not([data-theme="light"]) .rf-cube button:hover { background: #1f4a70; }
+}
+.rf-cube button:focus-visible, .rf-zoom button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* the 3D surface can take the keyboard focus */
+.rf-canvas canvas:focus-visible, .rb-canvas canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* the list of keys, opened with the "?" button under the zoom buttons */
+.rf-zoom button[data-cam="keys"] { font-size: 1rem; font-weight: 700; }
+.rf-keys { top: calc(var(--rf-bar, 40px) + 20px); left: 124px; width: 330px; max-width: calc(100% - 140px); max-height: calc(100% - var(--rf-bar, 40px) - 90px); overflow: auto; padding: 12px 14px; font-size: .88rem; z-index: 5; }
+.rf-keys h3 { margin: 0 0 8px; font-size: 1.02rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rf-keys table { width: 100%; border-collapse: collapse; }
+.rf-keys td { padding: 4px 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+.rf-keys tr:last-child td { border-bottom: 0; }
+.rf-keys td:first-child { white-space: nowrap; padding-inline-end: 14px; font-weight: 600; }
+.rf-keys td:first-child span { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.rf-keys kbd { display: inline-block; min-width: 1.5em; padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: var(--surface-2, rgba(127, 127, 127, .12)); font: 600 .8rem/1.4 ui-monospace, Consolas, monospace; text-align: center; }
+@media (max-width: 860px) {
+  .rf-keys { left: 6px; right: 6px; width: auto; max-width: none; top: auto; bottom: 114px; max-height: 50%; }
+}
+
+/* the view buttons of the guided view */
+.rb-views { display: inline-flex; gap: 6px; flex-wrap: wrap; }

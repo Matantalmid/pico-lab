@@ -17,6 +17,80 @@
     return out;
   }
 
+  /* The top of the board, drawn after a real Pico 2: the micro-USB socket, the LED, the BOOTSEL button,
+     the power converter with its coil, the flash memory chip, the crystal, the RP2350 with its legs,
+     the gold half-holes along the edges, the four mounting holes and the three debug pads.
+     The drawing is 152 wide and 614 high, the size of the board at full width (pin rows are 28 apart,
+     the first one centred at y = 54). Positions are for explanation, not to scale. */
+  var ART = null;
+  function boardArt() {
+    if (ART) return ART;
+    var s = '', i, k;
+    function r(x, y, w, h, fill, rx, extra) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (rx == null ? 1 : rx) + '" fill="' + fill + '"' + (extra || '') + '/>'; }
+    function c(x, y, rad, fill, extra) { return '<circle cx="' + x + '" cy="' + y + '" r="' + rad + '" fill="' + fill + '"' + (extra || '') + '/>'; }
+    function t(x, y, str, size, fill, extra) { return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="' + size + '" fill="' + (fill || 'rgba(255,255,255,.8)') + '"' + (extra || '') + '>' + str + '</text>'; }
+    function cap(x, y, w, h, body) { return r(x, y, w, h, '#b9bec3', 0.8) + r(x + w * 0.22, y, w * 0.56, h, body || '#b08d57', 0); }      // a small surface-mount part: two metal ends
+
+    s += '<defs>' +
+      '<linearGradient id="pb-metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef0f2"/><stop offset=".5" stop-color="#c3c8cd"/><stop offset="1" stop-color="#9aa1a8"/></linearGradient>' +
+      '<linearGradient id="pb-chip" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34393d"/><stop offset="1" stop-color="#14171a"/></linearGradient>' +
+      '<linearGradient id="pb-sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".08"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient>' +
+      '</defs>';
+    s += r(0, 0, 152, 614, 'url(#pb-sheen)', 10);
+    /* copper tracks under the green mask, from the chip out to the pins */
+    var tracks = '';
+    for (i = 0; i < 20; i++) {
+      var py = 54 + i * 28, cy = 214 + i * 2.6;
+      if (i < 4 || (i > 6 && i < 12) || i > 14) {
+        tracks += 'M25 ' + py + ' H' + (34 + (i % 3) * 3) + ' L' + (40 + (i % 3) * 3) + ' ' + (py + (cy > py ? 6 : -6)) + ' V' + (cy + (cy > py ? -14 : 14)) + ' L46 ' + cy + ' ';
+        tracks += 'M127 ' + py + ' H' + (118 - (i % 3) * 3) + ' L' + (112 - (i % 3) * 3) + ' ' + (py + (cy > py ? 6 : -6)) + ' V' + (cy + (cy > py ? -14 : 14)) + ' L106 ' + cy + ' ';
+      }
+    }
+    s += '<path d="' + tracks + '" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="1.3" stroke-linejoin="round"/>';
+    /* the gold half-holes on both edges, one per pin, and the four mounting holes */
+    for (i = 0; i < 20; i++) s += r(0, 48 + i * 28, 14, 12, '#c9a23a', 0) + r(138, 48 + i * 28, 14, 12, '#c9a23a', 0) + c(0, 54 + i * 28, 3.4, 'var(--bg)') + c(152, 54 + i * 28, 3.4, 'var(--bg)');
+    [[30, 22], [122, 22], [30, 600], [122, 600]].forEach(function (h) { s += c(h[0], h[1], 5.6, 'var(--bg)', ' stroke="rgba(0,0,0,.35)" stroke-width="1.2"'); });
+
+    /* micro-USB socket: a metal shell that hangs over the edge */
+    s += r(52, -10, 48, 40, 'url(#pb-metal)', 3, ' stroke="#7d848b" stroke-width="1"') +
+      r(57, -6, 38, 7, '#3a3f44', 2) + r(62, -4, 28, 3, '#15181a', 1) +
+      '<path d="M58 8 H94 M58 14 H94" stroke="#8d949b" stroke-width=".8"/>' + c(60, 24, 2, '#7d848b') + c(92, 24, 2, '#7d848b') +
+      r(46, 4, 7, 12, '#b9bec3', 1, ' stroke="#7d848b" stroke-width=".7"') + r(99, 4, 7, 12, '#b9bec3', 1, ' stroke="#7d848b" stroke-width=".7"') +
+      t(76, 22, 'USB', 7, '#4b5258');
+    /* LED, with its glow */
+    s += c(36, 53, 9, '#7dff9e', ' opacity=".28"') + r(31, 50, 10, 6, '#e9ffe9', 1, ' stroke="#9aa1a8" stroke-width=".6"') + r(33, 51, 6, 4, '#7dff9e', 0.6) + t(36, 67, 'LED', 6.5);
+    /* small parts beside the socket */
+    s += cap(104, 40, 10, 5) + cap(104, 49, 10, 5, '#23282c') + cap(44, 38, 5, 9) ;
+    /* BOOTSEL: a metal can with a round cream button */
+    s += r(46, 76, 28, 28, 'url(#pb-metal)', 3, ' stroke="#7d848b" stroke-width="1"') + c(60, 90, 8.5, '#f3ead7', ' stroke="#b9ae96" stroke-width="1"') + c(58, 88, 3, '#fffaf0', ' opacity=".8"') +
+      t(60, 114, 'BOOTSEL', 6.5);
+    /* the power converter: a small black chip and its coil */
+    s += r(90, 74, 16, 13, 'url(#pb-chip)', 1.2);
+    for (k = 0; k < 3; k++) s += r(88, 76 + k * 4, 2.4, 2, '#c3c8cd', 0) + r(105.6, 76 + k * 4, 2.4, 2, '#c3c8cd', 0);
+    s += r(88, 94, 22, 20, '#3d4348', 2.5, ' stroke="#22272b" stroke-width="1"') + c(99, 104, 6, '#2b3034') + t(99, 106.5, '2R2', 5, '#aab1b7');
+    /* flash memory: an 8-leg chip */
+    for (k = 0; k < 4; k++) s += r(52, 134 + k * 5.5, 5, 3, '#c3c8cd', 0) + r(95, 134 + k * 5.5, 5, 3, '#c3c8cd', 0);
+    s += r(57, 130, 38, 26, 'url(#pb-chip)', 1.5) + c(62, 135, 1.5, '#596168') + t(77, 146, 'FLASH', 6, '#9aa3a8') + t(77, 153, '4MB', 5, '#737c82');
+    /* the crystal and its two capacitors */
+    s += r(36, 172, 26, 15, 'url(#pb-metal)', 3, ' stroke="#7d848b" stroke-width=".8"') + t(49, 182.5, '12.000', 5.2, '#4b5258') + cap(66, 172, 9, 5) + cap(66, 181, 9, 5);
+    s += cap(92, 170, 10, 5) + cap(106, 170, 10, 5, '#23282c') + cap(92, 180, 10, 5, '#23282c');
+    /* the RP2350: a square chip with legs on all four sides */
+    for (k = 0; k < 13; k++) {
+      s += r(48.5 + k * 4.4, 199, 2.2, 5, '#c3c8cd', 0) + r(48.5 + k * 4.4, 268, 2.2, 5, '#c3c8cd', 0) + r(39, 208.5 + k * 4.4, 5, 2.2, '#c3c8cd', 0) + r(108, 208.5 + k * 4.4, 5, 2.2, '#c3c8cd', 0);
+    }
+    s += r(43, 203, 66, 66, 'url(#pb-chip)', 2.5, ' stroke="#0b0d0e" stroke-width="1"') + c(50, 210, 2, '#596168') +
+      t(76, 234, 'RP2350', 10, '#d7dde1') + t(76, 246, 'A2 · ARM + RISC-V', 4.6, '#8d969c') + t(76, 255, 'Raspberry Pi', 5, '#737c82');
+    /* capacitors round the chip */
+    s += cap(32, 284, 5, 9) + cap(114, 284, 5, 9) + cap(50, 282, 10, 5) + cap(64, 282, 10, 5, '#23282c') + cap(92, 282, 10, 5) + cap(30, 196, 5, 9) + cap(116, 196, 5, 9);
+    /* the debug pads at the far end */
+    s += t(76, 560, 'DEBUG', 6.5) + '<path d="M50 565 H102" stroke="#fff" stroke-opacity=".5" stroke-width=".8"/>';
+    [['SWCLK', 54], ['GND', 76], ['SWDIO', 98]].forEach(function (d) { s += c(d[1], 578, 6, '#d9b44a', ' stroke="#8a6d1d" stroke-width="1"') + c(d[1], 578, 2.2, 'var(--bg)') + t(d[1], 593, d[0], 4.6); });
+    /* pin 1 and the 3V3 / GND corners are marked on a real board too */
+    s += t(31, 44, '1', 6, 'rgba(255,255,255,.7)') + t(121, 44, '40', 6, 'rgba(255,255,255,.7)');
+    ART = '<svg class="pcb-art" viewBox="0 0 152 614" preserveAspectRatio="none" aria-hidden="true" focusable="false">' + s + '</svg>';
+    return ART;
+  }
+
   /* opts: { filter, selected, highlight: {num: label}, onSelect(pin) } */
   P.renderBoard = function (container, opts) {
     opts = opts || {};
@@ -26,12 +100,7 @@
 
     var pcb = document.createElement('div');
     pcb.className = 'pcb';
-    pcb.innerHTML =
-      '<div class="usb"></div>' +
-      '<div class="led-dot"></div><div class="led-txt">LED</div>' +
-      '<div class="bootsel"></div><div class="bootsel-txt">BOOTSEL</div>' +
-      '<div class="chip-ic"></div><div class="chip-txt">RP2350</div>' +
-      '<div class="silk">Raspberry Pi<br>Pico 2<small>3.3V LOGIC</small></div>';
+    pcb.innerHTML = boardArt() + '<div class="silk">Raspberry Pi<br>Pico 2<small>3.3V LOGIC</small></div>';
     board.appendChild(pcb);
 
     var labEls = {}, padEls = {};
