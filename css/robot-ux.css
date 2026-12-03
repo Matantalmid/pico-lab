@@ -29,3 +29,18 @@
 
 /* the view buttons of the guided view */
 .rb-views { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+/* free parts and the student's own details (stage 2) */
+.rf-text { width: 150px; max-width: 100%; padding: 3px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; }
+.rf-inspbox .rf-in input.rf-text { width: 150px; }
+.rf-in input[type="color"] { width: 40px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; }
+.rf-in .btn { margin-inline-start: 6px; }
+.rf-own { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.rf-why { display: block; margin-top: 3px; font-size: .82rem; line-height: 1.4; }
+.rf-saved li { align-items: center; }
+.rf-thumb { width: 64px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); margin-inline-end: 8px; flex: none; }
+.rf-drawer .rf-text { width: 190px; }
+
+/* motion: joints and their pose slider (stage 4) */
+.rf-pose { width: 150px; accent-color: var(--accent); }
+.rf-own > b { display: block; margin-bottom: 4px; }

@@ -190,23 +190,116 @@
         if (!g || g.bad) return;
         var m = kit.mesh(g);
         m.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        m.updateMatrix(); m.userData.rest = m.matrix.clone();      // where it stands when no joint has moved it
         byId[p.id] = m; partsG.add(m);
       });
+      applyJoints();
       clear(marksG);
       focusIds.forEach(function (id) { if (A.G[id] && !A.G[id].bad && id !== store.sel) outline(A.G[id], badMat); });
       if (chainFirst && A.G[chainFirst] && !A.G[chainFirst].bad) outline(A.G[chainFirst], pickMat);
       var sg = store.sel && A.G[store.sel];
       if (sg && !sg.bad) outline(sg, selMat);
       /* the profiles bolted to the selected one move with it: show them */
-      if (sg && !sg.bad && sg.type === 'profile') D.component(store.d, store.sel).forEach(function (id) { if (id !== store.sel && A.G[id] && !A.G[id].bad) outline(A.G[id], groupMat); });
+      if (sg && !sg.bad && sg.type === 'profile') D.carried(store.d, A, store.sel).forEach(function (id) { if (id !== store.sel && A.G[id] && !A.G[id].bad) outline(A.G[id], groupMat); });
+      /* the joint of the selected part: a dot at its pivot and a line along its axis */
+      if (sg && !sg.bad && sg.part.joint) {
+        var jf = D.jointFrame(sg, sg.part.joint), ja = jf.piv.slice(), jb = jf.piv.slice(), jdot = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 10), pivotMat);
+        ja[jf.k] -= 14; jb[jf.k] += 14;
+        jdot.position.set(jf.piv[0], jf.piv[1], jf.piv[2]); jdot.renderOrder = 33; marksG.add(jdot);
+        var jline = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(ja[0], ja[1], ja[2]), new THREE.Vector3(jb[0], jb[1], jb[2])]), pivotLine);
+        jline.renderOrder = 33; marksG.add(jline);
+      }
+      /* the names the students gave their parts, written above them */
+      if (store.names) store.d.parts.forEach(function (p) {
+        var g = A.G[p.id], b = p.name && g && !g.bad && boxFor(g, A);
+        if (!b) return;
+        var tag = kit.textSprite(String(p.name).slice(0, 40));
+        tag.position.set((b.min[0] + b.max[0]) / 2, b.max[1] + 6, (b.min[2] + b.max[2]) / 2);
+        marksG.add(tag);
+      });
       clear(blockG); clear(hoverG); hoverId = null;
       placePerson();
       buildHandles(sg && !sg.bad ? sg : null);
       hScale();
       bed.visible = !!store.bed;
       scene.updateMatrixWorld(true);                 // so the very next pointer event hits the new meshes
-      if (store.run) spin();
+      if (store.run || rig) spin();
       dirty = true;
+    }
+
+    /* ---------- joints: parts that turn or slide, and everything that hangs on them ----------
+       Each part's mesh is moved from where it stands (`rest`) by the joints above it in the chain of parents.
+       While the motors run the joints sweep their whole range; otherwise they hold the pose set in the panel. */
+    var pivotMat = new THREE.MeshBasicMaterial({ color: 0xff8a00, depthTest: false }), pivotLine = new THREE.LineBasicMaterial({ color: 0xff8a00, depthTest: false });
+    var jointT = 0, posed = false, tmpA = new THREE.Matrix4(), tmpB = new THREE.Matrix4();
+    function jointValue(p) {
+      var j = p.joint, lo = +j.lo || 0, hi = +j.hi || 0;
+      if (store.run || rig) return lo + (hi - lo) * (0.5 - 0.5 * Math.cos(jointT * 1.3));
+      var v = store.pose && store.pose[p.id];
+      return v === undefined ? 0 : Math.max(Math.min(lo, 0), Math.min(Math.max(hi, 0), v));
+    }
+    function applyJoints() {
+      var A = store.A, parts = store.d.parts, byPart = {}, M = {}, any = false;
+      parts.forEach(function (p) { byPart[p.id] = p; if (p.joint && p.p && byId[p.id]) any = true; });
+      if (!any) {
+        if (posed) { Object.keys(byId).forEach(function (id) { var m = byId[id]; m.matrix.copy(m.userData.rest); m.matrixWorldNeedsUpdate = true; }); posed = false; }
+        return;
+      }
+      function mat(id) {
+        if (M[id]) return M[id];
+        var p = byPart[id], m = (M[id] = new THREE.Matrix4());       // identity while resolving, so a loop of parents cannot hang
+        if (!p) return m;
+        var up = D.parents(p).filter(function (q) { return byPart[q]; })[0];
+        if (up) m.copy(mat(up));
+        var g = A.G[id];
+        if (p.joint && p.p && g && !g.bad) {
+          var f = D.jointFrame(g, p.joint), v = jointValue(p), ax = new THREE.Vector3();
+          ax.setComponent(f.k, 1);
+          if (p.joint.t === 'slide') tmpA.makeTranslation(ax.x * v, ax.y * v, ax.z * v);
+          else tmpA.makeTranslation(f.piv[0], f.piv[1], f.piv[2]).multiply(tmpB.makeRotationAxis(ax, v * Math.PI / 180)).multiply(tmpB.makeTranslation(-f.piv[0], -f.piv[1], -f.piv[2]));
+          m.multiply(tmpA);
+        }
+        return m;
+      }
+      parts.forEach(function (p) {
+        var mesh = byId[p.id];
+        if (!mesh) return;
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.multiplyMatrices(mat(p.id), mesh.userData.rest); mesh.matrixWorldNeedsUpdate = true;
+      });
+      posed = true; dirty = true;
+    }
+
+    /* ---------- a drive on the pad: what the wheels and the motors really do ----------
+       The speed of each side comes from the drive train. Two sides on separate motors can turn on the spot;
+       all the wheels on one motor can only go straight; one driven side alone goes round in a circle. */
+    var rig = null, sideT = { '-1': 0, '1': 0 };
+    function driveStart(plan) {
+      var b = designBox();
+      rig = { plan: plan, x: 0, z: 0, yaw: 0, c: b ? [(b.lo[0] + b.hi[0]) / 2, (b.lo[2] + b.hi[2]) / 2] : [0, 0], phase: 0, gone: 0, turned: 0, dir: 1 };
+      sideT['-1'] = sideT['1'] = 0;
+      partsG.matrixAutoUpdate = false;
+      C.animateTo({ t: [rig.c[0] + 75, 40, rig.c[1]], r: Math.max(orb.r, 520) });      // step back, to see the whole run
+    }
+    function driveStop() {
+      rig = null;
+      partsG.matrixAutoUpdate = true; partsG.position.set(0, 0, 0); partsG.rotation.set(0, 0, 0); partsG.updateMatrix();
+      dirty = true;
+    }
+    function driveStep(dt) {
+      var pl = rig.plan, cl = 1, cr = 1;
+      if (pl.mode === 'turn') { if (rig.phase === 1) { cl = -1; cr = 1; } }
+      else if (pl.mode === 'straight') { cl = cr = rig.dir; }
+      var vl = pl.left * cl, vr = pl.right * cr, v = (vl + vr) / 2, w = pl.track > 1 ? (vr - vl) / pl.track : 0;
+      rig.yaw += w * dt; rig.x += v * Math.cos(rig.yaw) * dt; rig.z -= v * Math.sin(rig.yaw) * dt;
+      rig.gone += Math.abs(v) * dt; rig.turned += Math.abs(w) * dt;
+      if (pl.mode === 'turn') {
+        if (rig.phase === 0 && rig.gone >= 150) { rig.phase = 1; rig.turned = 0; }
+        else if (rig.phase === 1 && rig.turned >= Math.PI) { rig.phase = 0; rig.gone = 0; }
+      } else if (pl.mode === 'straight' && rig.gone >= 150) { rig.dir = -rig.dir; rig.gone = 0; }
+      sideT['-1'] += dt * 7.854 * cl; sideT['1'] += dt * 7.854 * cr;       // the motor shaft at its real speed, so the wheels roll and do not slide
+      partsG.matrix.makeTranslation(rig.c[0] + rig.x, 0, rig.c[1] + rig.z).multiply(tmpB.makeRotationY(rig.yaw)).multiply(tmpA.makeTranslation(-rig.c[0], 0, -rig.c[1]));
+      partsG.matrixWorldNeedsUpdate = true;
     }
 
     /* ---------- arrows on the selected part: only the ways it can really move ---------- */
@@ -230,7 +323,7 @@
         });
         handlesG.add(grp);
       }
-      if (g.type === 'profile') [0, 1, 2].forEach(turner); else if (g.type === 'deck') turner(1); else if (D.SLOT[g.type]) turner(g.a);
+      if (g.type === 'profile' || g.type === 'shape') [0, 1, 2].forEach(turner); else if (g.type === 'deck') turner(1); else if (D.SLOT[g.type]) turner(g.a);
       function arrows(k, kind, field) {
         var half = (b.max[k] - b.min[k]) / 2 + 5;
         [1, -1].forEach(function (sgn) {
@@ -250,6 +343,8 @@
           handlesG.add(m); handles.push(m);
         });
       } else if (g.type === 'deck') { arrows(0, 'move'); arrows(2, 'move'); }
+      else if (g.type === 'shape' || g.type === 'label' || g.type === 'brace') [0, 1, 2].forEach(function (k) { arrows(k, 'move'); });
+      if (g.type === 'brace') [1, 2].forEach(turner);      // swing it round, or tilt it
       else if (D.SLOT[g.type]) {
         arrows(g.a, 's');
         if (g.type === 'motor') arrows(g.axis, 'prop', 'u');
@@ -261,7 +356,7 @@
       return store.dragTo(function (n, A0) {
         var p = D.find(n, id), v = [0, 0, 0];
         if (h.kind === 'move') {
-          var ids = p.type === 'profile' ? D.component(n, id) : [id];
+          var ids = D.carried(n, A0, id);
           v[h.k] = delta;
           D.moveProfiles(n, ids, D.snapDelta(A0, ids, v));
         } else if (h.kind === 'stretch') {
@@ -328,7 +423,7 @@
     }
 
     /* ---------- the ghost of a part about to be placed ---------- */
-    var lastTry = null;
+    var lastTry = null, braceFirst = null;
     function showGhost(e) {
       clear(ghostG); lastTry = null;
       var t = store.tool;
@@ -341,6 +436,7 @@
         store.hint(g && g.type === 'sprocket' ? null : D.MSG.needSprocket, false);
         dirty = true; return;
       }
+      if (t.type === 'brace' && !braceFirst) { store.hint(null); dirty = true; return; }      // nothing to draw until the first end is set
       var res = store.tryAdd(t.type, hit, t.opts);
       lastTry = res;
       if (res.newId && res.A.G[res.newId] && !res.A.G[res.newId].bad) ghostG.add(kit.mesh(res.A.G[res.newId], { mat: res.ok ? ghostOk : ghostBad }));
@@ -369,7 +465,17 @@
         var rc = store.addChain(first, g.id);
         return store.toolDone(rc.ok ? null : rc.t);
       }
+      if (t.type === 'brace' && !braceFirst) {      // a diagonal takes two clicks: this one sets where it starts
+        braceFirst = [D.snap(hit.pt[0]), Math.max(0, D.snap(hit.pt[1])), D.snap(hit.pt[2])];
+        t.opts.a = braceFirst;
+        clear(measureG);
+        var dot = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), handleMats[0]);
+        dot.position.set(braceFirst[0], braceFirst[1], braceFirst[2]); dot.renderOrder = 35; measureG.add(dot);
+        store.hint(null); dirty = true;
+        return;
+      }
       var res = store.tryAdd(t.type, hit, t.opts), keep = res.ok && !!e.shiftKey;      // with Shift held the part stays in hand, for the next one
+      if (t.type === 'brace') { braceFirst = null; delete t.opts.a; clear(measureG); }
       clear(ghostG);
       if (res.ok) store.apply(res, keep ? null : res.newId);
       if (keep) return true;
@@ -422,7 +528,7 @@
       if (h && h.kind === 'rot') { drag = { mode: 'rot', h: h }; return; }
       if (h) { var t0 = alongAxis(h); if (t0 !== null) { drag = { mode: 'handle', h: h, t0: t0 }; store.dragStart(); drag.live = true; } return; }
       var hit = hitPart(), g = hit && hit.id && store.A.G[hit.id];
-      if (g && hit.id === store.sel && (g.type === 'profile' || g.type === 'deck')) drag = { mode: 'plane', y: hit.pt[1], p0: hit.pt, plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.pt[1]) };
+      if (g && hit.id === store.sel && (g.type === 'profile' || g.type === 'deck' || g.type === 'shape' || g.type === 'label' || g.type === 'brace')) drag = { mode: 'plane', y: hit.pt[1], p0: hit.pt, plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.pt[1]) };
     });
     el.addEventListener('pointermove', function (e) {
       var p = ptrs[e.pointerId], at = { clientX: e.clientX, clientY: e.clientY };
@@ -454,7 +560,7 @@
         if (!drag.live) { store.dragStart(); drag.live = true; }
         if (ray.ray.intersectPlane(drag.plane, tmp)) {
           var id = store.sel, v = [tmp.x - drag.p0[0], 0, tmp.z - drag.p0[2]];
-          told(store.dragTo(function (n, A0) { var q = D.find(n, id), set = q.type === 'profile' ? D.component(n, id) : [id]; D.moveProfiles(n, set, D.snapDelta(A0, set, v)); }));
+          told(store.dragTo(function (n, A0) { var set = D.carried(n, A0, id); D.moveProfiles(n, set, D.snapDelta(A0, set, v)); }));
         }
       }
     }
@@ -477,7 +583,9 @@
       if (drag && drag.live) { store.dragEnd(); store.hint(null); }
       else if (drag && drag.mode === 'rot') { if (moved < 10) store.rotate(drag.h.k, e.shiftKey ? -1 : 1); }
       else if (moved < 8 && (!drag || drag.mode !== 'pinch') && e.button === 0) {
-        if (store.tool) clickTool(e);
+        if (rig) { /* nothing is picked while the robot drives */ }
+        else if (store.picking) { aim(e); var ph = hitPart(); store.pickDone(ph && ph.id ? ph.id : null); }      // choosing the part another part is attached to
+        else if (store.tool) clickTool(e);
         else { aim(e); var hit = hitPart(); focusIds = []; store.select(hit && hit.id ? hit.id : null); }
       }
       drag = null;
@@ -511,13 +619,14 @@
       var A = store.A, bodies = A.drive.bodies;
       function ratio(body) { var b = bodies[body]; return b && b.rpm ? b.rpm / RB.MOTOR_RPM : 0; }
       Object.keys(byId).forEach(function (id) {
-        var m = byId[id];
+        var m = byId[id], gg = A.G[id], zc = gg && gg.c ? gg.c[2] : gg && gg.A && gg.A.c ? gg.A.c[2] : 0;
+        var th = rig ? sideT[zc >= 0 ? '1' : '-1'] : theta;       // on a drive each side of the robot turns at its own pace
         m.userData.spins.forEach(function (s) {
           var r = s.body ? ratio(s.body) : 0;
           if (s.chain) { var cg = A.G[s.chain]; r = cg && !cg.bad ? -ratio(cg.A.body) * cg.A.rp / A.G[id].rp : 0; }
-          s.obj.rotation.z = -theta * r * s.sgn;
+          s.obj.rotation.z = -th * r * s.sgn;
         });
-        if (m.userData.chain) m.userData.chain.lay(theta * ratio(m.userData.chain.body) * m.userData.chain.rp);
+        if (m.userData.chain) m.userData.chain.lay(th * ratio(m.userData.chain.body) * m.userData.chain.rp);
       });
     }
 
@@ -532,11 +641,12 @@
     function frame(now) {
       if (!host.isConnected) { kit.dispose(); renderer.dispose(); return; }       // the page was left
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (store.run) { theta += dt * 3.2; spin(); dirty = true; }
+      if (rig) { jointT += dt; driveStep(dt); spin(); applyJoints(); dirty = true; }
+      else if (store.run) { jointT += dt; theta += dt * 3.2; spin(); applyJoints(); dirty = true; }
       C.tick(now);
       flushDrag();
       if (ghostPend) { var ga = ghostPend; ghostPend = null; if (store.tool) showGhost(ga); }
-      if (hoverPend) { var ha = hoverPend; hoverPend = null; if (!store.tool && !Object.keys(ptrs).length) doHover(ha); }
+      if (hoverPend) { var ha = hoverPend; hoverPend = null; if (!store.tool && !rig && !Object.keys(ptrs).length) doHover(ha); }
       if (dirty) { renderer.render(scene, cam); dirty = false; }
       requestAnimationFrame(frame);
     }
@@ -553,12 +663,24 @@
         else { var v = VIEWS[{ px: 'front', nx: 'back', pz: 'right', nz: 'left' }[f]]; C.animateTo({ th: v[0], ph: v[1] }); }
       },
       zoom: function (f) { C.zoomBy(f); },
+      /* start a drive on the pad with this plan (the speed of each side), or stop it with no plan */
+      drive: function (plan) { if (plan) driveStart(plan); else if (rig) driveStop(); },
+      /* the pose sliders of the panel moved: put the joints where they say */
+      pose: function () { applyJoints(); scene.updateMatrixWorld(true); dirty = true; },
       screenAxes: C.screenAxes,
       over: function (x, y) { return document.elementFromPoint(x, y) === el; },
       ghostAt: showGhost, dropAt: clickTool, clearGhost: function () { clear(ghostG); dirty = true; },
-      chainPicked: function () { return chainFirst; },
-      toolChanged: function () { chainFirst = null; measurePts = []; clear(ghostG); clear(measureG); refresh(); },
+      chainPicked: function () { return chainFirst || (braceFirst ? 'brace' : null); },
+      toolChanged: function () { chainFirst = null; measurePts = []; braceFirst = null; if (store.tool && store.tool.opts) delete store.tool.opts.a; clear(ghostG); clear(measureG); refresh(); },
       snapshot: function () { renderer.render(scene, cam); return el.toDataURL('image/png'); },
+      /* a small picture of the view, for the list of saved designs */
+      thumb: function () {
+        renderer.render(scene, cam);
+        var c = document.createElement('canvas');
+        c.width = 220; c.height = Math.max(1, Math.round(220 * el.height / (el.width || 1)));
+        c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', 0.7);
+      },
       _dbg: { scene: scene, cam: cam, orb: orb, target: target, place: placeCam, el: el, byId: function () { return byId; } }
     };
   };

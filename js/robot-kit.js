@@ -35,9 +35,31 @@
       return (sprGeo[n] = g);
     }
 
+    /* one material per colour the students choose, made the first time it is asked for */
+    var tints = {};
+    function tint(color) {
+      var key = /^#[0-9a-f]{6}$/i.test(color || '') ? color.toLowerCase() : '#8a9aa6';
+      return tints[key] || (tints[key] = M(parseInt(key.slice(1), 16), 0.1, 0.7));
+    }
+    /* a line of text that always faces the camera: a label, or the name of a part */
+    function textSprite(text, opacity) {
+      var cv = document.createElement('canvas'), cx = cv.getContext('2d'), font = '700 44px system-ui, sans-serif';
+      cx.font = font;
+      var w = Math.min(1024, Math.ceil(cx.measureText(text).width) + 44);
+      cv.width = w; cv.height = 76;
+      cx.fillStyle = 'rgba(20,24,27,.88)'; cx.beginPath();
+      if (cx.roundRect) cx.roundRect(2, 4, w - 4, 68, 16); else cx.rect(2, 4, w - 4, 68);
+      cx.fill();
+      cx.fillStyle = '#fff'; cx.font = font; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(text, w / 2, 40, w - 24);
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true, opacity: opacity || 1 }));
+      sp.scale.set(w / 76 * 6.5, 6.5, 1); sp.renderOrder = 12;
+      return sp;
+    }
+
     function mesh(g, opts) {
       opts = opts || {};
-      var grp = new THREE.Group(), over = opts.mat, p = g.part, spins = [];
+      var grp = new THREE.Group(), p = g.part, spins = [];
+      var over = opts.mat || (p && p.color && g.type !== 'shape' && g.type !== 'label' ? tint(p.color) : null);      // a part the student painted is drawn in one colour
       grp.userData.id = g.id; grp.userData.spins = spins;
       function m(name) { return over || mat[name]; }
       function put(geo, name, x, y, z, parent) { var me = new THREE.Mesh(geo, m(name)); me.position.set(x || 0, y || 0, z || 0); (parent || grp).add(me); return me; }
@@ -177,6 +199,22 @@
           cg.position.set(0, 0.4, (i - (n - 1) / 2) * (cw + 3));
           grp.add(cg);
         }
+      } else if (t === 'shape') {                    // the student's own part: a box or a cylinder in the chosen colour
+        grp.position.set(c[0], c[1], c[2]);
+        var sm = new THREE.Mesh(p.kind === 'cyl' ? unitCyl : unitBox, opts.mat || tint(p.color));
+        if (p.kind === 'cyl') { sm.scale.set(p.d / 2, p.len, p.d / 2); if (g.axis === 0) sm.rotation.z = Math.PI / 2; else if (g.axis === 2) sm.rotation.x = Math.PI / 2; }
+        else sm.scale.set(p.s[0], p.s[1], p.s[2]);
+        grp.add(sm);
+        if (p.rot) grp.rotation.set(p.rot[0] * Math.PI / 180, p.rot[1] * Math.PI / 180, p.rot[2] * Math.PI / 180);       // turned at any angle
+      } else if (t === 'brace') {                    // a diagonal profile, lying along its own direction, with a pivot joint at each end
+        grp.position.set(c[0], c[1], c[2]);
+        grp.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(g.dir[0], g.dir[1], g.dir[2]));
+        box(g.len, g.r * 2, g.r * 2, 'alu');
+        box(g.len - 0.6, g.r * 0.5, g.r * 2 + 0.06, 'slot'); box(g.len - 0.6, g.r * 2 + 0.06, g.r * 0.5, 'slot');
+        cylZ(g.r * 0.95, g.r * 2 + 1, 'dark', g.len / 2, 0, 0); cylZ(g.r * 0.95, g.r * 2 + 1, 'dark', -g.len / 2, 0, 0);
+      } else if (t === 'label') {
+        grp.position.set(c[0], c[1], c[2]);
+        grp.add(textSprite(String(p.text || '').slice(0, 60) || '…', opts.mat ? 0.6 : 1));
       } else if (t === 'chain') {
         var im = new THREE.InstancedMesh(linkGeo, m('chain'), g.n), dummy = new THREE.Object3D(), mx = new THREE.Matrix4();
         var zv = vec(g.axis, 1), xv = new THREE.Vector3(), yv = new THREE.Vector3();
@@ -201,7 +239,8 @@
       Object.keys(mat).forEach(function (k) { mat[k].dispose(); });
       [unitBox, unitCyl, hex, triGeo, tireGeo, knobGeo, linkGeo].forEach(function (g) { g.dispose(); });
       Object.keys(sprGeo).forEach(function (k) { sprGeo[k].dispose(); });
+      Object.keys(tints).forEach(function (k) { tints[k].dispose(); });
     }
-    return { mesh: mesh, dispose: dispose, mat: mat };
+    return { mesh: mesh, dispose: dispose, mat: mat, textSprite: textSprite };
   };
 })(window.PICO);

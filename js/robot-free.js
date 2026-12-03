@@ -38,7 +38,35 @@
     rot: B('סיבוב ב-90°', 'Turn 90°'), rotAx: [B('סביב X', 'about X'), B('סביב Y (אנכי)', 'about Y (upright)'), B('סביב Z', 'about Z')], rotProf: B('סביב הפרופיל', 'around the profile'),
     mirrorS: B('שיקוף', 'Mirror'), dropS: B('לקרקע', 'To ground'), runS: B('מנועים', 'Motors'),
     dragTip: B('שחררו את החלק על נקודה ירוקה.', 'Let go of the part on a green spot.'),
-    groups: { frame: B('שלדה', 'Frame'), drive: B('הנעה', 'Drive'), power: B('כוח ובקרה', 'Power and control'), load: B('מטען', 'Load') },
+    groups: { frame: B('שלדה', 'Frame'), drive: B('הנעה', 'Drive'), power: B('כוח ובקרה', 'Power and control'), load: B('מטען', 'Load'), free: B('חלקים חופשיים', 'Free parts') },
+    rot15: B('סיבוב ב-15°', 'Turn 15°'), swing: B('סביב הציר האנכי', 'round the upright axis'), tilt: B('הטיה למעלה', 'tilt up'),
+    ang: { rx: B('סיבוב סביב X', 'Turn about X'), ry: B('סיבוב סביב Y (אנכי)', 'Turn about Y (upright)'), rz: B('סיבוב סביב Z', 'Turn about Z'), yaw: B('כיוון (במבט מלמעלה)', 'Direction (seen from above)'), pitch: B('שיפוע מהאופק', 'Slope from level') },
+    deg: B('°', '°'), rise: B('עולה', 'Rises'), over: B('לאורך', 'over'),
+    driveS: B('נסיעה', 'Drive'), driveTip: B('הרובוט נוסע על המשטח לפי מה שהמנועים והשרשראות באמת עושים', 'The robot drives on the pad the way its motors and chains really make it'),
+    driveMsg: {
+      none: B('אין גלגל שמקבל הנעה ממנוע, ולכן הרובוט לא ייסע. חברו גלגל למנוע דרך ציר ושרשרת.', 'No wheel is driven by a motor, so the robot will not drive. Join a wheel to a motor through a shaft and a chain.'),
+      turn: B('לכל צד יש מנוע משלו, ולכן הרובוט פונה במקום: צד אחד נוסע קדימה והשני אחורה. לחצו שוב על "נסיעה" כדי לעצור.', 'Each side has its own motor, so the robot turns on the spot: one side drives forward and the other back. Press "Drive" again to stop.'),
+      straight: B('מנוע אחד מניע את שני הצדדים, ולכן הרובוט נוסע רק ישר, קדימה ואחורה. כדי לפנות צריך מנוע נפרד לכל צד.', 'One motor drives both sides, so the robot only goes straight, forward and back. To turn it needs a separate motor for each side.'),
+      circle: B('רק צד אחד מקבל הנעה, ולכן הרובוט מסתובב במעגל סביב הצד השני.', 'Only one side is driven, so the robot goes round in a circle about the other side.')
+    },
+    mo: { h: B('תנועה', 'Motion'), par: B('מחובר אל', 'Attached to'), noPar: B('לא מחובר לחלק אחר', 'Not attached to another part'), attach: B('חברו אל חלק', 'Attach to a part'), detach: B('נתקו', 'Detach'),
+      pick: B('לחצו על החלק שאליו מחברים. Esc מבטל.', 'Click the part to attach to. Esc cancels.'),
+      kind: B('מפרק', 'Joint'), kinds: { none: B('קבוע', 'Fixed'), hinge: B('ציר סיבוב', 'Hinge'), slide: B('מסילה', 'Slide') },
+      ax: B('סביב איזה ציר', 'About which axis'), axS: B('לאורך איזה ציר', 'Along which axis'), lo: B('מ-', 'From'), hi: B('עד', 'To'),
+      piv: B('מקום הציר', 'Where the pivot is'), pivs: { c: B('מרכז', 'Centre'), '-x': B('X−', 'X−'), '+x': B('X+', 'X+'), '-y': B('למטה', 'Bottom'), '+y': B('למעלה', 'Top'), '-z': B('Z−', 'Z−'), '+z': B('Z+', 'Z+') },
+      pose: B('תנוחה עכשיו', 'Pose now'),
+      tip: B('חלקים שמחוברים לחלק הזה זזים יחד איתו. הכפתור "מנועים" מניע את כל המפרקים לאורך הטווח שלהם.', 'Parts attached to this one move with it. The "Motors" button sweeps every joint through its range.') },
+    names: B('שמות', 'Names'), namesTip: B('כותב מעל כל חלק את השם שנתתם לו', 'Writes above each part the name you gave it'),
+    sf: { name: B('שם החלק', 'Part name'), note: B('הערה', 'Note'), color: B('צבע', 'Colour'), noColor: B('בלי צבע', 'No colour'), kg: B('משקל', 'Weight'), sx: B('אורך (X)', 'Length (X)'), sy: B('גובה (Y)', 'Height (Y)'), sz: B('רוחב (Z)', 'Width (Z)'), d: B('קוטר', 'Diameter'), len: B('אורך', 'Length'), ax: B('כיוון', 'Direction'), text: B('הטקסט', 'The text') },
+    kgU: B('ק"ג', 'kg'),
+    motorFacts: B('מהירות', 'Speed'), watt: B('הספק', 'Power'), volt: B('מתח', 'Voltage'), wheelFacts: B('קוטר חיצוני', 'Outer diameter'), perTurn: B('מרחק בכל סיבוב', 'Distance per turn'),
+    goalH: B('למה מיועד התכנון', 'What the design is for'), goals: { farm: B('הרובוט החקלאי', 'The farm robot'), free: B('קונספט חופשי', 'A free concept') },
+    goalFree: B('בקונספט חופשי המשימות של הרובוט החקלאי לא נבדקות. נשארות רק הבדיקות שנכונות לכל רובוט.', 'In a free concept the goals of the farm robot are not checked. Only the checks that hold for any robot remain.'),
+    whyW: B('למה זה חשוב', 'Why it matters'),
+    partNotesH: B('החלקים שקיבלו שם או הערה', 'Parts with a name or a note'),
+    metaH: B('על התכנון', 'About the design'), metaName: B('שם הרובוט', 'Robot name'), metaBy: B('מי תכנן', 'Designed by'), metaNotes: B('הרעיון בכמה מילים', 'The idea in a few words'),
+    metaLead: B('הפרטים האלה נשמרים עם התכנון ומופיעים בדף הבנייה.', 'These details are saved with the design and appear on the build sheet.'),
+    byW: B('תכנון', 'Designed by'),
     undo: B('בטלו', 'Undo'), redo: B('בצעו שוב', 'Redo'), run: B('הפעלת מנועים', 'Run the motors'), bed: B('ערוגה', 'Crop bed'), measure: B('מדידה', 'Measure'),
     drop: B('הנמיכו לקרקע', 'Drop to ground'), mirror: B('שיקוף לצד השני', 'Mirror to the other side'),
     views: { iso: B('מבט כללי', 'Overview'), front: B('חזית', 'Front'), side: B('צד', 'Side'), top: B('מעל', 'Top') },
@@ -62,7 +90,29 @@
       cube: B('לחצו על הקרקע, או על פאה של פרופיל. לקובייה יש פאה לכל כיוון, ואליה מתחברים קצוות של פרופילים.', 'Click the ground, or a face of a profile. The cube has a face in every direction, for the ends of profiles.'),
       plate: B('לחצו על פאה של פרופיל. אחר כך אפשר להרכיב על הפלטה מנוע, מיסבים, מצבר או גלגל מסתובב.', 'Click a face of a profile. Then a motor, bearings, a battery or a caster can mount on the plate.'),
       caster: B('לחצו על הפאה התחתונה של פרופיל או של פלטה.', 'Click the bottom face of a profile or a plate.'),
-      measure: B('לחצו על שתי נקודות כדי למדוד את המרחק ביניהן.', 'Click two points to measure the distance between them.')
+      measure: B('לחצו על שתי נקודות כדי למדוד את המרחק ביניהן.', 'Click two points to measure the distance between them.'),
+      brace: B('לחצו על הנקודה שבה האלכסון מתחיל, למשל על פרופיל של השלדה.', 'Click the point where the diagonal starts, for example on a profile of the frame.'),
+      brace2: B('עכשיו לחצו על הנקודה שבה האלכסון נגמר. הוא יימתח בין שתי הנקודות.', 'Now click the point where the diagonal ends. It will stretch between the two points.'),
+      box: B('לחצו על הקרקע, או על כל חלק. קבעו בלוח את המידות, את הצבע ואת השם.', 'Click the ground, or any part. Set the sizes, the colour and the name in the panel.'),
+      panel: B('לחצו על הקרקע, או על כל חלק. לוח הוא קופסה דקה: אחרי ההנחה אפשר לסובב אותו ולשנות את המידות שלו.', 'Click the ground, or any part. A panel is a thin box: once it is down you can turn it and change its sizes.'),
+      cyl: B('לחצו על הקרקע, או על כל חלק. קבעו בלוח את הקוטר, את האורך ואת הכיוון.', 'Click the ground, or any part. Set the diameter, the length and the direction in the panel.'),
+      label: B('כתבו את הטקסט בלוח, ולחצו על המקום שבו התווית תופיע.', 'Write the text in the panel, and click where the label should appear.')
+    },
+    why: {
+      loose: B('בלי זווית, שני הפרופילים יכולים להחליק ולהסתובב זה ביחס לזה, והשלדה תתעקם תחת עומס.', 'With no bracket the two profiles can slide and turn against each other, and the frame will twist under load.'),
+      apart: B('חלק שלא מחובר לשלדה לא נושא עומס, ולא יזוז יחד עם הרובוט.', 'A part that is not joined to the frame carries no load, and will not move with the robot.'),
+      emptyBearing: B('מיסב קיים כדי להחזיק ציר מסתובב. בלי ציר הוא רק משקל מיותר.', 'A bearing is there to hold a turning shaft. With no shaft it is only extra weight.'),
+      noChain: B('גלגל שיניים מעביר כוח רק דרך שרשרת. בלי שרשרת הציר שלו לא מקבל ולא מעביר תנועה.', 'A sprocket passes force only through a chain. With no chain its shaft neither gets nor gives motion.'),
+      motorBare: B('המנוע מסתובב, אבל שום דבר לא מחבר את הציר שלו לגלגלים.', 'The motor turns, but nothing joins its shaft to the wheels.'),
+      wheelFree: B('גלגל בלי הנעה רק מתגלגל. על חול רך הוא עלול להיגרר במקום להסתובב.', 'A wheel with no drive only rolls. In soft sand it may be dragged instead of turning.'),
+      slack: B('שרשרת רפויה קופצת מהשיניים כשהמנוע מתחיל לפעול או משנה כיוון.', 'A slack chain jumps off the teeth when the motor starts or changes direction.'),
+      floating: B('המשקל, מרכז הכובד והיציבות מחושבים רק כשהגלגלים עומדים על הקרקע.', 'The weight, the centre of gravity and the stability are worked out only when the wheels stand on the ground.'),
+      tip: B('כשמרכז הכובד מחוץ לשטח שבין נקודות המגע, הכובד מסובב את הרובוט סביב הקצה שלו.', 'When the centre of gravity is outside the area between the contact points, gravity turns the robot about its edge.'),
+      tall: B('ככל שמרכז הכובד גבוה יותר והרובוט צר יותר, שיפוע קטן יותר מספיק כדי להפוך אותו.', 'The higher the centre of gravity and the narrower the robot, the smaller the slope that tips it over.'),
+      speeds: B('גלגלים שמסתובבים במהירויות שונות נאבקים זה בזה, מבזבזים אנרגיה ושוחקים את הצמיגים.', 'Wheels turning at different speeds fight each other, waste energy and wear the tyres.'),
+      volt: B('מתח כפול מהמתח שהמנוע מיועד לו מעביר בו זרם כפול בערך, והסלילים שלו מתחממים עד שהם נשרפים.', 'Twice the voltage the motor is made for drives about twice the current through it, and its windings heat up until they burn.'),
+      braceFree: B('אלכסון מקשיח את השלדה רק כשהוא סוגר משולש עם שני פרופילים. קצה שתלוי באוויר לא מעביר כוח.', 'A diagonal stiffens the frame only when it closes a triangle with two profiles. An end hanging in the air passes no force.'),
+      deckAir: B('משטח שנשען על פרופיל אחד מתנדנד ועלול ליפול יחד עם המטען.', 'A deck resting on one profile rocks, and may fall together with the load.')
     },
     coupInfo: B('המצמד מחבר את ציר המנוע לציר אחר, וכך הציר מסתובב בדיוק במהירות של המנוע (1:1). הציר חייב לשבת על שני מיסבים משלו, כדי שהמשקל והמשיכה של השרשראות לא יעמיסו על המנוע.', 'The coupling joins the motor shaft to the shaft: the shaft turns at exactly the motor speed (1:1). The shaft must sit on two bearings of its own, so the weight and the chain pull do not fall on the motor.'),
     coupW: B('מצמד', 'coupling'),
@@ -113,16 +163,25 @@
     noThree: B('התצוגה התלת-ממדית לא נטענה. בפעם הראשונה היא צריכה חיבור לאינטרנט, או את הקובץ three.min.js שבתיקייה js/vendor.', 'The 3D view did not load. It needs an internet connection the first time, or the file three.min.js in the folder js/vendor.')
   };
   var PALETTE = [
-    ['frame', 'profile', B('פרופיל אלומיניום', 'Aluminium profile')], ['frame', 'bracket', B('זווית 90°', 'Corner bracket')], ['frame', 'cube', B('קוביית פינה', 'Corner cube')], ['frame', 'plate', B('פלטה', 'Plate')],
+    ['frame', 'profile', B('פרופיל אלומיניום', 'Aluminium profile')], ['frame', 'brace', B('פרופיל אלכסוני', 'Diagonal profile')], ['frame', 'bracket', B('זווית 90°', 'Corner bracket')], ['frame', 'cube', B('קוביית פינה', 'Corner cube')], ['frame', 'plate', B('פלטה', 'Plate')],
     ['drive', 'bearing', B('מיסב UCP204', 'UCP204 bearing')], ['drive', 'shaft', B('ציר 20 מ"מ', '20 mm shaft')], ['drive', 'sprocket', B('גלגל שיניים', 'Sprocket')],
     ['drive', 'wheel', B('רכזת וגלגל', 'Hub and wheel')], ['drive', 'caster', B('גלגל מסתובב', 'Caster')], ['drive', 'motor', B('מנוע', 'Motor')], ['drive', 'coupling', B('מצמד', 'Coupling')],['drive', 'chain', B('שרשרת', 'Chain')], ['drive', 'idler', B('גלגל מתיחה', 'Idler')],
     ['power', 'battery', B('מצבר', 'Battery')], ['power', 'control', B('קופסת בקרה', 'Control box')], ['power', 'estop', B('לחצן חירום', 'Emergency stop')],
-    ['load', 'deck', B('משטח וארגזים', 'Deck and crates')]
+    ['load', 'deck', B('משטח וארגזים', 'Deck and crates')],
+    ['free', 'box', B('קופסה', 'Box')], ['free', 'cyl', B('גליל', 'Cylinder')], ['free', 'panel', B('לוח', 'Panel')], ['free', 'label', B('תווית טקסט', 'Text label')]
   ];
+  var SHAPE_COLOR = '#8a9aa6';
+  /* which tile of the parts box a part on the stage belongs to */
+  function kindOf(p) { return p.cube ? 'cube' : p.type === 'shape' ? (p.kind === 'cyl' ? 'cyl' : 'box') : p.type; }
   var INFO = { profile: 'profile', bracket: 'bracket', bearing: 'bearing', shaft: 'shaft', wheel: 'wheel', motor: 'motor', chain: 'chain', idler: 'idler', battery: 'battery', estop: 'estop', deck: 'deck' };
   var XINFO = {
     cube: { role: B('מחברת עד שישה קצוות של פרופילים בפינה אחת, בלי זוויות.', 'Joins up to six profile ends at one corner, with no brackets.'), to: B('קצה של פרופיל נלחץ על כל פאה שלה, וברג אחד נכנס דרך המרכז.', 'A profile end presses on each face, with one bolt through the middle.') },
     plate: { role: B('משטח שטוח שאפשר להבריג אליו כל חלק, גם במקום שאין בו פרופיל.', 'A flat surface any part can bolt onto, even where there is no profile.'), to: B('מוברגת לפאה של פרופיל באומי פטיש, וחלקים מוברגים לצד החיצוני שלה.', 'Bolts to a profile face with T-nuts, and parts bolt to its outer face.') },
+    brace: { role: B('פרופיל בזווית, שסוגר משולש עם שני פרופילים של השלדה. מלבן יכול להתעקם למקבילית, ומשולש לא יכול. לכן אלכסון אחד מקשיח פינה הרבה יותר מזווית.', 'A profile at an angle, closing a triangle with two profiles of the frame. A rectangle can fold into a parallelogram, and a triangle cannot. So one diagonal stiffens a corner far more than a bracket.'), to: B('כל קצה שלו מתחבר לפרופיל במחבר זווית מתכוונן. אי אפשר להרכיב עליו חלקים אחרים.', 'Each of its ends joins a profile with an adjustable angle joint. Other parts cannot be mounted on it.') },
+    box: { role: B('חלק חופשי: כל מה שאין בארגז החלקים, למשל כלי עבודה, מכל, מכסה או חיישן. אתם קובעים את המידות, הצבע, השם והמשקל.', 'A free part: whatever the parts box does not have, such as a tool, a tank, a cover or a sensor. You set its sizes, colour, name and weight.'), to: B('הוא עומד במקום שבו הנחתם אותו ולא חוסם חלקים אחרים. המשקל שלו נכנס לחישוב מרכז הכובד.', 'It stays where you put it and does not block other parts. Its weight counts towards the centre of gravity.') },
+    cyl: { role: B('חלק חופשי עגול: מכל, צינור, רולר, עדשה או מנוע שאין בארגז.', 'A round free part: a tank, a pipe, a roller, a lens or a motor the box does not have.'), to: B('הוא עומד במקום שבו הנחתם אותו ולא חוסם חלקים אחרים. המשקל שלו נכנס לחישוב מרכז הכובד.', 'It stays where you put it and does not block other parts. Its weight counts towards the centre of gravity.') },
+    label: { role: B('הערה שכתובה בתוך המודל, כדי להסביר רעיון או לסמן מקום.', 'A note written inside the model, to explain an idea or to mark a place.'), to: B('היא לא חלק של הרובוט: אין לה משקל, והיא לא מופיעה ברשימת החלקים.', 'It is not a part of the robot: it has no weight and is not in the parts list.') },
+    sprocket: { role: B('מעביר את הסיבוב מציר לשרשרת, ומהשרשרת לציר. היחס בין מספרי השיניים של שני גלגלים קובע את המהירות ואת המומנט.', 'Passes the turning from a shaft to a chain, and from the chain to a shaft. The ratio between the tooth counts of two sprockets sets the speed and the torque.'), to: B('יושב על ציר או על הציר של מנוע, ומתחבר בשרשרת לגלגל שיניים שנמצא באותו מישור.', 'Sits on a shaft or on a motor shaft, and is chained to a sprocket in the same plane.') },
     caster: { role: B('גלגל חופשי שמסתובב לכל כיוון. כך אפשר לבנות רובוט עם שני גלגלים מונעים ותמיכה שלישית.', 'A free wheel that turns any way. With it a robot can have two driven wheels and a third support.'), to: B('מוברג לפאה התחתונה של פרופיל או של פלטה. הגובה שלו חייב להתאים לגובה של שאר הגלגלים.', 'Bolts to the bottom face of a profile or a plate. Its height must match the other wheels.') }
   };
 
@@ -144,8 +203,13 @@
       pick.coupling = { id: 'thumb', type: 'coupling', part: {}, c: [0, 0, 0], axis: 2, out: 1, motor: null };
       var more = D.newDesign(), mp = D.push(more, { type: 'profile', p: [0, 30, 0], ax: 'x', len: 30 });
       var mPlate = D.push(more, { type: 'plate', on: { id: mp, f: '+y', s: 0 }, la: 20, lt: 16, v: 0 }), mCaster = D.push(more, { type: 'caster', on: { id: mp, f: '-y', s: 0 }, d: 100 });
-      var mCube = D.push(more, { type: 'profile', p: [80, 2, 0], ax: 'x', len: 4, cube: true }), Am = D.analyse(more);
+      var mCube = D.push(more, { type: 'profile', p: [80, 2, 0], ax: 'x', len: 4, cube: true });
+      var mBox = D.push(more, { type: 'shape', kind: 'box', p: [200, 10, 0], s: [20, 16, 16], color: '#4f8fc0' }), mCyl = D.push(more, { type: 'shape', kind: 'cyl', p: [260, 10, 0], d: 12, len: 20, ax: 'y', color: '#d08a3c' });
+      var mPanel = D.push(more, { type: 'shape', kind: 'box', p: [320, 10, 0], s: [26, 1, 18], color: '#6aa56a' }), mLabel = D.push(more, { type: 'label', p: [380, 10, 0], text: 'Abc' }), Am = D.analyse(more);
       pick.plate = Am.G[mPlate]; pick.caster = Am.G[mCaster]; pick.cube = Am.G[mCube];
+      var mBr = D.newDesign(), mBrId = D.push(mBr, { type: 'brace', p: [0, 20, 0], len: 40, yaw: 0, pitch: 40 });
+      pick.brace = D.analyse(mBr).G[mBrId];
+      pick.box = Am.G[mBox]; pick.cyl = Am.G[mCyl]; pick.panel = Am.G[mPanel]; pick.label = Am.G[mLabel];
       PALETTE.forEach(function (q) {
         var g = pick[q[1]];
         if (!g) return;
@@ -177,9 +241,9 @@
 
     var saved = ls('pico.robot.free'), d0 = valid(saved) ? saved : D.newDesign();
     var ui = ls('pico.robot.ui') || {};              // how the workshop looks on this computer; not a part of the design
-    var store = { d: d0, A: D.analyse(d0), sel: null, tool: null, run: false, bed: true, person: ui.person === true, label: T(L.canvasLabel) };
+    var store = { d: d0, A: D.analyse(d0), sel: null, tool: null, run: false, bed: true, person: ui.person === true, names: ui.names !== false, label: T(L.canvasLabel) };
     var dragT = null;
-    var st = { tab: null, hist: [], fut: [], opts: { profile: { ax: 'x', len: 40, sec: '4040', wide: null }, cube: { sec: '4040' }, plate: { la: 20, lt: 20 }, shaft: { len: 30 }, sprocket: { n: 15 }, wheel: { d: 12 }, caster: { d: 100 }, motor: { model: 'my1016' }, deck: { lx: 60, lz: 80, crates: 2 } }, confirmDel: false, hint: null, measured: null, base: null, changed: false }, view = null;
+    var st = { tab: null, hist: [], fut: [], opts: { profile: { ax: 'x', len: 40, sec: '4040', wide: null }, cube: { sec: '4040' }, plate: { la: 20, lt: 20 }, shaft: { len: 30 }, sprocket: { n: 15 }, wheel: { d: 12 }, caster: { d: 100 }, brace: { sec: '4040' }, box: { s: [20, 20, 20], color: SHAPE_COLOR, kg: 0, name: '' }, panel: { s: [40, 0.6, 30], color: SHAPE_COLOR, kg: 0, name: '' }, cyl: { d: 10, len: 20, ax: 'y', color: SHAPE_COLOR, kg: 0, name: '' }, label: { text: '' }, motor: { model: 'my1016' }, deck: { lx: 60, lz: 80, crates: 2 } }, confirmDel: false, hint: null, measured: null, base: null, changed: false }, view = null;
 
     /* the model fills the screen; the toolbar, the parts box and the panels float over it */
     root.innerHTML = '<div class="rf-stage" id="rf-stage"><div class="rf-canvas" id="rf-canvas"><p class="muted rb-msg">' + T(L.loading) + '</p></div>' +
@@ -239,23 +303,44 @@
     store.select = function (id) { store.sel = id; st.confirmDel = false; st.hint = null; if (id) st.tab = null; render(); };
     store.rotate = function (k, dir) {
       var id = store.sel, p = id && D.find(store.d, id), g = p && store.A.G[id];
+      /* a free part and a diagonal turn in steps of 15°, on their own; everything else in quarter turns */
+      if (g && !g.bad && (p.type === 'shape' || p.type === 'brace')) return store.edit(function (n) { return D.turn(n, id, k, 15 * (dir || 1)); });
       if (!g || g.bad || !(p.type === 'profile' || (p.type === 'deck' && k === 1) || (D.SLOT[p.type] && k === g.a))) return;
-      store.edit(function (n) {
-        var ids = [id];
-        if (p.type === 'profile') {
-          ids = D.component(n, id);
-          n.parts.forEach(function (q) {                 // a deck lying on these profiles turns with them
-            var gq = store.A.G[q.id];
-            if (q.type === 'deck' && !gq.bad && ids.some(function (pid) { var b = store.A.G[pid].box; return Math.abs(gq.box.min[1] - b.max[1]) < 0.1 && gq.box.min[0] < b.max[0] && gq.box.max[0] > b.min[0] && gq.box.min[2] < b.max[2] && gq.box.max[2] > b.min[2]; })) ids.push(q.id);
-          });
-        }
-        return D.rotate(n, store.A, ids, k, dir || 1);
-      });
+      /* a deck or a free part that rests on the turning profiles turns with them */
+      store.edit(function (n) { return D.rotate(n, store.A, D.carried(n, store.A, id), k, dir || 1); });
     };
     store.camMoved = function (th, ph) { cubeEl.style.transform = 'rotateX(' + (ph - Math.PI / 2) + 'rad) rotateY(' + (-th) + 'rad)'; };
     store.hint = function (t, ok) { st.hint = t ? { t: t, ok: ok } : null; renderHint(); };
     store.measured = function (v) { st.measured = v; renderHint(); };
+    /* ---------- attaching, poses and the drive on the pad ---------- */
+    st.pose = {}; store.pose = st.pose; store.picking = null; store.drive = false;
+    store.pickDone = function (to) {
+      var id = store.picking;
+      store.picking = null;
+      if (!to || !D.find(store.d, id)) return store.hint(null);
+      store.edit(function (n) { return D.attach(n, id, to); }, id);
+    };
+    /* how the robot will move, from the drive train: the speed of each side in cm per second, and whether the sides are independent */
+    function drivePlan() {
+      var ws = store.A.drive.wheels.filter(function (w) { return w.kmh; }), side = { '-1': [], '1': [] }, zs = [];
+      ws.forEach(function (w) { side[w.side].push(w); zs.push(store.A.G[w.id].c[2]); });
+      if (!ws.length) return null;
+      function speed(list) { return list.length ? list.reduce(function (a, w) { return a + w.kmh; }, 0) / list.length / 3.6 * 100 : 0; }
+      function motors(list) { var m = {}; list.forEach(function (w) { m[w.motor] = 1; }); return Object.keys(m).sort().join(','); }
+      var both = side['-1'].length && side['1'].length;
+      return { left: speed(side['-1']), right: speed(side['1']), track: Math.max(20, Math.max.apply(null, zs) - Math.min.apply(null, zs)), mode: !both ? 'circle' : motors(side['-1']) === motors(side['1']) ? 'straight' : 'turn' };
+    }
+    function setDrive(on) {
+      if (!on) { if (store.drive) { store.drive = false; if (view) view.drive(null); render(); } return; }
+      var plan = drivePlan();
+      if (!plan) return store.hint(L.driveMsg.none, false);
+      store.tool = null; store.sel = null; store.picking = null; store.drive = true;
+      if (view) { view.toolChanged(); view.drive(plan); }
+      render(); store.hint(L.driveMsg[plan.mode], true);
+    }
     function setTool(type) {
+      if (store.drive) setDrive(false);
+      store.picking = null;
       store.tool = type ? { type: type, opts: st.opts[type] } : null;
       st.hint = null; st.measured = null;
       if (type) store.sel = null;
@@ -273,14 +358,14 @@
       bar.innerHTML = '<div class="rf-grp">' + chip('rf-guided', '☰ ' + T(L.guided)) + '</div><div class="rf-grp">' +
         chip('rf-undo', '↶ ' + T(L.undo), false, !st.hist.length) + chip('rf-redo', '↷ ' + T(L.redo), false, !st.fut.length) + '<span class="rf-sep"></span>' +
         chip('rf-mirror', '⇋ ' + T(L.mirrorS)) + chip('rf-drop', '⤓ ' + T(L.dropS)) + chip('rf-measure', T(L.measure), store.tool && store.tool.type === 'measure') + '<span class="rf-sep"></span>' +
-        chip('rf-run', '▶ ' + T(L.runS), store.run) + chip('rf-bed', T(L.bed), store.bed) + chip('rf-person', T(L.person), store.person) + '</div><div class="rf-grp">' +
+        chip('rf-run', '▶ ' + T(L.runS), store.run) + chip('rf-drive', T(L.driveS), store.drive) + chip('rf-bed', T(L.bed), store.bed) + chip('rf-person', T(L.person), store.person) + chip('rf-names', T(L.names), store.names) + '</div><div class="rf-grp">' +
         Object.keys(L.tabs).map(function (t) { return '<button type="button" class="chip' + (st.tab === t ? ' on' : '') + '" data-tab="' + t + '">' + T(L.tabs[t]) + (t === 'checks' && n ? ' <span class="rf-count">' + n + '</span>' : '') + '</button>'; }).join('') + '</div>';
-      [['rf-mirror', L.mirror], ['rf-drop', L.drop], ['rf-run', L.run], ['rf-person', L.personTip]].forEach(function (q) { var b = document.getElementById(q[0]); if (b) b.title = T(q[1]); });
+      [['rf-mirror', L.mirror], ['rf-drop', L.drop], ['rf-run', L.run], ['rf-person', L.personTip], ['rf-names', L.namesTip], ['rf-drive', L.driveTip]].forEach(function (q) { var b = document.getElementById(q[0]); if (b) b.title = T(q[1]); });
     }
     function renderHint() {
       var h = st.hint, t = store.tool, text, cls = '';
       if (h && h.t) { text = T(h.t); cls = h.ok ? ' ok' : ' bad'; }
-      else if (t) text = T(dragT && dragT.live ? L.dragTip : L.tool[(t.type === 'chain' || t.type === 'coupling') && view && view.chainPicked() ? t.type + '2' : t.type]);
+      else if (t) text = T(dragT && dragT.live ? L.dragTip : L.tool[(t.type === 'chain' || t.type === 'coupling' || t.type === 'brace') && view && view.chainPicked() ? t.type + '2' : t.type]);
       else text = T(store.sel ? L.selTip : L.idle);
       if (st.measured && t && t.type === 'measure') text += ' ' + T(L.measured) + ': X ' + f1(st.measured[0]) + ' · Y ' + f1(st.measured[1]) + ' · Z ' + f1(st.measured[2]) + ' ' + T(L.cm);
       hintEl.className = 'rf-hint' + cls;
@@ -289,7 +374,7 @@
 
     /* ---------- parts panel: palette, tool options, selected part ---------- */
     function usedOf(type) {                          // how many of this part are on the stage (nothing when none)
-      var n = store.d.parts.filter(function (p) { return (type === 'cube' ? p.type === 'profile' && p.cube : p.type === type && !p.cube) && !store.A.G[p.id].bad; }).length;
+      var n = store.d.parts.filter(function (p) { return kindOf(p) === type && !store.A.G[p.id].bad; }).length;
       return n ? String(n) : '';
     }
     function num(label, path, val, step, min, max, unit) {
@@ -301,6 +386,11 @@
         return '<button type="button" class="chip' + (String(cur) === String(q[0]) ? ' on' : '') + '" data-pick="' + where + '|' + key + '|' + q[0] + '">' + esc(typeof q[1] === 'string' ? q[1] : T(q[1])) + '</button>';
       }).join('') + '</span></div>';
     }
+    /* a text field and a colour field: `path` is "opt.key" for the part about to be placed, "key" for the selected part, "meta.key" for the design */
+    function text(label, path, val, max) { return '<label class="rf-f"><span>' + T(label) + '</span><span class="rf-in"><input type="text" class="rf-text" data-t="' + path + '" value="' + esc(val || '') + '" maxlength="' + (max || 40) + '"></span></label>'; }
+    function colour(path, val, clear) { return '<label class="rf-f"><span>' + T(L.sf.color) + '</span><span class="rf-in"><input type="color" data-t="' + path + '" value="' + esc(/^#[0-9a-f]{6}$/i.test(val || '') ? val : SHAPE_COLOR) + '">' + (clear ? '<button type="button" class="btn ghost small" data-act="uncolor">' + T(L.sf.noColor) + '</button>' : '') + '</span></label>'; }
+    function sizeFields(pre, s) { return num(L.sf.sx, pre + 's.0', s[0], 0.5, 0.2, 300, L.cm) + num(L.sf.sy, pre + 's.1', s[1], 0.5, 0.2, 300, L.cm) + num(L.sf.sz, pre + 's.2', s[2], 0.5, 0.2, 300, L.cm); }
+    function axList() { return [['x', L.dirs.x], ['z', L.dirs.z], ['y', L.dirs.y]]; }
     var SEC_LIST = ['2020', '2040', '4040', '4080'].map(function (s) { return [s, s]; });
     function wideList(ax) { return ['y', 'x', 'z'].filter(function (a) { return a !== ax; }).map(function (a) { return [a, L.wides[a]]; }); }
     function secIsRect(sec) { var h = D.SECS[sec] && D.SECS[sec].h; return h && h[0] !== h[1]; }
@@ -324,6 +414,10 @@
       if (t.type === 'shaft') html = num(L.opt.len, 'opt.len', o.len, 0.5, 6, 100, L.cm);
       if (t.type === 'sprocket') html = num(L.opt.teeth, 'opt.n', o.n, 1, 9, 45);
       if (t.type === 'deck') html = num(L.opt.lx, 'opt.lx', o.lx, 1, 10, 200, L.cm) + num(L.opt.lz, 'opt.lz', o.lz, 1, 10, 200, L.cm) + num(L.opt.crates, 'opt.crates', o.crates, 1, 0, 4);
+      if (t.type === 'brace') html = chips(L.opt.sec, 'opt', 'sec', [['2020', '2020'], ['4040', '4040']], o.sec);
+      if (t.type === 'box' || t.type === 'panel') html = text(L.sf.name, 'opt.name', o.name) + sizeFields('opt.', o.s) + num(L.sf.kg, 'opt.kg', o.kg || 0, 0.1, 0, 500, L.kgU) + colour('opt.color', o.color);
+      if (t.type === 'cyl') html = text(L.sf.name, 'opt.name', o.name) + num(L.sf.d, 'opt.d', o.d, 0.5, 0.2, 300, L.cm) + num(L.sf.len, 'opt.len', o.len, 0.5, 0.2, 300, L.cm) + chips(L.sf.ax, 'opt', 'ax', axList(), o.ax) + num(L.sf.kg, 'opt.kg', o.kg || 0, 0.1, 0, 500, L.kgU) + colour('opt.color', o.color);
+      if (t.type === 'label') html = text(L.sf.text, 'opt.text', o.text);
       return '<div class="card rf-opts">' + html + '</div>';
     }
     function faceButtons(g, p) {
@@ -332,11 +426,27 @@
         return '<button type="button" class="chip' + (p.on.f === f ? ' on' : '') + '" data-face="' + f + '">' + T(L.faces[f]) + '</button>';
       }).join('') + '</span></div>';
     }
+    /* what a part is called in the lists: the name the student gave it, or the name of its kind */
+    function partName(p) { var tile = PALETTE.filter(function (q) { return q[1] === kindOf(p); })[0]; return p.name || (tile ? T(tile[2]) : p.type); }
+    /* motion: what the part is attached to, and whether it turns on a hinge or slides on a rail */
+    function motionHtml(p) {
+      var j = p.joint, par = p.par && D.find(store.d, p.par), kind = j ? j.t : 'none', unit = kind === 'slide' ? L.cm : L.deg;
+      var html = '<div class="rf-own"><b>' + T(L.mo.h) + '</b><div class="rf-f"><span>' + (par ? T(L.mo.par) + ': <b>' + esc(partName(par)) + '</b>' : T(L.mo.noPar)) + '</span><span class="rf-in">' +
+        (par ? '<button type="button" class="btn ghost small" data-act="detach">' + T(L.mo.detach) + '</button>' : '') + '<button type="button" class="btn ghost small" data-act="attach">' + T(L.mo.attach) + '</button></span></div>' +
+        chips(L.mo.kind, 'joint', 't', ['none', 'hinge', 'slide'].map(function (k) { return [k, L.mo.kinds[k]]; }), kind);
+      if (j) {
+        html += chips(kind === 'slide' ? L.mo.axS : L.mo.ax, 'joint', 'ax', [['x', 'X'], ['y', 'Y'], ['z', 'Z']], j.ax || 'y') +
+          num(L.mo.lo, 'joint.lo', +j.lo || 0, kind === 'slide' ? 1 : 15, kind === 'slide' ? -300 : -360, 0, unit) + num(L.mo.hi, 'joint.hi', +j.hi || 0, kind === 'slide' ? 1 : 15, 0, kind === 'slide' ? 300 : 360, unit);
+        if (kind === 'hinge') html += chips(L.mo.piv, 'joint', 'piv', ['c', '-x', '+x', '-y', '+y', '-z', '+z'].map(function (k) { return [k, L.mo.pivs[k]]; }), j.piv || 'c');
+        html += '<label class="rf-f"><span>' + T(L.mo.pose) + '</span><span class="rf-in"><input type="range" class="rf-pose" data-pose="' + p.id + '" min="' + (+j.lo || 0) + '" max="' + (+j.hi || 0) + '" step="' + (kind === 'slide' ? 0.5 : 1) + '" value="' + (st.pose[p.id] || 0) + '"></span></label>';
+      }
+      return html + '<p class="muted" style="font-size:.82rem;margin:4px 0 0">' + T(L.mo.tip) + '</p></div>';
+    }
     function inspectorHtml() {
       var id = store.sel, p = id && D.find(store.d, id), g = p && store.A.G[id], html, acts = '';
       if (!p || !g) return '<p class="muted">' + T(L.none) + '</p>';
-      var kind = p.cube ? 'cube' : p.type, name = PALETTE.filter(function (q) { return q[1] === kind; })[0][2], info = XINFO[kind] || RB.PARTS[INFO[p.type]];
-      html = '<h3>' + esc(T(name)) + (p.type === 'profile' ? ' <span class="ltr">' + D.secOf(p) + '</span>' : '') + '</h3>';
+      var kind = kindOf(p), name = PALETTE.filter(function (q) { return q[1] === kind; })[0][2], info = XINFO[kind] || RB.PARTS[INFO[p.type]];
+      html = '<h3>' + esc(p.name || T(name)) + (p.type === 'profile' ? ' <span class="ltr">' + D.secOf(p) + '</span>' : '') + (p.name ? ' <small class="muted">' + esc(T(name)) + '</small>' : '') + '</h3>';
       if (g.bad) return html + '<p class="callout">' + esc(T(D.MSG[g.bad])) + '</p><div class="rf-acts"><button type="button" class="btn ghost small" data-act="del">' + T(L.del) + '</button></div>';
       var rotB = function (axes, label) { return '<div class="rf-f"><span>' + T(L.rot) + '</span><span class="chips" style="margin:0">' + axes.map(function (k) { return '<button type="button" class="chip" data-rot="' + k + '">↻ ' + T(label || L.rotAx[k]) + '</button>'; }).join('') + '</span></div>'; };
       if (p.type === 'profile' && p.cube) html += chips(L.opt.sec, 'part', 'sec', [['2020', '2020'], ['4040', '4040']], D.secOf(p)) + num(L.f.x, 'p.0', p.p[0], 0.5) + num(L.f.y, 'p.1', p.p[1], 0.5, 0) + num(L.f.z, 'p.2', p.p[2], 0.5);
@@ -345,6 +455,21 @@
         if (secIsRect(D.secOf(p))) html += chips(L.opt.wide, 'part', 'wide', wideList(p.ax), p.wide && p.wide !== p.ax ? p.wide : defWide(p.ax));
         html += num(L.f.len, 'len', p.len, 0.5, 4, 300, L.cm) + num(L.f.x, 'p.0', p.p[0], 0.5) + num(L.f.y, 'p.1', p.p[1], 0.5, 0) + num(L.f.z, 'p.2', p.p[2], 0.5) + rotB([0, 1, 2]);
       }
+      else if (p.type === 'shape') {
+        html += (p.kind === 'cyl' ? num(L.sf.d, 'd', p.d, 0.5, 0.2, 300, L.cm) + num(L.sf.len, 'len', p.len, 0.5, 0.2, 300, L.cm) + chips(L.sf.ax, 'part', 'ax', axList(), p.ax || 'y') : sizeFields('', p.s)) +
+          num(L.f.x, 'p.0', p.p[0], 0.5) + num(L.f.y, 'p.1', p.p[1], 0.5, 0) + num(L.f.z, 'p.2', p.p[2], 0.5) + num(L.sf.kg, 'kg', p.kg || 0, 0.1, 0, 500, L.kgU) +
+          '<div class="rf-f"><span>' + T(L.rot15) + '</span><span class="chips" style="margin:0">' + [0, 1, 2].map(function (k) { return '<button type="button" class="chip" data-rot="' + k + '">↻ ' + T(L.rotAx[k]) + '</button>'; }).join('') + '</span></div>' +
+          num(L.ang.rx, 'ang.0', (p.rot || [0, 0, 0])[0], 15, -180, 180, L.deg) + num(L.ang.ry, 'ang.1', (p.rot || [0, 0, 0])[1], 15, -180, 180, L.deg) + num(L.ang.rz, 'ang.2', (p.rot || [0, 0, 0])[2], 15, -180, 180, L.deg);
+      }
+      else if (p.type === 'brace') {
+        var bd = D.braceDir(p), run = Math.hypot(bd[0], bd[2]) * p.len;
+        html += chips(L.opt.sec, 'part', 'sec', [['2020', '2020'], ['4040', '4040']], p.sec === '2020' ? '2020' : '4040') + num(L.f.len, 'len', p.len, 0.5, 4, 300, L.cm) +
+          num(L.ang.pitch, 'ang.pitch', p.pitch || 0, 15, -90, 90, L.deg) + num(L.ang.yaw, 'ang.yaw', p.yaw || 0, 15, 0, 360, L.deg) +
+          num(L.f.x, 'p.0', p.p[0], 0.5) + num(L.f.y, 'p.1', p.p[1], 0.5, 0) + num(L.f.z, 'p.2', p.p[2], 0.5) +
+          '<div class="rf-f"><span>' + T(L.rot15) + '</span><span class="chips" style="margin:0"><button type="button" class="chip" data-rot="1">↻ ' + T(L.swing) + '</button><button type="button" class="chip" data-rot="2">↗ ' + T(L.tilt) + '</button></span></div>' +
+          '<p class="muted rf-role">' + T(L.rise) + ' <span class="ltr">' + f1(Math.abs(bd[1]) * p.len) + '</span> ' + T(L.cm) + ' ' + T(L.over) + ' <span class="ltr">' + f1(run) + '</span> ' + T(L.cm) + '</p>';
+      }
+      else if (p.type === 'label') html += text(L.sf.text, 'text', p.text, 60) + num(L.f.x, 'p.0', p.p[0], 0.5) + num(L.f.y, 'p.1', p.p[1], 0.5, 0) + num(L.f.z, 'p.2', p.p[2], 0.5);
       else if (p.type === 'deck') html += num(L.f.lx, 'lx', p.lx, 1, 10, 200, L.cm) + num(L.f.lz, 'lz', p.lz, 1, 10, 200, L.cm) + num(L.f.crates, 'crates', p.crates, 1, 0, 4) + num(L.f.x, 'p.0', p.p[0], 0.5) + num(L.f.z, 'p.2', p.p[2], 0.5) + rotB([1]);
       else if (D.SLOT[p.type]) {
         html += num(L.f.s, 'on.s', p.on.s, 0.5, undefined, undefined, L.cm) + rotB([g.a], L.rotProf);
@@ -366,10 +491,16 @@
           '<p>' + T(L.ratio) + ': <b class="ltr">' + g.A.n + ' : ' + g.B.n + '</b></p>';
         acts += '<button type="button" class="btn ghost small" data-act="tension">' + T(L.tension) + '</button>';
       }
-      if (info) html += '<p class="muted rf-role">' + esc(T(info.role)) + ' ' + esc(T(info.to)) + '</p>';
+      /* the facts of the model that was chosen, not of the default one */
+      if (p.type === 'motor') { var mo = D.motorOf(p); html += '<p class="muted rf-role"><b>' + esc(T(mo.name)) + '</b><br>' + T(L.motorFacts) + ' <span class="ltr">' + mo.rpm + '</span> ' + T(L.rpm) + ' · ' + T(L.watt) + ' <span class="ltr">' + mo.w + ' W</span> · ' + T(L.volt) + ' <span class="ltr">' + mo.v + ' V</span> · <span class="ltr">' + f1(mo.kg) + '</span> ' + T(L.kg) + '</p>'; }
+      if (p.type === 'wheel') { var wr = D.wheelR(p); html += '<p class="muted rf-role">' + T(L.wheelFacts) + ' <span class="ltr">' + f1(wr * 2) + '</span> ' + T(L.cm) + ' · ' + T(L.perTurn) + ' <span class="ltr">' + f1(2 * Math.PI * wr) + '</span> ' + T(L.cm) + '</p>'; }
+      if (info && !(p.type === 'motor' && p.model && p.model !== 'my1016')) html += '<p class="muted rf-role">' + esc(T(info.role)) + ' ' + esc(T(info.to)) + '</p>';
+      if (p.p) html += motionHtml(p);
+      /* what the student adds to any part: a name, a note and a colour */
+      if (p.type !== 'label') html += '<div class="rf-own">' + text(L.sf.name, 'name', p.name) + text(L.sf.note, 'note', p.note, 120) + colour('color', p.color, !!p.color && p.type !== 'shape') + '</div>';
       var deps = D.dependents(store.d, id).length;
       if (st.confirmDel) acts = '<span class="rf-ask">' + deps + ' ' + T(L.delAsk) + '.</span><button type="button" class="btn small" data-act="delAll">' + T(L.delAll) + '</button><button type="button" class="btn ghost small" data-act="delNo">' + T(L.cancel) + '</button>';
-      else acts += (p.type === 'profile' ? '<button type="button" class="btn ghost small" data-act="copy" title="Ctrl+D">' + T(L.copy) + '</button>' : '') + (st.opts[p.type] || D.SLOT[p.type] || p.type === 'wheel' || p.type === 'bracket' ? '<button type="button" class="btn ghost small" data-act="dup">' + T(L.dup) + '</button>' : '') + '<button type="button" class="btn ghost small" data-act="del">' + T(L.del) + '</button>';
+      else acts += (p.type === 'profile' || p.type === 'shape' || p.type === 'label' || p.type === 'brace' ? '<button type="button" class="btn ghost small" data-act="copy" title="Ctrl+D">' + T(L.copy) + '</button>' : '') + (st.opts[p.type] || D.SLOT[p.type] || p.type === 'wheel' || p.type === 'bracket' ? '<button type="button" class="btn ghost small" data-act="dup">' + T(L.dup) + '</button>' : '') + '<button type="button" class="btn ghost small" data-act="del">' + T(L.del) + '</button>';
       return html + '<div class="rf-acts">' + acts + '</div>';
     }
     function startButtons() { return '<div class="rf-acts"><button type="button" class="btn ghost small" data-start="empty">' + T(L.startEmpty) + '</button><button type="button" class="btn ghost small" data-start="frame">' + T(L.startFrame) + '</button><button type="button" class="btn ghost small" data-start="robot">' + T(L.startRobot) + '</button></div>'; }
@@ -397,15 +528,22 @@
     }
 
     /* ---------- what is missing ---------- */
+    /* a free concept is not measured by the goals of the farm robot */
+    function isFree() { return !!(store.d.meta && store.d.meta.goal === 'free'); }
+    function missions() { var free = isFree(); return store.A.missions.filter(function (m) { return !(free && m.farm); }); }
     function checksPanel() {
-      var A = store.A, list = A.blocks.map(function (b) { return { lvl: 'err', t: b.t, ids: b.ids }; }).concat(A.issues);
+      var A = store.A, list = A.blocks.map(function (b) { return { lvl: 'err', key: b.key, t: b.t, ids: b.ids }; }).concat(A.issues);
       list.sort(function (a, b) { return (a.lvl === 'err' ? 0 : 1) - (b.lvl === 'err' ? 0 : 1); });
-      panel.innerHTML = '<h3>' + T(L.missionsH) + '</h3><div class="card"><ul class="checks">' + A.missions.map(function (m) {
+      var free = isFree();
+      panel.innerHTML = '<h3>' + T(L.goalH) + '</h3><div class="chips" style="margin:0 0 6px">' + ['farm', 'free'].map(function (gk) { return '<button type="button" class="chip' + ((gk === 'free') === free ? ' on' : '') + '" data-goal="' + gk + '">' + T(L.goals[gk]) + '</button>'; }).join('') + '</div>' +
+        (free ? '<p class="muted" style="font-size:.85rem">' + T(L.goalFree) + '</p>' : '') +
+        '<h3>' + T(L.missionsH) + '</h3><div class="card"><ul class="checks">' + missions().map(function (m) {
         return '<li class="ck ' + (m.ok ? 'ok' : 'todo') + '"><span class="ck-dot"></span><span>' + esc(T(m.t)) + '</span></li>';
       }).join('') + '</ul></div><h3>' + T(L.problemsH) + (list.length ? ' (' + list.length + ')' : '') + '</h3><div class="card">' +
         (!store.d.parts.length ? '<p class="muted">' + T(L.emptyStage) + '</p>' : !list.length ? '<p class="expect" style="margin:0">' + T(L.allGood) + '</p>' :
           '<ul class="checks">' + list.map(function (c, i) {
-            return '<li class="ck ' + c.lvl + '"><span class="ck-dot"></span><span>' + esc(T(c.t)) + (c.ids.length ? ' <button type="button" class="btn ghost small rf-show" data-issue="' + i + '">' + T(L.show) + '</button>' : '') + '</span></li>';
+            return '<li class="ck ' + c.lvl + '"><span class="ck-dot"></span><span>' + esc(T(c.t)) + (c.ids.length ? ' <button type="button" class="btn ghost small rf-show" data-issue="' + i + '">' + T(L.show) + '</button>' : '') +
+              (L.why[c.key] ? '<small class="muted rf-why"><b>' + T(L.whyW) + ':</b> ' + esc(T(L.why[c.key])) + '</small>' : '') + '</span></li>';
           }).join('') + '</ul>') + '</div>';
       panel._list = list;
     }
@@ -460,14 +598,24 @@
       var dr = store.A.drive, ms = Object.keys(dr.motors);
       return ms.length ? '<h3>' + T(L.tabs.drive) + '</h3><table class="tbl"><tbody>' + ms.map(function (id, i) { var m = dr.motors[id]; return '<tr><td>' + T(L.motor) + ' ' + (i + 1) + '</td><td class="ltr">' + f1(m.kmh) + ' km/h</td><td class="ltr">×' + f2(1 / m.ratio) + ' ' + T(L.torque) + '</td><td>' + m.wheels + ' ' + T(L.wheelsN) + '</td></tr>'; }).join('') + '</tbody></table>' : '';
     }
+    /* the names and notes the students wrote on their parts, for the build sheet */
+    function notesHtml() {
+      var rows = store.d.parts.filter(function (p) { return (p.name || p.note) && !store.A.G[p.id].bad; });
+      if (!rows.length) return '';
+      return '<h3>' + T(L.partNotesH) + '</h3><ul>' + rows.map(function (p) {
+        var base = PALETTE.filter(function (q) { return q[1] === kindOf(p); })[0][2];
+        return '<li><b>' + esc(p.name || T(base)) + '</b>' + (p.name ? ' (' + esc(T(base)) + ')' : '') + (p.note ? ': ' + esc(p.note) : '') + '</li>';
+      }).join('') + '</ul>';
+    }
     function openSheet() {
-      var old = document.getElementById('rf-sheet'), img = view ? view.snapshot() : '';
+      var old = document.getElementById('rf-sheet'), img = view ? view.snapshot() : '', meta = store.d.meta || {};
       if (old) old.remove();
       var sh = document.createElement('div');
       sh.id = 'rf-sheet'; sh.className = 'rf-sheet';
       sh.innerHTML = '<div class="rf-sheet-in"><div class="rf-sheet-bar"><button type="button" class="btn" id="rf-print">' + T(L.print) + '</button><button type="button" class="btn ghost" id="rf-sheet-close">' + T(L.close) + '</button></div>' +
-        '<h1>' + T(L.sheetH) + '</h1><p class="muted">' + new Date().toLocaleDateString() + ' · ' + T(L.sheetNote) + '</p>' + (img ? '<img src="' + img + '" alt="">' : '') +
-        '<h3>' + T(L.missionsH) + '</h3><ul>' + store.A.missions.map(function (m) { return '<li>' + (m.ok ? '✔ ' : '✘ ') + esc(T(m.t)) + '</li>'; }).join('') + '</ul>' + driveTableHtml() + listsHtml() + '</div>';
+        '<h1>' + (meta.name ? esc(meta.name) : T(L.sheetH)) + '</h1>' + (meta.by ? '<p><b>' + T(L.byW) + ':</b> ' + esc(meta.by) + '</p>' : '') + (meta.notes ? '<p>' + esc(meta.notes) + '</p>' : '') +
+        '<p class="muted">' + new Date().toLocaleDateString() + ' · ' + T(L.sheetNote) + '</p>' + (img ? '<img src="' + img + '" alt="">' : '') + notesHtml() +
+        '<h3>' + T(L.missionsH) + '</h3><ul>' + missions().map(function (m) { return '<li>' + (m.ok ? '✔ ' : '✘ ') + esc(T(m.t)) + '</li>'; }).join('') + '</ul>' + driveTableHtml() + listsHtml() + '</div>';
       document.body.appendChild(sh); document.body.classList.add('rf-print');
       sh.addEventListener('click', function (e) {
         if (e.target.id === 'rf-print') window.print();
@@ -477,9 +625,10 @@
 
     /* ---------- saving ---------- */
     function savePanel() {
-      var all = ls('pico.robot.designs') || {}, names = Object.keys(all);
-      panel.innerHTML = '<h3>' + T(L.saveH) + '</h3><p>' + T(L.saveLead) + '</p><div class="card"><label class="rf-f"><span>' + T(L.name) + '</span><span class="rf-in"><input type="text" id="rf-name" maxlength="40"></span></label><div class="rf-acts"><button type="button" class="btn small" id="rf-save-as">' + T(L.saveAs) + '</button></div></div>' +
-        (names.length ? '<ul class="rf-saved">' + names.map(function (n) { return '<li><b>' + esc(n) + '</b><span><button type="button" class="btn ghost small" data-load="' + esc(n) + '">' + T(L.load) + '</button><button type="button" class="btn ghost small" data-forget="' + esc(n) + '">' + T(L.del) + '</button></span></li>'; }).join('') + '</ul>' : '<p class="muted">' + T(L.noSaved) + '</p>') +
+      var all = ls('pico.robot.designs') || {}, names = Object.keys(all), meta = store.d.meta || {};
+      panel.innerHTML = '<h3>' + T(L.metaH) + '</h3><div class="card">' + text(L.metaName, 'meta.name', meta.name, 60) + text(L.metaBy, 'meta.by', meta.by, 60) + text(L.metaNotes, 'meta.notes', meta.notes, 200) + '<p class="muted" style="font-size:.85rem;margin:6px 0 0">' + T(L.metaLead) + '</p></div>' +
+        '<h3>' + T(L.saveH) + '</h3><p>' + T(L.saveLead) + '</p><div class="card"><label class="rf-f"><span>' + T(L.name) + '</span><span class="rf-in"><input type="text" id="rf-name" maxlength="40"></span></label><div class="rf-acts"><button type="button" class="btn small" id="rf-save-as">' + T(L.saveAs) + '</button></div></div>' +
+        (names.length ? '<ul class="rf-saved">' + names.map(function (n) { var th = all[n] && all[n].meta && all[n].meta.thumb; return '<li>' + (typeof th === 'string' && th.indexOf('data:image/') === 0 ? '<img class="rf-thumb" src="' + esc(th) + '" alt="">' : '') + '<b>' + esc(n) + '</b><span><button type="button" class="btn ghost small" data-load="' + esc(n) + '">' + T(L.load) + '</button><button type="button" class="btn ghost small" data-forget="' + esc(n) + '">' + T(L.del) + '</button></span></li>'; }).join('') + '</ul>' : '<p class="muted">' + T(L.noSaved) + '</p>') +
         '<div class="rf-acts"><button type="button" class="btn ghost small" id="rf-export">' + T(L.exp) + '</button><button type="button" class="btn ghost small" id="rf-import">' + T(L.imp) + '</button></div>' +
         '<h3>' + T(L.startH) + '</h3>' + startButtons() + '<p class="muted" style="font-size:.85rem">' + T(L.startNote) + '</p>';
     }
@@ -498,11 +647,12 @@
     function setField(path, v) {
       var id = store.sel;
       if (isNaN(v)) return renderPanel();
-      if (path.indexOf('opt.') === 0) { st.opts[store.tool.type][path.slice(4)] = v; return; }
+      if (path.indexOf('opt.') === 0) { var oo = st.opts[store.tool.type], ok = path.slice(4).split('.'); if (ok.length === 2) oo[ok[0]][+ok[1]] = v; else oo[ok[0]] = v; return; }
+      if (path.indexOf('ang.') === 0) return store.edit(function (n) { return D.setAngle(n, id, path.slice(4), v); });      // an exact angle of a free part or of a diagonal
       store.edit(function (n) {
         var p = D.find(n, id), ks = path.split('.');
         if (p.type === 'profile' && path === 'len') { if (!(v >= 4 && v <= 300)) return D.MSG.size; return D.stretch(n, id, 1, v - p.len); }
-        if (ks[0] === 'p') { var dl = [0, 0, 0]; dl[+ks[1]] = v - p.p[+ks[1]]; return D.moveProfiles(n, p.type === 'profile' ? D.component(n, id) : [id], dl); }
+        if (ks[0] === 'p') { var dl = [0, 0, 0]; dl[+ks[1]] = v - p.p[+ks[1]]; return D.moveProfiles(n, D.carried(n, store.A, id), dl); }
         if (ks.length === 2) p[ks[0]][ks[1]] = v; else p[path] = v;
       });
     }
@@ -517,6 +667,14 @@
         return renderPanel();
       }
       var id = store.sel;
+      if (q[0] === 'joint') {                         // the joint of the selected part: its kind, axis and pivot
+        delete st.pose[id];
+        return store.edit(function (n) {
+          var x = D.find(n, id);
+          if (key === 't') { if (val === 'none') delete x.joint; else x.joint = { t: val, ax: (x.joint && x.joint.ax) || (val === 'slide' ? 'y' : 'z'), lo: val === 'slide' ? 0 : -45, hi: val === 'slide' ? 20 : 45, piv: val === 'hinge' ? (x.joint && x.joint.piv) || '-y' : undefined }; }
+          else if (x.joint) x.joint[key] = val;
+        });
+      }
       store.edit(function (n) {
         var x = D.find(n, id);
         if (key === 'sec') { if (val === '4040') delete x.sec; else x.sec = val; if (!secIsRect(val)) delete x.wide; if (x.cube) x.len = D.SECS[val].h[0] * 2; }
@@ -532,11 +690,11 @@
       if (a === 'delAll') { remember(store.d); var n = D.clone(store.d); D.remove(n, id); return setDesign(n, null, null); }
       if (a === 'copy') {                             // a true copy of a profile, set down in the first free place beside it
         var g0 = store.A.G[id];
-        if (p.type !== 'profile' || !g0 || g0.bad) return act('dup');
+        if (!(p.type === 'profile' || p.type === 'shape' || p.type === 'label' || p.type === 'brace') || !g0 || g0.bad) return act('dup');
         var tries = [[2, 1], [2, -1], [0, 1], [0, -1], [1, 1]], newId = null, got = null;
         tries.some(function (q) {
           var dl = [0, 0, 0];
-          dl[q[0]] = q[1] * (D.snap(g0.box.max[q[0]] - g0.box.min[q[0]]) + 4);
+          dl[q[0]] = q[1] * (g0.box ? D.snap(g0.box.max[q[0]] - g0.box.min[q[0]]) + 4 : 10);
           var res = D.attempt(store.d, store.A, function (nn) { var c = D.clone(p); delete c.id; c.p = [p.p[0] + dl[0], p.p[1] + dl[1], p.p[2] + dl[2]]; newId = D.push(nn, c); });
           if (res.ok) got = res;
           return res.ok;
@@ -544,6 +702,9 @@
         if (got) store.apply(got, newId); else store.hint(L.copyNo, false);
         return;
       }
+      if (a === 'detach') return store.edit(function (q) { return D.attach(q, id, null); });
+      if (a === 'attach') { store.picking = id; store.hint(L.mo.pick, true); return; }      // the next click on a part chooses the parent
+      if (a === 'uncolor') return store.edit(function (q) { delete D.find(q, id).color; });
       if (a === 'dup') {
         if (p.type === 'profile' && p.cube) { st.opts.cube = { sec: D.secOf(p) }; return setTool('cube'); }
         if (p.type === 'profile') st.opts.profile = { ax: p.ax, len: p.len, sec: D.secOf(p), wide: p.wide || null };
@@ -588,14 +749,42 @@
       else if (b.id === 'rf-guided') { if (toGuided) toGuided(); }
       else if (b.getAttribute('data-tab')) { var tb = b.getAttribute('data-tab'); st.tab = st.tab === tb ? null : tb; renderBar(); renderPanel(); }
       else if (b.id === 'rf-run') { store.run = !store.run; render(); }
+      else if (b.id === 'rf-drive') setDrive(!store.drive);
       else if (b.id === 'rf-bed') { store.bed = !store.bed; render(); }
+      else if (b.id === 'rf-names') { store.names = !store.names; ui.names = store.names; ls('pico.robot.ui', ui); render(); }
       else if (b.id === 'rf-person') { store.person = !store.person; ui.person = store.person; ls('pico.robot.ui', ui); render(); if (view) view.fit(); }
       else if (b.id === 'rf-measure') setTool(store.tool && store.tool.type === 'measure' ? null : 'measure');
       else if (b.id === 'rf-drop') store.edit(function (n) { D.dropToGround(n, store.A); });
       else if (b.id === 'rf-mirror') mirror();
     });
     hintEl.addEventListener('click', function (e) { if (e.target.id === 'rf-stop') setTool(null); });
-    stage.addEventListener('change', function (e) { var f = e.target.getAttribute('data-f'); if (f) setField(f, parseFloat(e.target.value)); });
+    stage.addEventListener('change', function (e) {
+      var f = e.target.getAttribute('data-f'), t = e.target.getAttribute('data-t');
+      if (f) setField(f, parseFloat(e.target.value)); else if (t) setText(t, e.target.value);
+    });
+    /* the pose slider of a joint: move the model at once, without touching the design */
+    stage.addEventListener('input', function (e) {
+      var id = e.target.getAttribute && e.target.getAttribute('data-pose');
+      if (!id) return;
+      st.pose[id] = parseFloat(e.target.value) || 0;
+      if (view) view.pose();
+    });
+    /* a text or colour field: of the part about to be placed ("opt."), of the design ("meta."), or of the selected part */
+    function setText(path, val) {
+      val = String(val).trim();
+      if (path.indexOf('opt.') === 0) { if (store.tool) st.opts[store.tool.type][path.slice(4)] = val; return; }
+      if (path.indexOf('meta.') === 0) {
+        var mk = path.slice(5);
+        remember(store.d);
+        var nd = D.clone(store.d);
+        nd.meta = nd.meta || {};
+        if (val) nd.meta[mk] = val; else delete nd.meta[mk];
+        store.d = nd; persist(); renderBar();
+        return;
+      }
+      var id = store.sel;
+      store.edit(function (n) { var x = D.find(n, id); if (val) x[path] = val; else delete x[path]; });
+    }
     stage.addEventListener('click', function (e) {
       var b = e.target.closest('button, [data-sel]'), v;
       if (!b || bar.contains(b) || partsEl.contains(b)) return;
@@ -609,11 +798,12 @@
       else if ((v = b.getAttribute('data-face'))) store.edit(function (n) { D.find(n, store.sel).on.f = v; });
       else if ((v = b.getAttribute('data-act'))) act(v);
       else if ((v = b.getAttribute('data-start'))) start(v);
+      else if ((v = b.getAttribute('data-goal'))) { setText('meta.goal', v === 'free' ? 'free' : ''); renderPanel(); }
       else if ((v = b.getAttribute('data-issue'))) { if (view) view.focus(panel._list[+v].ids); }
       else if ((v = b.getAttribute('data-sel'))) { if (D.find(store.d, v)) { store.sel = v; if (view) view.focus([v]); renderHint(); } }
       else if (b.id === 'rf-sheet-open') openSheet();
-      else if (b.id === 'rf-save-as') { var nm = document.getElementById('rf-name').value.trim(); if (nm) { var all = ls('pico.robot.designs') || {}; all[nm] = store.d; ls('pico.robot.designs', all); savePanel(); store.hint(L.saved, true); } }
-      else if ((v = b.getAttribute('data-load'))) { var d = (ls('pico.robot.designs') || {})[v]; if (valid(d)) replace(D.clone(d)); }
+      else if (b.id === 'rf-save-as') { var nm = document.getElementById('rf-name').value.trim(); if (nm) { var all = ls('pico.robot.designs') || {}, keep = D.clone(store.d); if (view) { keep.meta = keep.meta || {}; try { keep.meta.thumb = view.thumb(); } catch (err) { /* saved without a picture */ } } all[nm] = keep; ls('pico.robot.designs', all); savePanel(); store.hint(L.saved, true); } }
+      else if ((v = b.getAttribute('data-load'))) { var d = (ls('pico.robot.designs') || {})[v]; if (valid(d)) { d = D.clone(d); if (d.meta) delete d.meta.thumb; replace(d); } }      // the picture belongs to the saved copy, not to the design being edited
       else if ((v = b.getAttribute('data-forget'))) { var a2 = ls('pico.robot.designs') || {}; delete a2[v]; ls('pico.robot.designs', a2); savePanel(); }
       else if (b.id === 'rf-export') { var link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(store.d)], { type: 'application/json' })); link.download = 'robot-design.json'; link.click(); }
       else if (b.id === 'rf-import') document.getElementById('rf-file').click();
@@ -668,7 +858,7 @@
       else if (mod && c === 'KeyY') { e.preventDefault(); redo(); }
       else if (mod && c === 'KeyD') { if (store.sel && !store.tool) { e.preventDefault(); act('copy'); } }
       else if (mod || e.altKey) return;
-      else if (c === 'Escape') { if (!keysEl.hidden) showKeys(false); else if (store.tool) setTool(null); else if (store.sel) store.select(null); }
+      else if (c === 'Escape') { if (!keysEl.hidden) showKeys(false); else if (store.picking) { store.picking = null; store.hint(null); } else if (store.drive) setDrive(false); else if (store.tool) setTool(null); else if (store.sel) store.select(null); }
       else if ((c === 'Delete' || c === 'Backspace') && store.sel) { e.preventDefault(); act(st.confirmDel ? 'delAll' : 'del'); }
       else if (c === 'KeyR' && store.tool && store.tool.type === 'profile') { var o = st.opts.profile; o.ax = { x: 'z', z: 'y', y: 'x' }[o.ax]; renderPanel(); }
       else if (c === 'KeyR' && !store.tool && store.sel) { var sg = store.A.G[store.sel]; if (sg && !sg.bad) store.rotate(D.SLOT[sg.type] ? sg.a : 1, e.shiftKey ? -1 : 1); }
@@ -693,7 +883,7 @@
         if (p.type === 'deck' && k === 1) return;
         var dl = [0, 0, 0];
         dl[k] = sg * step;
-        store.edit(function (n) { D.moveProfiles(n, p.type === 'profile' ? D.component(n, id) : [id], dl); });
+        store.edit(function (n) { D.moveProfiles(n, D.carried(n, store.A, id), dl); });
       } else if (p.on && typeof p.on.s === 'number') {      // a part that slides along a profile or a shaft moves only along it
         var slide = D.SLOT[p.type] ? g.a : (p.type === 'shaft' && !g.coup) || (p.type === 'sprocket' && store.A.G[p.on.id].type === 'shaft') ? g.axis : -1;
         if (k === slide) store.edit(function (n) { var x = D.find(n, id); x.on.s = Math.round((x.on.s + sg * step) * 1000) / 1000; });

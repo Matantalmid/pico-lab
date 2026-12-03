@@ -26,10 +26,10 @@
   var CASTERS = { 75: { h: 10.5, kg: 0.35 }, 100: { h: 13, kg: 0.5 }, 125: { h: 16, kg: 0.75 }, 200: { h: 24.5, kg: 1.6 } };
   /* motors: speed at the output shaft, power, weight, and size compared with the MY1016Z */
   var MOTORS = {
-    my1016: { name: B('MY1016Z, 24V, 250W, 75 סל"ד', 'MY1016Z, 24 V, 250 W, 75 rpm'), rpm: 75, w: 250, kg: 2.3, s: 1 },
-    fast: { name: B('מנוע מהיר, 24V, 250W, 150 סל"ד', 'Fast motor, 24 V, 250 W, 150 rpm'), rpm: 150, w: 250, kg: 2.3, s: 1 },
-    strong: { name: B('מנוע חזק, 24V, 500W, 90 סל"ד', 'Strong motor, 24 V, 500 W, 90 rpm'), rpm: 90, w: 500, kg: 3.8, s: 1.2 },
-    small: { name: B('מנוע קטן JGB37-520, 12V, 100 סל"ד', 'Small JGB37-520 motor, 12 V, 100 rpm'), rpm: 100, w: 5, kg: 0.2, s: 0.4 }
+    my1016: { name: B('MY1016Z, 24V, 250W, 75 סל"ד', 'MY1016Z, 24 V, 250 W, 75 rpm'), rpm: 75, w: 250, kg: 2.3, s: 1, v: 24 },
+    fast: { name: B('מנוע מהיר, 24V, 250W, 150 סל"ד', 'Fast motor, 24 V, 250 W, 150 rpm'), rpm: 150, w: 250, kg: 2.3, s: 1, v: 24 },
+    strong: { name: B('מנוע חזק, 24V, 500W, 90 סל"ד', 'Strong motor, 24 V, 500 W, 90 rpm'), rpm: 90, w: 500, kg: 3.8, s: 1.2, v: 24 },
+    small: { name: B('מנוע קטן JGB37-520, 12V, 100 סל"ד', 'Small JGB37-520 motor, 12 V, 100 rpm'), rpm: 100, w: 5, kg: 0.2, s: 0.4, v: 12 }
   };
   function secOf(p) { return SECS[p.sec] ? p.sec : '4040'; }
   function motorOf(p) { return MOTORS[p.model] || MOTORS.my1016; }
@@ -48,8 +48,55 @@
     profile: B('פרופיל', 'profile'), bracket: B('זווית', 'bracket'), bearing: B('מיסב', 'bearing'), shaft: B('ציר', 'shaft'),
     sprocket: B('גלגל שיניים', 'sprocket'), wheel: B('גלגל', 'wheel'), motor: B('מנוע', 'motor'), chain: B('שרשרת', 'chain'),
     idler: B('גלגל מתיחה', 'idler'), battery: B('מצבר', 'battery'), control: B('קופסת בקרה', 'control box'), estop: B('לחצן חירום', 'emergency stop'), deck: B('משטח', 'deck'), coupling: B('מצמד', 'coupling'),
-    plate: B('פלטה', 'plate'), caster: B('גלגל מסתובב', 'caster')
+    plate: B('פלטה', 'plate'), caster: B('גלגל מסתובב', 'caster'), shape: B('חלק חופשי', 'free part'), label: B('תווית', 'label'), brace: B('פרופיל אלכסוני', 'diagonal profile')
   };
+  /* a free part ("shape") is a box or a cylinder of any size, colour, name and weight, for whatever the parts box
+     does not have: a tool, a tank, a cover, a sensor. It stands where it is put and does not block other parts.
+     Half sizes of its box, or null when a size is out of range */
+  function shapeH(p) {
+    function ok(v) { return v >= 0.2 && v <= 300; }
+    if (p.kind === 'cyl') {
+      if (!ok(p.d) || !ok(p.len)) return null;
+      var h = [p.d / 2, p.d / 2, p.d / 2];
+      h[AXI[p.ax] === undefined ? 1 : AXI[p.ax]] = p.len / 2;
+      return h;
+    }
+    return p.s && p.s.length === 3 && p.s.every(ok) ? [p.s[0] / 2, p.s[1] / 2, p.s[2] / 2] : null;
+  }
+
+  /* ---------- turning at any angle ----------
+     Only two kinds of part leave the right angles: a free part, which keeps `rot`, its turn about x, y and z in
+     degrees (applied in that order, like THREE's default Euler order), and a brace, a diagonal profile that
+     keeps `yaw` and `pitch`. Everything else in the workshop stays axis-aligned. */
+  var RAD = Math.PI / 180;
+  function rotM(k, deg) {
+    var c = Math.cos(deg * RAD), s = Math.sin(deg * RAD);
+    return k === 0 ? [[1, 0, 0], [0, c, -s], [0, s, c]] : k === 1 ? [[c, 0, s], [0, 1, 0], [-s, 0, c]] : [[c, -s, 0], [s, c, 0], [0, 0, 1]];
+  }
+  function mulM(a, b) { return [0, 1, 2].map(function (i) { return [0, 1, 2].map(function (j) { return a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j]; }); }); }
+  function eulerM(r) { return mulM(mulM(rotM(0, r[0]), rotM(1, r[1])), rotM(2, r[2])); }
+  function mEuler(m) {
+    var y = Math.asin(Math.max(-1, Math.min(1, m[0][2]))), x, z;
+    if (Math.abs(m[0][2]) < 0.9999999) { x = Math.atan2(-m[1][2], m[2][2]); z = Math.atan2(-m[0][1], m[0][0]); } else { x = Math.atan2(m[2][1], m[1][1]); z = 0; }
+    return [x, y, z].map(function (v) { return Math.round(v / RAD * 100) / 100 || 0; });
+  }
+  function hasRot(p) { return !!(p.rot && (p.rot[0] || p.rot[1] || p.rot[2])); }
+  /* the half sizes of the upright box around a turned box */
+  function turnedH(h, rot) {
+    var m = eulerM(rot);
+    return [0, 1, 2].map(function (i) { return Math.abs(m[i][0]) * h[0] + Math.abs(m[i][1]) * h[1] + Math.abs(m[i][2]) * h[2]; });
+  }
+  /* a brace: its direction from yaw (about the upright axis, from x towards z) and pitch (up from level) */
+  function braceDir(p) {
+    var cp = Math.cos((p.pitch || 0) * RAD);
+    return [cp * Math.cos((p.yaw || 0) * RAD), Math.sin((p.pitch || 0) * RAD), cp * Math.sin((p.yaw || 0) * RAD)];
+  }
+  function setBraceDir(p, v) {
+    var len = Math.hypot(v[0], v[1], v[2]) || 1;
+    p.pitch = Math.round(Math.asin(Math.max(-1, Math.min(1, v[1] / len))) / RAD * 100) / 100 || 0;
+    p.yaw = Math.round(Math.atan2(v[2], v[0]) / RAD * 100) / 100 || 0;
+  }
+  function braceR(p) { return SECS[p.sec === '2020' ? '2020' : '4040'].h[0]; }
   var MSG = {
     noParent: B('החלק שאליו היה מחובר החלק הזה כבר לא קיים.', 'The part this was attached to no longer exists.'),
     endFace: B('החלק הזה מתחבר רק לפאה עם חריץ, ולא לקצה של הפרופיל.', 'This mounts on a slotted face, not on the end of the profile.'),
@@ -89,6 +136,10 @@
     plateFace: B('על פלטה מרכיבים חלקים רק בצד החיצוני שלה, לא בצד שצמוד לפרופיל ולא בשוליים.', 'Parts mount on the outer face of a plate, not on the side against the profile or on its edges.'),
     plateOn: B('פלטה מתחברת לפאה של פרופיל.', 'A plate mounts on the face of a profile.'),
     casterDown: B('גלגל מסתובב מתחבר רק לפאה התחתונה של פרופיל או של פלטה.', 'A caster mounts only on the bottom face of a profile or a plate.'),
+    attachNo: B('רק חלק שעומד בפני עצמו (פרופיל, חלק חופשי, אלכסון, משטח או תווית) אפשר לחבר לחלק אחר.', 'Only a part that stands on its own (a profile, a free part, a diagonal, a deck or a label) can be attached to another part.'),
+    attachLoop: B('אי אפשר לחבר חלק לעצמו, או לחלק שכבר מחובר אליו.', 'A part cannot be attached to itself, or to a part that is already attached to it.'),
+    braceFirst: B('לחצו קודם על הנקודה שבה האלכסון מתחיל.', 'First click the point where the diagonal starts.'),
+    braceLen: B('אורך האלכסון חייב להיות בין 4 ל-300 ס"מ.', 'The diagonal must be between 4 and 300 cm long.'),
     cubeLen: B('לקובייה יש מידה קבועה. כדי לשנות אותה, בחרו חתך אחר.', 'A corner cube has a fixed size. Choose another section to change it.')
   };
 
@@ -127,7 +178,9 @@
     for (k = 0; k < 3; k++) if (k !== r.axis) { q = Math.max(o.box.min[k], Math.min(r.c[k], o.box.max[k])) - r.c[k]; dd += q * q; }
     return Math.sqrt(dd) < r.rad - e;
   }
-  function parents(p) { return p.on ? [p.on.id] : (p.a ? [p.a, p.b] : []); }
+  /* what a part hangs on: its mount (`on`, or `a`/`b`), and for a part that stands free, the part it was
+     attached to (`par`). An attached part is moved, turned, animated and deleted with its parent. */
+  function parents(p) { var out = p.on ? [p.on.id] : (p.a && typeof p.a === 'string' ? [p.a, p.b] : []); return p.par ? out.concat([p.par]) : out; }
   function newDesign() { return { v: 1, seq: 0, parts: [] }; }
   function push(d, part) { part.id = (part.type === 'chain' ? 'c' : 'p') + (++d.seq); d.parts.push(part); return part.id; }
   function find(d, id) { for (var i = 0; i < d.parts.length; i++) if (d.parts[i].id === id) return d.parts[i]; return null; }
@@ -258,6 +311,19 @@
         c = [p.p[0], p.p[1] + 0.4, p.p[2]];
         return { c: c, box: boxOf(c, [p.lx / 2, 0.4, p.lz / 2]) };
       }
+      if (p.type === 'shape') {
+        h = shapeH(p);
+        if (!h) return { bad: 'size' };
+        if (hasRot(p)) h = turnedH(h, p.rot);       // the box that selection, the ground and the camera use is the upright one around the turned part
+        return { c: p.p.slice(), h: h, axis: p.kind === 'cyl' ? (AXI[p.ax] === undefined ? 1 : AXI[p.ax]) : undefined, box: boxOf(p.p, h) };
+      }
+      if (p.type === 'brace') {
+        if (!(p.len >= 4 && p.len <= 300)) return { bad: 'size' };
+        var bd = braceDir(p), br = braceR(p), bh = [Math.abs(bd[0]) * p.len / 2 + br, Math.abs(bd[1]) * p.len / 2 + br, Math.abs(bd[2]) * p.len / 2 + br];
+        return { c: p.p.slice(), dir: bd, r: br, len: p.len, box: boxOf(p.p, bh),
+          ends: [[p.p[0] - bd[0] * p.len / 2, p.p[1] - bd[1] * p.len / 2, p.p[2] - bd[2] * p.len / 2], [p.p[0] + bd[0] * p.len / 2, p.p[1] + bd[1] * p.len / 2, p.p[2] + bd[2] * p.len / 2]] };
+      }
+      if (p.type === 'label') return { c: p.p.slice() };       // a note in the air: no box, no weight
       if (p.type === 'bracket') {
         var ga = good(p.a, ['profile']), gb = good(p.b, ['profile']), j = ga && gb && joint(ga, gb), sp = j && j.spots[p.k];
         if (!ga || !gb) return null;
@@ -464,7 +530,7 @@
     d.parts.forEach(function (p) {
       var g = G[p.id];
       if (g.bad) return block(g.bad, [p.id]);
-      if (g.box) { solids.push(g); if (g.box.min[1] < -EPS) block('ground', [p.id]); }
+      if (g.box) { if (p.type !== 'shape' && p.type !== 'brace') solids.push(g); if (g.box.min[1] < -EPS) block('ground', [p.id]); }      // a free part takes no room from the others
       if (p.type === 'profile') profiles.push(g);
       if (p.type === 'chain') chains.push(g);
     });
@@ -561,6 +627,18 @@
       if (p.type === 'chain' && g.slack > 0.6 && !d.parts.some(function (q) { return q.type === 'idler' && q.on.id === p.id; }))
         issue('warn', 'slack', [p.id], 'שרשרת של ' + g.n + ' חוליות, עם רפיון של ' + f1(g.slack * 10) + ' מ"מ. הרחיקו את הצירים ב-' + f1(g.slack * 5) + ' מ"מ, או הוסיפו גלגל מתיחה.', 'A chain of ' + g.n + ' links, with ' + f1(g.slack * 10) + ' mm of slack. Move the shafts ' + f1(g.slack * 5) + ' mm apart, or add an idler.');
     });
+    /* a brace only stiffens the frame when both its ends reach a profile */
+    d.parts.forEach(function (p) {
+      var g = G[p.id];
+      if (p.type !== 'brace' || g.bad) return;
+      var loose = g.ends.filter(function (e) {
+        return !profiles.some(function (q) { for (var k = 0; k < 3; k++) if (e[k] < q.box.min[k] - g.r - 0.6 || e[k] > q.box.max[k] + g.r + 0.6) return false; return true; });
+      }).length;
+      if (loose) issue('warn', 'braceFree', [p.id], loose === 2 ? 'שני הקצוות של הפרופיל האלכסוני אינם נוגעים בפרופיל של השלדה.' : 'קצה אחד של הפרופיל האלכסוני אינו נוגע בפרופיל של השלדה.', loose === 2 ? 'Neither end of the diagonal profile reaches a profile of the frame.' : 'One end of the diagonal profile does not reach a profile of the frame.');
+    });
+    /* the battery of the parts box is 24 V: a 12 V motor on it would burn */
+    if (d.parts.some(function (p) { return p.type === 'battery' && !G[p.id].bad; }))
+      d.parts.forEach(function (p) { if (p.type === 'motor' && !G[p.id].bad && motorOf(p).v !== 24) issue('warn', 'volt', [p.id], 'המנוע הזה מיועד ל-' + motorOf(p).v + 'V, והמצבר נותן 24V. בלי ממיר מתח המנוע יישרף.', 'This motor is made for ' + motorOf(p).v + ' V, and the battery gives 24 V. Without a voltage converter the motor will burn out.'); });
     var speeds = drive.wheels.filter(function (w) { return w.kmh; }).map(function (w) { return w.kmh; });
     if (speeds.length > 1 && Math.max.apply(null, speeds) / Math.min.apply(null, speeds) > 1.02)
       issue('warn', 'speeds', drive.wheels.map(function (w) { return w.id; }), 'הגלגלים המונעים אינם מסתובבים באותה מהירות, ולכן על הקרקע הם ייגררו זה כנגד זה.', 'The driven wheels do not turn at the same speed. On the ground they will drag against each other.');
@@ -574,7 +652,7 @@
       else if (p.type === 'wheel') m = KG.wheel * g.f * g.f; else if (p.type === 'motor') m = motorOf(p).kg;
       else if (p.type === 'caster') m = (CASTERS[p.d] || CASTERS[100]).kg; else if (p.type === 'plate') m = 0.00135 * p.la * p.lt;
       else if (p.type === 'sprocket') m = 0.02 * p.n; else if (p.type === 'chain') m = KG.chain * g.n * PITCH;
-      else if (p.type === 'deck') m = KG.deck * p.lx * p.lz; else m = KG[p.type] || 0;
+      else if (p.type === 'deck') m = KG.deck * p.lx * p.lz; else if (p.type === 'shape') m = p.kg > 0 ? +p.kg : 0; else if (p.type === 'brace') m = SECS[p.sec === '2020' ? '2020' : '4040'].kg * p.len; else m = KG[p.type] || 0;
       var c = g.box ? centre(g.box) : g.c;
       kg += m; for (var k = 0; k < 3; k++) com[k] += m * c[k];
       if (g.box) { if (g.box.min[1] < lowest) { lowest = g.box.min[1]; lowestG = g; } top = Math.max(top, g.box.max[1]); }
@@ -605,16 +683,27 @@
 
     var A = { G: G, blocks: blocks, issues: issues, joints: joints, drive: drive, stand: stand };
     A.bom = bom(d, A);
-    A.missions = MISSIONS.map(function (m) { return { t: m.t, ok: !!m.test(d, A) }; });
+    A.missions = MISSIONS.map(function (m) { return { t: m.t, ok: !!m.test(d, A), farm: !!m.farm }; });
     return A;
   }
 
   /* ---------- the parts list: how many of each part the design uses ---------- */
   function bom(d, A) {
     var G = A.G, n = { profile: 0, bracket: 0, bearing: 0, shaft: 0, wheel: 0, motor: 0, battery: 0, estop: 0, control: 0, idler: 0, coupling: 0, chain: 0, chains: 0, bolts: 0, spr: {}, plate: 0, caster: 0 }, cuts = {}, longShaft = 0;
-    var bySec = {}, cubes = {}, wheels = {}, motors = {}, casters = {}, plates = [], smallBr = 0;
+    var bySec = {}, cubes = {}, wheels = {}, motors = {}, casters = {}, plates = [], smallBr = 0, shapes = {}, shapeKeys = [], braces = 0;
     d.parts.forEach(function (p) {
       if (G[p.id].bad) return;
+      if (p.type === 'shape') {                      // the student's own parts, by name and size
+        var dims = p.kind === 'cyl' ? '⌀' + f1(p.d) + ' × ' + f1(p.len) : p.s.map(f1).join(' × '), sk = (p.name || '') + '|' + p.kind + '|' + dims;
+        if (!shapes[sk]) { shapes[sk] = { n: 0, name: p.name, kind: p.kind, dims: dims }; shapeKeys.push(sk); }
+        shapes[sk].n++;
+        return;
+      }
+      if (p.type === 'brace') {                      // a diagonal is cut from the same profile, and held by an angle joint at each end
+        var bs = p.sec === '2020' ? '2020' : '4040', bk = bs + '|' + f1(p.len);
+        n.profile += p.len; bySec[bs] = (bySec[bs] || 0) + p.len; cuts[bk] = (cuts[bk] || 0) + 1; braces++; n.bolts += 4;
+        return;
+      }
       if (p.type === 'profile' && p.cube) { cubes[secOf(p)] = (cubes[secOf(p)] || 0) + 1; n.bolts += 3; return; }
       if (p.type === 'profile') { n.profile += p.len; var sc = secOf(p), key = sc + '|' + f1(p.len); bySec[sc] = (bySec[sc] || 0) + p.len; cuts[key] = (cuts[key] || 0) + 1; }
       else if (p.type === 'wheel') { var wd = WHEELS.indexOf(p.d) >= 0 ? p.d : 12; wheels[wd] = (wheels[wd] || 0) + 1; }
@@ -629,43 +718,43 @@
       n.bolts += { bracket: 2, bearing: 2, motor: 4, battery: 4, control: 4, estop: 1, idler: 1, plate: 4, caster: 4 }[p.type] || 0;
     });
     n.wheel = Object.keys(wheels).reduce(function (a, k) { return a + wheels[k]; }, 0);
-    var PT = RB.PARTS, rows = [], extra = 0, unknown = false;
-    function row(id, used, have, unit, packOf, packPrice, name, note) {
-      var over = Math.max(0, used - have), cost = over ? (packPrice === null ? null : Math.ceil(over / packOf - 1e-9) * packPrice) : 0;
-      if (cost === null) unknown = true; else extra += cost;
-      rows.push({ id: id, name: name || PT[id].name, used: used, have: have, unit: unit, over: over, cost: cost, note: note });
-    }
-    row('profile', (bySec['4040'] || 0) / 100, 8, 'm', 1, 100);
-    ['2020', '2040', '4080'].forEach(function (sc) { if (bySec[sc]) row('prof' + sc, bySec[sc] / 100, 0, 'm', 1, null, B('פרופיל אלומיניום ' + sc, sc + ' aluminium profile')); });
-    ['2020', '4040'].forEach(function (sc) { if (cubes[sc]) row('cube' + sc, cubes[sc], 0, '', 1, null, B('קוביית פינה ל-' + sc, sc + ' corner cube')); });
-    row('bracket', n.bracket - smallBr, 25, '', 5, 18.59);
-    if (smallBr) row('bracket20', smallBr, 0, '', 1, null, B('זווית 90 מעלות קטנה, ל-2020', 'Small corner bracket, for 2020'));
-    row('tnut', n.bolts, 80, '', 10, 13.9);
-    row('bearing', n.bearing, 8, '', 2, 65.39);
-    row('shaft', n.shaft, 4, '', 1, 69.69, B('ציר פלדה 20 מ"מ', '20 mm steel shaft'));
-    row('wheel', wheels[12] || 0, 4, '', 1, 215.39);
-    [8, 10, 16].forEach(function (wd) { if (wheels[wd]) row('wheel' + wd, wheels[wd], 0, '', 1, null, B('גלגל ' + wd + ' אינץ\'', wd + ' inch wheel')); });
-    row('hub', n.wheel, 4, '', 2, 81.39);
-    [75, 100, 125, 200].forEach(function (cd) { if (casters[cd]) row('caster' + cd, casters[cd], 0, '', 1, null, B('גלגל מסתובב ' + cd + ' מ"מ', cd + ' mm swivel caster')); });
-    if (plates.length) row('plate', plates.length, 0, '', 1, null, B('פלטת אלומיניום 6 מ"מ', '6 mm aluminium plate'), B('מידות בס"מ: ' + plates.join(', '), 'Sizes in cm: ' + plates.join(', ')));
-    var table = { 12: ['sp12', 2, 19.19], 15: ['sp15', 4, 27.9], 18: ['sp18', 2, 38.39] }, teeth = Object.keys(n.spr).map(Number);
+    var PT = RB.PARTS, rows = [];
+    function row(id, used, unit, name, note) { rows.push({ id: id, name: name || PT[id].name, used: used, unit: unit, note: note }); }      // quantities only: the site shows no prices
+    row('profile', (bySec['4040'] || 0) / 100, 'm');
+    ['2020', '2040', '4080'].forEach(function (sc) { if (bySec[sc]) row('prof' + sc, bySec[sc] / 100, 'm', B('פרופיל אלומיניום ' + sc, sc + ' aluminium profile')); });
+    ['2020', '4040'].forEach(function (sc) { if (cubes[sc]) row('cube' + sc, cubes[sc], '', B('קוביית פינה ל-' + sc, sc + ' corner cube')); });
+    row('bracket', n.bracket - smallBr, '');
+    if (smallBr) row('bracket20', smallBr, '', B('זווית 90 מעלות קטנה, ל-2020', 'Small corner bracket, for 2020'));
+    if (braces) row('pivot', braces * 2, '', B('מחבר זווית מתכוונן (ציר)', 'Adjustable angle joint (pivot)'), B('שניים לכל פרופיל אלכסוני. את הקצוות של האלכסון חותכים בזווית, או משאירים ישרים ומחברים בציר.', 'Two for each diagonal profile. The ends of the diagonal are cut at an angle, or left square and joined with the pivot.'));
+    row('tnut', n.bolts, '');
+    row('bearing', n.bearing, '');
+    row('shaft', n.shaft, '', B('ציר פלדה 20 מ"מ', '20 mm steel shaft'));
+    row('wheel', wheels[12] || 0, '');
+    [8, 10, 16].forEach(function (wd) { if (wheels[wd]) row('wheel' + wd, wheels[wd], '', B('גלגל ' + wd + ' אינץ\'', wd + ' inch wheel')); });
+    row('hub', n.wheel, '');
+    [75, 100, 125, 200].forEach(function (cd) { if (casters[cd]) row('caster' + cd, casters[cd], '', B('גלגל מסתובב ' + cd + ' מ"מ', cd + ' mm swivel caster')); });
+    if (plates.length) row('plate', plates.length, '', B('פלטת אלומיניום 6 מ"מ', '6 mm aluminium plate'), B('מידות בס"מ: ' + plates.join(', '), 'Sizes in cm: ' + plates.join(', ')));
+    var table = { 12: ['sp12'], 15: ['sp15'], 18: ['sp18'] }, teeth = Object.keys(n.spr).map(Number);
     [12, 15, 18].forEach(function (t) { if (teeth.indexOf(t) < 0) teeth.push(t); });
     teeth.sort(function (a, b) { return a - b; }).forEach(function (t) {
-      if (table[t]) row(table[t][0], n.spr[t] || 0, table[t][1], '', 1, table[t][2], B('גלגל שיניים ' + t + ' שיניים', t + '-tooth sprocket'));
-      else row('spr' + t, n.spr[t], 0, '', 1, null, B('גלגל שיניים ' + t + ' שיניים', t + '-tooth sprocket'));
+      if (table[t]) row(table[t][0], n.spr[t] || 0, '', B('גלגל שיניים ' + t + ' שיניים', t + '-tooth sprocket'));
+      else row('spr' + t, n.spr[t], '', B('גלגל שיניים ' + t + ' שיניים', t + '-tooth sprocket'));
     });
-    row('chain', n.chain / 100, 4.572, 'm', 1.524, 80.39);
-    row('masterlink', n.chains, 5, '', 1, 4.19);
-    row('idler', n.idler, 2, '', 1, 33.39);
-    if (n.coupling) row('coupling', n.coupling, 0, '', 1, null, B('מצמד לסתות (ציר המנוע ל-20 מ"מ)', 'Jaw coupling (motor shaft to 20 mm)'), B('בחרו אותו לפי הקוטר של ציר המנוע.', 'Chosen to fit the motor shaft diameter.'));
-    row('motor', motors.my1016 || 0, 2, '', 1, 282.9);
-    ['fast', 'strong', 'small'].forEach(function (mk) { if (motors[mk]) row('motor' + mk, motors[mk], 0, '', 1, null, MOTORS[mk].name); });
-    row('battery', n.battery, 1, '', 1, 1199);
-    row('estop', n.estop, 1, '', 1, 12.09);
-    row('control', n.control, 1, '', 1, null, B('קופסת בקרה (כל האלקטרוניקה)', 'Control box (all the electronics)'));
-    var tableTotal = Object.keys(PT).reduce(function (a, k) { return a + PT[k].qty * PT[k].unit; }, 0);
+    row('chain', n.chain / 100, 'm');
+    row('masterlink', n.chains, '');
+    row('idler', n.idler, '');
+    if (n.coupling) row('coupling', n.coupling, '', B('מצמד לסתות (ציר המנוע ל-20 מ"מ)', 'Jaw coupling (motor shaft to 20 mm)'), B('בחרו אותו לפי הקוטר של ציר המנוע.', 'Chosen to fit the motor shaft diameter.'));
+    row('motor', motors.my1016 || 0, '');
+    ['fast', 'strong', 'small'].forEach(function (mk) { if (motors[mk]) row('motor' + mk, motors[mk], '', MOTORS[mk].name); });
+    row('battery', n.battery, '');
+    row('estop', n.estop, '');
+    row('control', n.control, '', B('קופסת בקרה (כל האלקטרוניקה)', 'Control box (all the electronics)'));
+    shapeKeys.forEach(function (sk, i) {
+      var s = shapes[sk], kindName = s.kind === 'cyl' ? B('גליל', 'Cylinder') : B('קופסה', 'Box');
+      row('shape' + i, s.n, '', s.name ? B(s.name, s.name) : kindName, B((s.name ? kindName.he + ', ' : '') + 'חלק חופשי. מידות בס"מ: ' + s.dims, (s.name ? kindName.en + ', ' : '') + 'free part. Sizes in cm: ' + s.dims));
+    });
     return {
-      rows: rows, extra: extra, unknown: unknown, tableTotal: tableTotal, over: [],
+      rows: rows,
       cuts: Object.keys(cuts).map(function (k) { var q = k.split('|'); return { sec: q[0], len: +q[1], n: cuts[k] }; }).sort(function (a, b) { return a.sec === b.sec ? b.len - a.len : a.sec < b.sec ? -1 : 1; }), profile: n.profile, chain: n.chain, count: n
     };
   }
@@ -673,15 +762,16 @@
   /* ---------- goals for the students, checked automatically ---------- */
   var BED = { w: 30, h: 30 };
   var MISSIONS = [
-    { t: B('הרובוט עובר מעל ערוגה ברוחב ' + BED.w + ' ס"מ ובגובה ' + BED.h + ' ס"מ', 'The robot clears a crop bed ' + BED.w + ' cm wide and ' + BED.h + ' cm high'), test: function (d, A) {
+    /* `farm` marks the goals of the farm carrier robot; a free concept (design.meta.goal === 'free') is not measured by them */
+    { farm: true, t: B('הרובוט עובר מעל ערוגה ברוחב ' + BED.w + ' ס"מ ובגובה ' + BED.h + ' ס"מ', 'The robot clears a crop bed ' + BED.w + ' cm wide and ' + BED.h + ' cm high'), test: function (d, A) {
       var tunnel = { min: [-1e4, 0, -BED.w / 2], max: [1e4, BED.h, BED.w / 2] }, any = false, hit = false;
       d.parts.forEach(function (p) { var g = A.G[p.id]; if (g.bad || !g.box) return; any = true; if (overlap(g.box, tunnel, 0.05)) hit = true; });
       return any && !hit && A.stand.contact >= 3;
     } },
-    { t: B('ארבעה גלגלים נוגעים בקרקע, וכולם מונעים', 'Four wheels on the ground, all of them driven'), test: function (d, A) { return A.stand.contact >= 4 && A.drive.wheels.length >= 4 && A.drive.wheels.every(function (w) { return w.kmh; }); } },
-    { t: B('מהירות נסיעה בין 2 ל-4 קמ"ש', 'A driving speed between 2 and 4 km/h'), test: function (d, A) { var w = A.drive.wheels.filter(function (x) { return x.kmh; }); return w.length > 0 && w.every(function (x) { return x.kmh >= 2 && x.kmh <= 4; }); } },
+    { farm: true, t: B('ארבעה גלגלים נוגעים בקרקע, וכולם מונעים', 'Four wheels on the ground, all of them driven'), test: function (d, A) { return A.stand.contact >= 4 && A.drive.wheels.length >= 4 && A.drive.wheels.every(function (w) { return w.kmh; }); } },
+    { farm: true, t: B('מהירות נסיעה בין 2 ל-4 קמ"ש', 'A driving speed between 2 and 4 km/h'), test: function (d, A) { var w = A.drive.wheels.filter(function (x) { return x.kmh; }); return w.length > 0 && w.every(function (x) { return x.kmh >= 2 && x.kmh <= 4; }); } },
     { t: B('הרובוט יציב: מרכז הכובד נמצא בין הגלגלים', 'The robot is stable: the centre of gravity is between the wheels'), test: function (d, A) { return A.stand.stable; } },
-    { t: B('יש מצבר, קופסת בקרה ולחצן חירום', 'There is a battery, a control box and an emergency stop'), test: function (d, A) { var c = A.bom.count; return c.battery > 0 && c.control > 0 && c.estop > 0; } },
+    { farm: true, t: B('יש מצבר, קופסת בקרה ולחצן חירום', 'There is a battery, a control box and an emergency stop'), test: function (d, A) { var c = A.bom.count; return c.battery > 0 && c.control > 0 && c.estop > 0; } },
     { t: B('לא נשארה אף בעיה ברשימת "מה חסר"', 'Nothing is left in the "What is missing" list'), test: function (d, A) { return d.parts.length > 0 && !A.blocks.length && !A.issues.length; } }
   ];
 
@@ -743,6 +833,48 @@
       out[k] = best;
     }
     return out;
+  }
+  /* everything that moves when this part is moved: the profiles bolted to it, and the free parts
+     (deck, free part, label) that rest on those profiles or touch them */
+  function carried(d, A, id) {
+    var p = find(d, id);
+    if (!p) return [id];
+    return withAttached(d, p.type === 'profile' ? resting(d, A, id) : [id]);
+  }
+  /* add the free parts that are attached (`par`) to any of these, directly or through other parts */
+  function withAttached(d, ids) {
+    var got = {}, out = ids.slice();
+    ids.forEach(function (q) { got[q] = 1; });
+    ids.forEach(function (q) { dependents(d, q).forEach(function (c) { var cp = find(d, c); if (!got[c] && cp && cp.p) { got[c] = 1; out.push(c); } }); });
+    return out;
+  }
+  /* attach a free part to another part, or let it go (to = null). A part cannot hang on what hangs on it */
+  function attach(d, id, to) {
+    var p = find(d, id);
+    if (!p || !p.p) return MSG.attachNo;
+    if (!to) { delete p.par; return; }
+    if (to === id || !find(d, to) || dependents(d, id).indexOf(to) >= 0) return MSG.attachLoop;
+    p.par = to;
+  }
+  /* where a joint turns or slides: the pivot point and the world axis, from the part as it stands */
+  function jointFrame(g, joint) {
+    var k = AXI[joint.ax] === undefined ? 1 : AXI[joint.ax], b = g.box || boxOf(g.c, [0, 0, 0]), piv = centre(b), f = joint.piv;
+    if (f && f.length === 2 && AXI[f.charAt(1)] !== undefined) { var fk = AXI[f.charAt(1)]; piv[fk] = f.charAt(0) === '-' ? b.min[fk] : b.max[fk]; }
+    return { k: k, piv: piv };
+  }
+  function resting(d, A, id) {
+    var ids = component(d, id), boxes = [], got = {}, grew = true;
+    ids.forEach(function (q) { var g = A.G[q]; got[q] = 1; if (g && !g.bad && g.box) boxes.push(g.box); });
+    while (grew) {                                  // what rests on a carried part is carried too: a crate on the deck on the frame
+      grew = false;
+      d.parts.forEach(function (q) {
+        var g = A.G[q.id];
+        if (got[q.id] || !q.p || q.type === 'profile' || !g || g.bad) return;
+        var bx = g.box || boxOf(g.c, [1, 1, 1]);
+        if (boxes.some(function (b) { return overlap(b, bx, -0.1); })) { got[q.id] = 1; ids.push(q.id); boxes.push(bx); grew = true; }
+      });
+    }
+    return ids;
   }
   function moveProfiles(d, ids, delta) { ids.forEach(function (id) { var p = find(d, id); if (p && p.p) p.p = [p.p[0] + delta[0], p.p[1] + delta[1], p.p[2] + delta[2]]; }); }
   /* lengthen a profile at one end; the other end, and everything mounted on it, stays where it is */
@@ -861,6 +993,30 @@
       else if (SECS[sec].h[0] !== SECS[sec].h[1] && o.wide && o.wide !== made.ax) made.wide = o.wide;
       return { part: made };
     }
+    if (type === 'box' || type === 'panel' || type === 'cyl' || type === 'label') {      // free parts: on the ground, or against whatever the pointer is on
+      var fp = type === 'label' ? { type: 'label', text: o.text || 'Text' } : type === 'cyl' ? { type: 'shape', kind: 'cyl', d: o.d || 10, len: o.len || 20, ax: AXI[o.ax] === undefined ? 'y' : o.ax } : { type: 'shape', kind: 'box', s: (o.s || [20, 20, 20]).slice() };
+      var fh = type === 'label' ? [0, 6, 0] : shapeH(fp);
+      if (!fh) return fail('size');
+      var fc = [snap(pt[0]), snap(pt[1]), snap(pt[2])];
+      if (g && g.box) { f = faceAt(g, pt); fc[f.k] = (f.sg > 0 ? g.box.max[f.k] : g.box.min[f.k]) + f.sg * fh[f.k]; }
+      else fc[1] = pt[1] + fh[1];
+      if (fc[1] < fh[1]) fc[1] = fh[1];
+      fp.p = fc;
+      if (type !== 'label') { if (o.color) fp.color = o.color; if (o.kg > 0) fp.kg = +o.kg; if (o.name) fp.name = String(o.name); }
+      if (g) fp.par = g.id;                           // put on a part, it belongs to that part and moves with it
+      return { part: fp };
+    }
+    if (type === 'brace') {                         // a diagonal profile from the first point clicked (o.a) to this one
+      if (!o.a) return fail('braceFirst');
+      var ea = o.a, eb = [snap(pt[0]), Math.max(0, snap(pt[1])), snap(pt[2])], bv = [eb[0] - ea[0], eb[1] - ea[1], eb[2] - ea[2]], bl = Math.round(Math.hypot(bv[0], bv[1], bv[2]) * 10) / 10;
+      if (!(bl >= 4 && bl <= 300)) return fail('braceLen');
+      var bp = { type: 'brace', p: [(ea[0] + eb[0]) / 2, (ea[1] + eb[1]) / 2, (ea[2] + eb[2]) / 2], len: bl };
+      setBraceDir(bp, bv);
+      if (o.sec === '2020') bp.sec = '2020';
+      var low = Math.abs(braceDir(bp)[1]) * bl / 2 + braceR(bp) - bp.p[1];
+      if (low > 0) bp.p[1] += low;                    // an end on the ground: lift the brace so that it lies on it, not in it
+      return { part: bp };
+    }
     if (type === 'deck') {
       if (!g || g.type !== 'profile') return fail('deckTop');
       f = faceAt(g, pt);
@@ -972,15 +1128,28 @@
     function near(a, b) { return Math.abs(a[0] - b[0]) < 0.05 && Math.abs(a[1] - b[1]) < 0.05 && Math.abs(a[2] - b[2]) < 0.05; }
     function md(dd) { var m = mp(dd.k); return m.k + ':' + dd.sg * m.sg; }
     ids.forEach(function (id) { set[id] = 1; dependents(n, id).forEach(function (q) { set[q] = 1; }); });
-    ids.forEach(function (id) { var g = G[id]; if (g && !g.bad && g.part.p) { free.push(id); for (var a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], g.box.min[a]); hi[a] = Math.max(hi[a], g.box.max[a]); } } });
+    ids.forEach(function (id) { var g = G[id]; if (g && !g.bad && g.part.p) { free.push(id); if (g.box) for (var a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], g.box.min[a]); hi[a] = Math.max(hi[a], g.box.max[a]); } } });
+    if (lo[0] === Infinity) free.forEach(function (id) { var c = G[id].c; for (var a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], c[a]); hi[a] = Math.max(hi[a], c[a]); } });
     piv = free.length ? [snap((lo[0] + hi[0]) / 2), snap((lo[1] + hi[1]) / 2), snap((lo[2] + hi[2]) / 2)] : [0, 0, 0];
     n.parts.forEach(function (p) {
       var g = G[p.id], pg, f, m, t;
       if (!set[p.id] || !g || g.bad) return;
+      if (p.joint) {                                 // the joint keeps its place on the part: its axis and its pivot face turn too
+        var jm = mp(AXI[p.joint.ax] === undefined ? 1 : AXI[p.joint.ax]), jf = p.joint.piv;
+        p.joint.ax = AXN[jm.k];
+        if (jm.sg < 0) { var jl = p.joint.lo; p.joint.lo = -p.joint.hi; p.joint.hi = -jl; }
+        if (jf && jf.length === 2 && AXI[jf.charAt(1)] !== undefined) { var fm = mp(AXI[jf.charAt(1)]); p.joint.piv = faceStr(fm.k, (jf.charAt(0) === '-' ? -1 : 1) * fm.sg); }
+      }
       if (p.type === 'profile') { p.p = rv(p.p); if (p.wide) p.wide = AXN[mp(AXI[p.wide]).k]; else if (SECS[secOf(p)].h[0] !== SECS[secOf(p)].h[1]) p.wide = AXN[mp(AXI[p.ax] === 1 ? 0 : 1).k]; p.ax = AXN[mp(AXI[p.ax]).k]; }
       else if (p.type === 'deck') {
         if (k !== 1) { stop = MSG.rotDeck; return; }
         p.p = rv(p.p); t = p.lx; p.lx = p.lz; p.lz = t;
+      } else if (p.type === 'label') p.p = rv(p.p);
+      else if (p.type === 'shape') { p.p = rv(p.p); p.rot = mEuler(mulM(rotM(k, 90 * dir), eulerM(p.rot || [0, 0, 0]))); if (!hasRot(p)) delete p.rot; }
+      else if (p.type === 'brace') {
+        var bd = braceDir(p), nd = [0, 0, 0];
+        for (var ba = 0; ba < 3; ba++) { var bm = mp(ba); nd[bm.k] = bd[ba] * bm.sg; }
+        p.p = rv(p.p); setBraceDir(p, nd);
       } else if (SLOT[p.type]) {
         pg = G[p.on.id]; f = face(p.on.f); t = 3 - pg.ax - f.k; m = mp(f.k);
         p.on.f = faceStr(m.k, f.sg * m.sg);
@@ -1022,6 +1191,30 @@
     if (low < 0 && free.length) moveProfiles(n, free, [0, -low, 0]);
   }
 
+  /* ---------- a turn at any angle, for the parts that may leave the right angles ----------
+     A free part turns `deg` about world axis k. A brace swings round (k = 1) or tilts (any other axis).
+     A part that would dip into the ground is lifted to stand on it. */
+  function liftUp(d, p) { var g = resolve(d)[p.id]; if (g && !g.bad && g.box && g.box.min[1] < 0) p.p[1] -= g.box.min[1]; }
+  function turn(d, id, k, deg) {
+    var p = find(d, id);
+    if (!p) return;
+    if (p.type === 'shape') { p.rot = mEuler(mulM(rotM(k, deg), eulerM(p.rot || [0, 0, 0]))); if (!hasRot(p)) delete p.rot; }
+    else if (p.type === 'brace') {
+      if (k === 1) p.yaw = ((((p.yaw || 0) + deg) % 360) + 360) % 360;
+      else p.pitch = Math.max(-90, Math.min(90, (p.pitch || 0) + deg));
+    } else return;
+    liftUp(d, p);
+  }
+  /* set one of the three angles of a free part, or the yaw or pitch of a brace, to an exact value */
+  function setAngle(d, id, key, deg) {
+    var p = find(d, id);
+    if (!p || !isFinite(deg)) return MSG.size;
+    if (p.type === 'shape') { var r = (p.rot || [0, 0, 0]).slice(); r[+key] = ((deg + 180) % 360 + 360) % 360 - 180; p.rot = r; if (!hasRot(p)) delete p.rot; }
+    else if (p.type === 'brace') { if (key === 'yaw') p.yaw = (deg % 360 + 360) % 360; else p.pitch = Math.max(-90, Math.min(90, deg)); }
+    else return MSG.size;
+    liftUp(d, p);
+  }
+
   /* ---------- join a motor to a shaft with a coupling ----------
      The motor slides along its profile and along its own axis, and is raised on spacer plates
      (or the shaft's bearings are), so that the two shafts meet on one line. */
@@ -1051,7 +1244,7 @@
   /* ---------- copy one side of the robot to the other (across z = 0) ---------- */
   function mirror(d, A0, side) {
     return attempt(d, A0, function (n) {
-      var G = A0.G, map = {}, later = [];
+      var G = A0.G, map = {}, later = [], pars = [];
       function mbox(b) { return { min: [b.min[0], b.min[1], -b.max[2]], max: [b.max[0], b.max[1], -b.min[2]] }; }
       function same(a, b) { for (var k = 0; k < 3; k++) if (Math.abs(a.min[k] - b.min[k]) > 0.05 || Math.abs(a.max[k] - b.max[k]) > 0.05) return false; return true; }
       function onSide(g) { return g.box && (side > 0 ? g.box.min[2] > 0.01 : g.box.max[2] < -0.01); }
@@ -1065,6 +1258,13 @@
         if (twin) { map[p.id] = twin.id; return; }
         var q = clone(p), pk;
         if (q.p) q.p[2] = -q.p[2];
+        if (q.rot) q.rot = [-q.rot[0] || 0, -q.rot[1] || 0, q.rot[2]];      // the mirror image of a turn
+        if (q.type === 'brace') q.yaw = -(q.yaw || 0) || 0;
+        if (q.par) pars.push(q);
+        if (q.joint) {                               // seen in a mirror, a turn about x or y runs the other way, and so does a slide along z
+          if ((q.joint.t === 'slide') === (q.joint.ax === 'z')) { var ml = q.joint.lo; q.joint.lo = -q.joint.hi || 0; q.joint.hi = -ml || 0; }
+          if (q.joint.piv === '+z') q.joint.piv = '-z'; else if (q.joint.piv === '-z') q.joint.piv = '+z';
+        }
         if (q.type === 'coupling') q.a = mapped(p.a);
         if (q.on) {
           q.on.id = mapped(p.on.id);
@@ -1074,6 +1274,7 @@
         }
         map[p.id] = push(n, q);
       });
+      pars.forEach(function (q) { q.par = mapped(q.par); });      // a mirrored part hangs on the mirror image of its parent, when there is one
       var G2 = resolve(n);
       later.forEach(function (p) {
         var g = G[p.id];
@@ -1150,7 +1351,7 @@
     SECS: SECS, WHEELS: WHEELS, CASTERS: CASTERS, MOTORS: MOTORS, secOf: secOf,
     newDesign: newDesign, clone: clone, push: push, find: find, parents: parents, face: face, faceStr: faceStr, snap: snap,
     resolve: resolve, analyse: analyse, attempt: attempt, dependents: dependents, remove: remove, component: component,
-    snapDelta: snapDelta, moveProfiles: moveProfiles, stretch: stretch, dropToGround: dropToGround, tension: tension,
+    snapDelta: snapDelta, moveProfiles: moveProfiles, carried: carried, motorOf: motorOf, wheelR: wheelR, turn: turn, setAngle: setAngle, braceDir: braceDir, attach: attach, jointFrame: jointFrame, stretch: stretch, dropToGround: dropToGround, tension: tension,
     propose: propose, alignPlane: alignPlane, mirror: mirror, rotate: rotate, couple: couple, slideSnap: slideSnap, template: template, joint: joint
   };
 })(window.PICO);
