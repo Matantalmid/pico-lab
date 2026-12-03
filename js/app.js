@@ -29,11 +29,14 @@
 
   /* A code block with Run and Copy buttons. With `explain`, the lines are
      numbered and a line-by-line walk-through is listed underneath. */
-  function codeBlock(lines, explain, noRun) {
+  /* opts.edit: open as an editor straight away (editor.js). Blocks that do
+     not run on the board (noRun) are commands for the computer, not editable. */
+  function codeBlock(lines, explain, noRun, opts) {
     var raw = lines.join('\n');
-    var html = '<div class="code' + (explain ? ' numbered' : '') + '" data-code="' + esc(raw) + '"><div class="code-btns">' +
+    var html = '<div class="code' + (explain ? ' numbered' : '') + '" data-code="' + esc(raw) + '"' + (opts && opts.edit ? ' data-edit-open' : '') + '><div class="code-btns">' +
       (noRun ? '' : '<button type="button" class="run"><b aria-hidden="true">▶</b><span> ' + esc(P.board.runLabel()) + '</span></button>') +
-      '<button type="button" class="copy">' + S('copy') + '</button></div>' +
+      '<button type="button" class="copy">' + S('copy') + '</button>' +
+      (noRun || !P.editor ? '' : '<button type="button" class="edit">' + esc(P.editor.label()) + '</button>') + '</div>' +
       '<pre><code>' + lines.map(function (l, i) {
         return '<span class="ln" data-n="' + (i + 1) + '">' + (highlight(l) || ' ') + '</span>';
       }).join('') + '</code></pre></div>';
@@ -868,7 +871,7 @@
   }
 
   /* shared with planner.js */
-  P.h = { codeBlock: codeBlock, tag: tag, ifaceTag: ifaceTag, list: list, copyText: copyText, quiz: quiz, crumb: crumb };
+  P.h = { codeBlock: codeBlock, highlight: highlight, tag: tag, ifaceTag: ifaceTag, list: list, copyText: copyText, quiz: quiz, crumb: crumb };
 
   window.addEventListener('hashchange', route);
   route();

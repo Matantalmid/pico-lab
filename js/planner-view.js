@@ -66,7 +66,7 @@
     cI2cT: B('חיבור I2C בין לוחות דורש גרסה עדכנית של MicroPython בלוח שעונה, והקוד שלו עדיין לא נבדק. אם הוא לא עובד, עברו ל-UART.', 'I2C between boards needs a recent MicroPython on the answering board, and its code is untested. If it does not work, switch to UART.'),
     cRadio: B('בשביל החיבור האלחוטי נוסף מודול nRF24L01 לכל אחד משני הלוחות.', 'For the wireless link an nRF24L01 module was added to each of the two boards.'),
     base: B('לכל לוח: מטריצה, חוטי גישור וכבל micro-USB.', 'For each board: a breadboard, jumper wires and a micro-USB cable.'),
-    codeNote: B('זו נקודת התחלה, ולא פרויקט גמור. הריצו את הקוד, ודאו שכל רכיב עובד, ואז שנו את מה שבתוך הלולאה. לכל לוח יש תוכנית משלו.', 'This is a starting point and not a finished project. Run the code, confirm each part works, then change what is inside the loop. Each board has its own program.'),
+    codeNote: B('זו נקודת התחלה, ולא פרויקט גמור. הריצו את הקוד, ודאו שכל רכיב עובד, ואז שנו את מה שבתוך הלולאה: לחצו על "✎ ערכו" שמעל הקוד, כתבו את השינויים, והריצו אותם על הלוח. השינויים נשמרים. לכל לוח יש תוכנית משלו.', 'This is a starting point and not a finished project. Run the code, confirm each part works, then change what is inside the loop: press "✎ Edit" above the code, type your changes, and run them on the board. Your changes are saved. Each board has its own program.'),
     saveAs: B('שמרו את הקוד על הלוח הזה בשם', 'Save on this board as'),
     toB: B('אל', 'to'), ofB: B('של', 'of'),
     autoAdded: B('נוסף אוטומטית בשביל החיבור האלחוטי', 'added automatically for the wireless link')
@@ -386,7 +386,7 @@
         '<div class="two-col"><div class="card">' + bar(T(L.rail33), ma33, PL.RAIL_3V3_MA) + bar(T(L.usb), total, PL.USB_MA) +
         '<p class="muted" style="margin:10px 0 0;font-size:.88rem">' + P.rich(T(L.estimate)) + '</p></div>' +
         '<div class="card"><ul class="checks">' + checks.join('') + '</ul></div></div>' +
-        '<h3 class="plan-sub"><span class="num">4</span>' + T(L.s5) + '</h3><p>' + T(L.codeNote) + ' ' + T(L.saveAs) + ' <code>main.py</code>.</p>' + H.codeBlock(st.code) +
+        '<h3 class="plan-sub"><span class="num">4</span>' + T(L.s5) + '</h3><p>' + T(L.codeNote) + ' ' + T(L.saveAs) + ' <code>main.py</code>.</p>' + P.libs.boxHTML(st.code) + H.codeBlock(st.code) +
         '<h2>' + T(L.s4) + '</h2><div class="card">' + bom + '<p class="muted" style="margin:10px 0 0;font-size:.92rem">' + T(L.base) + '</p></div>';
 
       if (!bad) P.wiringView(document.getElementById('plan-wv'), st.auto.layout);

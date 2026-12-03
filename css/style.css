@@ -1098,3 +1098,50 @@ body.rf-full .page { flex: 1; min-height: 0; max-width: none; width: 100%; margi
 .acct-msg.ok { color: var(--muted); }
 .acct-tip { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; padding: 8px 16px; background: var(--accent-soft); font-size: .92rem; }
 @media print { .acct-tip, .user-btn { display: none; } }
+
+/* ---------- libraries a lesson needs (libs.js) ---------- */
+.lib-box { margin-block: 10px 6px; }
+.lib-box.ok { padding-block: 10px; }
+.lib-box.ok p { margin: 4px 0; }
+.lib-box.need { border-inline-start: 4px solid var(--gold); }
+.lib-lead { font-size: 1.02rem; margin: 0 0 4px; }
+.lib-item { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.lib-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.05rem; }
+.lib-src { font-size: .78rem; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; color: var(--muted); }
+.lib-what { margin: 4px 0 8px; }
+.lib-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.lib-btns .done { background: #1f8a4f; border-color: #1f8a4f; color: #fff; }
+.lib-msg { margin: 6px 0 0; font-size: .9rem; }
+.lib-msg:empty { display: none; }
+.lib-how { margin-top: 8px; }
+.lib-how summary { cursor: pointer; font-weight: 600; }
+.lib-steps { margin: 8px 0; padding-inline-start: 22px; }
+.lib-steps li { margin-block: 5px; }
+.lib-foot { font-size: .88rem; margin: 14px 0 0; }
+.no-serial [data-lib-install] { display: none; }
+
+/* ---------- code editor (editor.js) ---------- */
+.ed { display: grid; overflow-x: auto; }
+.ed > pre, .ed > textarea {
+  grid-area: 1 / 1; margin: 0; padding: 8px 16px 16px; border: 0; min-width: 100%; box-sizing: border-box;
+  font-family: var(--mono); font-size: 13.5px; line-height: 1.6; text-align: left; tab-size: 4;
+  white-space: pre; overflow: hidden; letter-spacing: 0; word-spacing: 0;
+}
+.ed > pre { color: var(--code-ink); pointer-events: none; min-height: 7em; }
+.ed > textarea {
+  color: transparent; background: transparent; caret-color: #fff; resize: none; outline: none; width: 100%; height: 100%;
+}
+.ed > textarea::selection { background: rgba(120, 170, 255, .35); color: transparent; }
+.code.editing { box-shadow: 0 0 0 2px var(--accent); }
+.ed-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 12px 10px; font-size: 12px; color: #b9c8c0; border-top: 1px solid rgba(255, 255, 255, .1); }
+.ed-note { color: #ffd666; }
+html[dir="rtl"] .ed-bar { direction: rtl; }
+.ed-note[hidden] { display: none; }
+.ed-sp { flex: 1; }
+.ed-bar button {
+  background: rgba(255, 255, 255, .1); color: #dfe9e3; border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 6px; padding: 2px 10px; font-size: 12px; font-family: var(--font);
+}
+.ed-bar button:hover { background: rgba(255, 255, 255, .2); }
+.code-btns .edit[hidden] { display: none; }
+@media (max-width: 600px) { .ed-keys { display: none; } }

@@ -40,6 +40,10 @@
     stepsHint: { he: 'סמנו כל צעד שסיימתם. הסימונים נשמרים.', en: 'Tick each step you finish. The ticks are saved.' },
     tasks: { he: 'אתגרים: עכשיו תורכם', en: 'Challenges: your turn' },
     tasksHint: { he: 'כאן מתרחשת הלמידה האמיתית. נסו לבד לפני שאתם פותחים את הרמז.', en: 'This is where the real learning happens. Try by yourself before opening the hint.' },
+    ownH: { he: 'כתבו קוד משלכם', en: 'Write your own code' },
+    ownP: { he: 'כאן אפשר לכתוב תוכנית משלכם ולהריץ אותה על הלוח, בלי לצאת מהשיעור. התחילו מהשורות שכבר כתובות, ונסו לפתור בעזרתן את המשימות שלמעלה. מה שתכתבו נשמר, ויחכה לכם כשתחזרו לשיעור.', en: 'Here you can write a program of your own and run it on the board, without leaving the lesson. Start from the lines that are already there, and use them to solve the challenges above. What you write is saved, and will be waiting when you come back to the lesson.' },
+    ownTip: { he: 'רוצים לשנות את הקוד של השיעור עצמו? לחצו על "✎ ערכו" שמעל הקוד.', en: 'Want to change the lesson\'s own code? Press "✎ Edit" above the code.' },
+    ownLine: { he: '# כתבו כאן את הקוד שלכם', en: '# write your code here' },
     task: { he: 'אתגר', en: 'Challenge' },
     hint: { he: 'רמז', en: 'Hint' },
     solution: { he: 'פתרון אפשרי', en: 'One possible solution' },
@@ -219,6 +223,11 @@
         '<a href="#/components/' + c.id + '">' + esc(T(c.name)) + '</a>' + (p.note ? ' <span class="muted">' + R(p.note) + '</span>' : '') + '</li>';
     }).join('');
 
+    /* every piece of code in the lesson, to find the libraries it needs */
+    var allCode = [].concat(l.code, l.second ? l.second.code : [], (l.tasks || []).reduce(function (a, k) { return a.concat(k.code || []); }, []));
+    /* the "your own code" box starts with the lesson's import lines */
+    var ownStart = l.code.filter(function (x) { return /^(from|import)\s/.test(x); }).concat(['', T(L.ownLine), '']);
+
     app.className = 'page narrow';
     app.innerHTML = H.crumb('#/lessons', T(L.h)) +
       '<div class="eyebrow">' + T(L.track) + ' ' + t.id + ': ' + esc(T(t.title)) + ' · ' + T(L.lesson) + ' ' + (inTrack.indexOf(l) + 1) + ' / ' + inTrack.length + '</div>' +
@@ -235,6 +244,7 @@
       }).join('') + '</ul>' : '') +
 
       (parts ? '<h2>' + T(L.parts) + '</h2><ul>' + parts + '</ul><p class="muted" style="font-size:.9rem;margin-top:8px">' + T(L.partsHint) + '</p>' : '') +
+      P.libs.boxHTML(allCode, { heading: true }) +
 
       (rows ? '<h2>' + T(L.wiring) + '</h2><div id="wv-host"></div><div class="two-col"><div><div class="card tbl-wrap" style="padding:8px 12px"><table class="tbl" id="wire-tbl"><thead><tr><th>' +
         T(L.who) + '</th><th>' + S('wiringPico') + '</th><th>' + S('wiringNote') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
@@ -260,6 +270,9 @@
             (k.hint ? '<details><summary>' + T(L.hint) + '</summary><p>' + R(k.hint) + '</p></details>' : '') +
             (k.code ? '<details><summary>' + T(L.solution) + '</summary>' + H.codeBlock(k.code) + '</details>' : '') + '</div>';
         }).join('') : '') +
+
+      '<h2>' + T(L.ownH) + '</h2><p>' + T(L.ownP) + '</p><p class="muted" style="font-size:.9rem">' + T(L.ownTip) + '</p>' +
+      H.codeBlock(ownStart, null, false, { edit: true }) +
 
       H.quiz(l.quiz, 'lesson:' + l.id) +
 

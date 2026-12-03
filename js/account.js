@@ -10,7 +10,7 @@
 (function (P) {
   'use strict';
   var URL = 'https://hrbtxpzdgmaafhuhpigr.supabase.co', KEY = 'sb_publishable_PXuma6GBio_9THAvz8zNZQ_TZyW8cEr';
-  var SYNC = ['pico.lessons', 'pico.quiz', 'pico.last', 'pico.plan', 'pico.robot', 'pico.robot.free', 'pico.robot.designs'];
+  var SYNC = ['pico.lessons', 'pico.quiz', 'pico.last', 'pico.plan', 'pico.robot', 'pico.robot.free', 'pico.robot.designs', 'pico.code'];
   var T = P.t, esc = P.esc, B = function (he, en) { return { he: he, en: en }; };
   var sb = null, user = null, profile = null, applying = false, timer = null, ready = false, waiters = [];
   try { if (window.supabase && window.supabase.createClient) sb = window.supabase.createClient(URL, KEY); } catch (e) { sb = null; }
