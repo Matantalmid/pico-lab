@@ -47,7 +47,8 @@
       none: B('אין גלגל שמקבל הנעה ממנוע, ולכן הרובוט לא ייסע. חברו גלגל למנוע דרך ציר ושרשרת.', 'No wheel is driven by a motor, so the robot will not drive. Join a wheel to a motor through a shaft and a chain.'),
       turn: B('לכל צד יש מנוע משלו, ולכן הרובוט פונה במקום: צד אחד נוסע קדימה והשני אחורה. לחצו שוב על "נסיעה" כדי לעצור.', 'Each side has its own motor, so the robot turns on the spot: one side drives forward and the other back. Press "Drive" again to stop.'),
       straight: B('מנוע אחד מניע את שני הצדדים, ולכן הרובוט נוסע רק ישר, קדימה ואחורה. כדי לפנות צריך מנוע נפרד לכל צד.', 'One motor drives both sides, so the robot only goes straight, forward and back. To turn it needs a separate motor for each side.'),
-      circle: B('רק צד אחד מקבל הנעה, ולכן הרובוט מסתובב במעגל סביב הצד השני.', 'Only one side is driven, so the robot goes round in a circle about the other side.')
+      circle: B('רק צד אחד מקבל הנעה, ולכן הרובוט מסתובב במעגל סביב הצד השני.', 'Only one side is driven, so the robot goes round in a circle about the other side.'),
+      uneven: B('לכל צד יש מנוע משלו, אבל צד אחד מהיר יותר מהשני, ולכן במקום לנסוע ישר הרובוט נוסע בעיקול לכיוון הצד האיטי. כדי לנסוע ישר צריך את אותה מהירות בשני הצדדים: אותו דגם מנוע, אותם גלגלי שיניים ואותו גודל גלגל. לחצו שוב על "נסיעה" כדי לעצור.', 'Each side has its own motor, but one side is faster than the other, so instead of driving straight the robot curves towards the slower side. To drive straight both sides need the same speed: the same motor model, the same sprockets and the same wheel size. Press "Drive" again to stop.')
     },
     mo: { h: B('תנועה', 'Motion'), par: B('מחובר אל', 'Attached to'), noPar: B('לא מחובר לחלק אחר', 'Not attached to another part'), attach: B('חברו אל חלק', 'Attach to a part'), detach: B('נתקו', 'Detach'),
       pick: B('לחצו על החלק שאליו מחברים. Esc מבטל.', 'Click the part to attach to. Esc cancels.'),
@@ -336,7 +337,9 @@
       if (!plan) return store.hint(L.driveMsg.none, false);
       store.tool = null; store.sel = null; store.picking = null; store.drive = true;
       if (view) { view.toolChanged(); view.drive(plan); }
-      render(); store.hint(L.driveMsg[plan.mode], true);
+      /* two motors at different speeds: the robot curves, and the message says so */
+      var uneven = plan.mode === 'turn' && Math.abs(plan.left - plan.right) > 0.05 * Math.max(plan.left, plan.right);
+      render(); store.hint(L.driveMsg[uneven ? 'uneven' : plan.mode], true);
     }
     function setTool(type) {
       if (store.drive) setDrive(false);
