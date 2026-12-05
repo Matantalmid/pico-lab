@@ -281,7 +281,18 @@
       partsG.matrixAutoUpdate = false;
       C.animateTo({ t: [rig.c[0] + 75, 40, rig.c[1]], r: Math.max(orb.r, 520) });      // step back, to see the whole run
     }
+    /* turn the steered wheels about their kingpins */
+    function steerAt(a) {
+      store.d.parts.forEach(function (p) {
+        var m = byId[p.id], g = store.A.G[p.id];
+        if (p.type !== 'steer' || !m || !g || g.bad) return;
+        m.matrixAutoUpdate = false;
+        m.matrix.makeTranslation(g.c[0], 0, g.c[2]).multiply(tmpB.makeRotationY(a)).multiply(tmpA.makeTranslation(-g.c[0], 0, -g.c[2])).multiply(m.userData.rest);
+        m.matrixWorldNeedsUpdate = true;
+      });
+    }
     function driveStop() {
+      if (rig && rig.plan.mode === 'steer') steerAt(0);
       rig = null;
       partsG.matrixAutoUpdate = true; partsG.position.set(0, 0, 0); partsG.rotation.set(0, 0, 0); partsG.updateMatrix();
       dirty = true;
@@ -291,6 +302,13 @@
       if (pl.mode === 'turn') { if (rig.phase === 1) { cl = -1; cr = 1; } }
       else if (pl.mode === 'straight') { cl = cr = rig.dir; }
       var vl = pl.left * cl, vr = pl.right * cr, v = (vl + vr) / 2, w = pl.track > 1 ? (vr - vl) / pl.track : 0;
+      if (pl.mode === 'steer') {                    // steered wheels: the robot follows a circle of radius base / tan(angle), one way and then the other: a figure of eight
+        rig.t = (rig.t || 0) + dt;
+        var dl = pl.max * Math.PI / 180 * Math.min(1, rig.t / 0.8) * (rig.phase ? -1 : 1);
+        if (rig.turned >= 2 * Math.PI) { rig.phase = rig.phase ? 0 : 1; rig.turned = 0; rig.t = 0; }
+        w = v * Math.tan(dl) / pl.base * pl.sgn;
+        rig.dl = dl;
+      }
       rig.yaw += w * dt; rig.x += v * Math.cos(rig.yaw) * dt; rig.z -= v * Math.sin(rig.yaw) * dt;
       rig.gone += Math.abs(v) * dt; rig.turned += Math.abs(w) * dt;
       if (pl.mode === 'turn') {
@@ -424,6 +442,13 @@
 
     /* ---------- the ghost of a part about to be placed ---------- */
     var lastTry = null, braceFirst = null;
+    /* the parts joined by two clicks, and what each end must be */
+    var LINK = { chain: { msg: D.MSG.needSprocket }, belt: { msg: D.MSG.needPulley }, track: { msg: D.MSG.needWheel } };
+    function linkEnd(type, g) {
+      if (!g || g.bad) return false;
+      if (type === 'track') return g.type === 'wheel';
+      return g.type === 'sprocket' && !!g.pulley === (type === 'belt');
+    }
     function showGhost(e) {
       clear(ghostG); lastTry = null;
       var t = store.tool;
@@ -431,9 +456,9 @@
       aim(e);
       var hit = hitPart();
       if (!hit) { store.hint(null); dirty = true; return; }
-      if (t.type === 'chain') {
+      if (LINK[t.type]) {                          // a chain, a belt or a track: no ghost, only whether this part can take one end
         var g = hit.id && store.A.G[hit.id];
-        store.hint(g && g.type === 'sprocket' ? null : D.MSG.needSprocket, false);
+        store.hint(linkEnd(t.type, g) ? null : LINK[t.type].msg, false);
         dirty = true; return;
       }
       if (t.type === 'brace' && !braceFirst) { store.hint(null); dirty = true; return; }      // nothing to draw until the first end is set
@@ -455,14 +480,15 @@
       }
       /* one part per click: after placing it, or after a click where it cannot go, the hand is empty again */
       if (!hit) { clear(ghostG); return store.toolDone(); }
-      if (t.type === 'chain') {
+      if (LINK[t.type]) {                          // two clicks: the first end, then the second
         var g = hit.id && store.A.G[hit.id];
-        if (!g || g.type !== 'sprocket') { var half = chainFirst; chainFirst = null; return store.toolDone(half ? D.MSG.needSprocket : null); }
+        if (g && g.type === 'sprocket' && t.type === 'track') g = null;
+        if (!linkEnd(t.type, g)) { var half = chainFirst; chainFirst = null; return store.toolDone(half ? LINK[t.type].msg : null); }
         if (!chainFirst) { chainFirst = g.id; store.hint(null); return refresh(); }
         if (chainFirst === g.id) { chainFirst = null; return refresh(); }
         var first = chainFirst;
         chainFirst = null;
-        var rc = store.addChain(first, g.id);
+        var rc = store.addLink(t.type, first, g.id);
         return store.toolDone(rc.ok ? null : rc.t);
       }
       if (t.type === 'brace' && !braceFirst) {      // a diagonal takes two clicks: this one sets where it starts
@@ -641,7 +667,7 @@
     function frame(now) {
       if (!host.isConnected) { kit.dispose(); renderer.dispose(); return; }       // the page was left
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (rig) { jointT += dt; driveStep(dt); spin(); applyJoints(); dirty = true; }
+      if (rig) { jointT += dt; driveStep(dt); spin(); applyJoints(); if (rig.dl !== undefined) steerAt(rig.dl); dirty = true; }
       else if (store.run) { jointT += dt; theta += dt * 3.2; spin(); applyJoints(); dirty = true; }
       C.tick(now);
       flushDrag();

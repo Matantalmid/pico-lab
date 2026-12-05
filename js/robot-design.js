@@ -13,8 +13,8 @@
   var R = RB.R, PITCH = RB.PITCH, BEAR_H = RB.BEAR_H, pd = RB.pd;
   var AXI = { x: 0, y: 1, z: 2 }, AXN = ['x', 'y', 'z'], EPS = 0.06, LEG = 3.6;
   var BOXES = { battery: [25, 17, 20], control: [24, 15, 12] };     // along the profile, out from the face, across
-  var MARGIN = { bearing: 6.35, motor: 5, battery: 2, control: 2, estop: 2.4, caster: 4, plate: 0 };
-  var SLOT = { bearing: 1, motor: 1, battery: 1, control: 1, estop: 1, caster: 1, plate: 1 };
+  var MARGIN = { bearing: 6.35, motor: 5, battery: 2, control: 2, estop: 2.4, caster: 4, plate: 0, steer: 5 };
+  var SLOT = { bearing: 1, motor: 1, battery: 1, control: 1, estop: 1, caster: 1, plate: 1, steer: 1 };
   var KG = { profile: 0.016, bracket: 0.06, bearing: 0.7, shaft: 0.0247, wheel: 3.6, motor: 2.3, battery: 6.5, control: 1.5, estop: 0.1, coupling: 0.3, chain: 0.007, idler: 0.2, deck: 0.0006 };
 
   /* ---------- the choices a part can come in ---------- */
@@ -31,6 +31,14 @@
     strong: { name: B('מנוע חזק, 24V, 500W, 90 סל"ד', 'Strong motor, 24 V, 500 W, 90 rpm'), rpm: 90, w: 500, kg: 3.8, s: 1.2, v: 24 },
     small: { name: B('מנוע קטן JGB37-520, 12V, 100 סל"ד', 'Small JGB37-520 motor, 12 V, 100 rpm'), rpm: 100, w: 5, kg: 0.2, s: 0.4, v: 12 }
   };
+  /* pillow block bearings by bore (mm): shaft centre above the mounting face (cm), and a scale for the drawing */
+  var BEARS = { 12: { name: 'UCP201', h: 3.02, kg: 0.55 }, 20: { name: 'UCP204', h: 3.33, kg: 0.7 }, 25: { name: 'UCP205', h: 3.65, kg: 0.85 } };
+  function boreOf(p) { return BEARS[p.dia] ? +p.dia : 20; }
+  /* HTD 5M timing belts: 5 mm a tooth. A pulley's pitch radius follows from its tooth count */
+  var BELT_PITCH = 0.5;
+  function pulleyR(n) { return n * BELT_PITCH / (2 * Math.PI); }
+  /* a rubber track over two wheels: how thick it is, and its weight per cm */
+  var TRACK_T = 0.8;
   function secOf(p) { return SECS[p.sec] ? p.sec : '4040'; }
   function motorOf(p) { return MOTORS[p.model] || MOTORS.my1016; }
   function wheelR(p) { return R * (WHEELS.indexOf(p.d) >= 0 ? p.d : 12) / 12; }
@@ -48,7 +56,8 @@
     profile: B('פרופיל', 'profile'), bracket: B('זווית', 'bracket'), bearing: B('מיסב', 'bearing'), shaft: B('ציר', 'shaft'),
     sprocket: B('גלגל שיניים', 'sprocket'), wheel: B('גלגל', 'wheel'), motor: B('מנוע', 'motor'), chain: B('שרשרת', 'chain'),
     idler: B('גלגל מתיחה', 'idler'), battery: B('מצבר', 'battery'), control: B('קופסת בקרה', 'control box'), estop: B('לחצן חירום', 'emergency stop'), deck: B('משטח', 'deck'), coupling: B('מצמד', 'coupling'),
-    plate: B('פלטה', 'plate'), caster: B('גלגל מסתובב', 'caster'), shape: B('חלק חופשי', 'free part'), label: B('תווית', 'label'), brace: B('פרופיל אלכסוני', 'diagonal profile')
+    plate: B('פלטה', 'plate'), caster: B('גלגל מסתובב', 'caster'), shape: B('חלק חופשי', 'free part'), label: B('תווית', 'label'), brace: B('פרופיל אלכסוני', 'diagonal profile'),
+    track: B('זחל', 'track'), steer: B('גלגל היגוי', 'steered wheel')
   };
   /* a free part ("shape") is a box or a cylinder of any size, colour, name and weight, for whatever the parts box
      does not have: a tool, a tank, a cover, a sensor. It stands where it is put and does not block other parts.
@@ -136,6 +145,15 @@
     plateFace: B('על פלטה מרכיבים חלקים רק בצד החיצוני שלה, לא בצד שצמוד לפרופיל ולא בשוליים.', 'Parts mount on the outer face of a plate, not on the side against the profile or on its edges.'),
     plateOn: B('פלטה מתחברת לפאה של פרופיל.', 'A plate mounts on the face of a profile.'),
     casterDown: B('גלגל מסתובב מתחבר רק לפאה התחתונה של פרופיל או של פלטה.', 'A caster mounts only on the bottom face of a profile or a plate.'),
+    bore: B('הקדח של המיסב לא מתאים לקוטר של הציר. כל המיסבים של ציר אחד חייבים להיות באותו קוטר.', 'The bearing bore does not fit the shaft diameter. All the bearings of one shaft must have the same bore.'),
+    pulleyTeeth: B('לגלגל רצועה יש בין 12 ל-72 שיניים.', 'A belt pulley has between 12 and 72 teeth.'),
+    beltMix: B('רצועה עוברת רק על גלגלי רצועה, ושרשרת רק על גלגלי שיניים של שרשרת.', 'A belt runs only on belt pulleys, and a chain only on chain sprockets.'),
+    needPulley: B('רצועה מחברת שני גלגלי רצועה.', 'A belt joins two belt pulleys.'),
+    needWheel: B('זחל עובר על שני גלגלים באותו צד של הרובוט.', 'A track runs over two wheels on the same side of the robot.'),
+    trackPlane: B('שני הגלגלים חייבים להיות באותו מישור ובאותו גודל, כדי שהזחל יעבור עליהם ישר.', 'The two wheels must be in the same plane and the same size, so the track runs straight over them.'),
+    trackBusy: B('על הגלגל הזה כבר עובר זחל.', 'A track already runs over this wheel.'),
+    braceHit: B('הפרופיל האלכסוני עובר דרך חלק אחר.', 'The diagonal profile passes through another part.'),
+    braceTied: B('אפשר להטות רק פרופיל שאין עליו חלקים, זוויות או פרופילים מחוברים. הסירו אותם קודם.', 'Only a profile with no parts, brackets or joined profiles on it can be tilted. Remove them first.'),
     attachNo: B('רק חלק שעומד בפני עצמו (פרופיל, חלק חופשי, אלכסון, משטח או תווית) אפשר לחבר לחלק אחר.', 'Only a part that stands on its own (a profile, a free part, a diagonal, a deck or a label) can be attached to another part.'),
     attachLoop: B('אי אפשר לחבר חלק לעצמו, או לחלק שכבר מחובר אליו.', 'A part cannot be attached to itself, or to a part that is already attached to it.'),
     braceFirst: B('לחצו קודם על הנקודה שבה האלכסון מתחיל.', 'First click the point where the diagonal starts.'),
@@ -344,21 +362,24 @@
           h = [0, 0, 0]; h[s.a] = p.la / 2; h[s.t] = p.lt / 2; h[s.k] = 0.3;
           return { c: c, a: s.a, k: s.k, sg: s.sg, t: s.t, ax: s.a, len: p.la, h: h, box: boxOf(c, h) };
         }
-        if (p.type === 'caster') {                   // a swivel caster: a plate on top, the wheel straight below
+        if (p.type === 'caster' || p.type === 'steer') {   // a swivel caster, or a wheel turned by a steering arm: a plate on top, the wheel straight below
           if (s.k !== 1 || s.sg > 0) return { bad: 'casterDown' };
           var cs = CASTERS[p.d] || CASTERS[100], cl = p.lift || 0;
           if (!(cl >= 0 && cl <= 8)) return { bad: 'size' };
+          if (p.type === 'steer' && !((p.max || 30) >= 5 && (p.max || 30) <= 60)) return { bad: 'size' };
           h = [4, 0, 4]; h[1] = (cs.h + cl) / 2;
+          if (p.type === 'steer') { h[0] = h[2] = Math.max(4, (+p.d || 100) / 20 + 1); }
           var cc = c.slice(); cc[1] -= h[1];
-          return { c: c, a: s.a, k: s.k, sg: s.sg, foot: cs.h + cl, d: p.d, box: boxOf(cc, h) };
+          return { c: c, a: s.a, k: s.k, sg: s.sg, foot: cs.h + cl, d: p.d, max: p.max || 30, box: boxOf(cc, h) };
         }
         if (p.type === 'bearing') {
           if (!((p.lift || 0) >= 0 && (p.lift || 0) <= 8)) return { bad: 'size' };
-          c[s.k] += s.sg * (BEAR_H + (p.lift || 0));
+          var bH = BEARS[boreOf(p)].h, bf = bH / BEAR_H;
+          c[s.k] += s.sg * (bH + (p.lift || 0));
           mn = c.slice(); mx = c.slice();
-          mn[s.a] -= 6.35; mx[s.a] += 6.35; mn[s.t] -= 1.9; mx[s.t] += 1.9;
-          mn[s.k] = Math.min(s.b[s.k], c[s.k] + s.sg * 3.3); mx[s.k] = Math.max(s.b[s.k], c[s.k] + s.sg * 3.3);
-          return { c: c, axis: s.t, a: s.a, k: s.k, sg: s.sg, box: { min: mn, max: mx } };
+          mn[s.a] -= 6.35 * bf; mx[s.a] += 6.35 * bf; mn[s.t] -= 1.9 * bf; mx[s.t] += 1.9 * bf;
+          mn[s.k] = Math.min(s.b[s.k], c[s.k] + s.sg * 3.3 * bf); mx[s.k] = Math.max(s.b[s.k], c[s.k] + s.sg * 3.3 * bf);
+          return { c: c, axis: s.t, a: s.a, k: s.k, sg: s.sg, bore: boreOf(p), bH: bH, box: { min: mn, max: mx } };
         }
         if (p.type === 'motor') {
           var u = p.u || 0, out = p.out < 0 ? -1 : 1, lift = p.lift || 0, mo = motorOf(p), ms = mo.s;
@@ -388,20 +409,38 @@
           if (pg.shaft && pg.shaft !== p.id) return { bad: 'coupFull' };
           pg.shaft = p.id;
           c = pg.c.slice(); c[pg.axis] += pg.out * (1.6 + p.len / 2); h = [1, 1, 1]; h[pg.axis] = p.len / 2;
-          return { c: c, axis: pg.axis, len: p.len, rad: 1, coup: pg.id, box: boxOf(c, h) };
+          return { c: c, axis: pg.axis, len: p.len, rad: 1, bore: 20, coup: pg.id, box: boxOf(c, h) };
         }
         if (Math.abs(p.on.s) > p.len / 2 - 1.9 + 1e-6) return { bad: 'shaftOut' };
-        c = pg.c.slice(); c[pg.axis] += p.on.s; h = [1, 1, 1]; h[pg.axis] = p.len / 2;
-        return { c: c, axis: pg.axis, len: p.len, rad: 1, box: boxOf(c, h) };
+        var sr = pg.bore / 20;                       // the shaft takes the bore of the bearing it slides through
+        c = pg.c.slice(); c[pg.axis] += p.on.s; h = [sr, sr, sr]; h[pg.axis] = p.len / 2;
+        return { c: c, axis: pg.axis, len: p.len, rad: sr, bore: pg.bore, box: boxOf(c, h) };
       }
       if (p.type === 'sprocket') {
         pg = good(p.on.id, ['shaft', 'motor']);
         if (!pg) return null;
-        if (!(p.n >= 9 && p.n <= 45 && p.n === Math.round(p.n))) return { bad: 'teeth' };
+        var pul = !!p.pulley;                         // a timing belt pulley (HTD 5M) instead of a chain sprocket
+        if (pul ? !(p.n >= 12 && p.n <= 72 && p.n === Math.round(p.n)) : !(p.n >= 9 && p.n <= 45 && p.n === Math.round(p.n))) return { bad: pul ? 'pulleyTeeth' : 'teeth' };
         if (Math.abs(p.on.s) > (pg.type === 'shaft' ? pg.len / 2 - 1 : 1) + 1e-6) return { bad: 'sprOut' };
         c = pg.c.slice(); c[pg.axis] += p.on.s;
-        var rp = pd(p.n) / 2; h = [rp + 0.32, rp + 0.32, rp + 0.32]; h[pg.axis] = 1;
-        return { c: c, axis: pg.axis, n: p.n, rp: rp, rad: rp + 0.32, body: pg.id, box: boxOf(c, h) };
+        var rp = pul ? pulleyR(p.n) : pd(p.n) / 2, rt = pul ? rp + 0.25 : rp + 0.32;
+        h = [rt, rt, rt]; h[pg.axis] = pul ? 1.4 : 1;
+        return { c: c, axis: pg.axis, n: p.n, rp: rp, rad: rt, pulley: pul, body: pg.id, box: boxOf(c, h) };
+      }
+      if (p.type === 'track') {                     // a rubber track around two wheels of the same size, in one plane
+        var wa = good(p.a, ['wheel']), wb = good(p.b, ['wheel']);
+        if (!wa || !wb) return null;
+        if (wa.axis !== wb.axis || Math.abs(wa.c[wa.axis] - wb.c[wa.axis]) > 1 || Math.abs(wa.rad - wb.rad) > 0.05) return { bad: 'trackPlane' };
+        if (wa.body === wb.body) return { bad: 'sameShaft' };
+        var ti = (wa.axis + 1) % 3, tj = (wa.axis + 2) % 3, tr = wa.rad + TRACK_T / 2, tc1 = [wa.c[ti], wa.c[tj]], tc2 = [wb.c[ti], wb.c[tj]];
+        if (Math.hypot(tc1[0] - tc2[0], tc1[1] - tc2[1]) < 2 * wa.rad + 1) return { bad: 'tooClose' };
+        var tb = RB.belt(tc1, tr, tc2, tr), tpl = (wa.c[wa.axis] + wb.c[wa.axis]) / 2, tax = wa.axis, tw = 14.5 * wa.f;
+        mn = [0, 0, 0]; mx = [0, 0, 0];
+        for (var tq = 0; tq < 3; tq++) { mn[tq] = Math.min(wa.box.min[tq], wb.box.min[tq]) - (tq === tax ? 0 : TRACK_T); mx[tq] = Math.max(wa.box.max[tq], wb.box.max[tq]) + (tq === tax ? 0 : TRACK_T); }
+        return {
+          axis: tax, i: ti, j: tj, plane: tpl, belt: tb, n: Math.max(12, Math.round(tb.len / 3.2)), width: tw, A: wa, B: wb, rp: tr, box: { min: mn, max: mx },
+          pt: function (sv) { var q = tb.at(sv), o = [0, 0, 0]; o[ti] = q[0]; o[tj] = q[1]; o[tax] = tpl; return { p: o, ang: q[2] }; }
+        };
       }
       if (p.type === 'wheel') {
         pg = good(p.on.id, ['shaft']);
@@ -413,13 +452,15 @@
       if (p.type === 'chain') {
         var a = good(p.a, ['sprocket']), b = good(p.b, ['sprocket']);
         if (!a || !b) return null;
+        if (!!p.belt !== a.pulley || !!p.belt !== b.pulley) return { bad: 'beltMix' };
         if (a.axis !== b.axis || Math.abs(a.c[a.axis] - b.c[a.axis]) > 0.1) return { bad: 'plane' };
         if (a.body === b.body) return { bad: 'sameShaft' };
         var i = (a.axis + 1) % 3, jx = (a.axis + 2) % 3, c1 = [a.c[i], a.c[jx]], c2 = [b.c[i], b.c[jx]];
         if (Math.hypot(c1[0] - c2[0], c1[1] - c2[1]) < a.rp + b.rp + 0.95) return { bad: 'tooClose' };
-        var belt = RB.belt(c1, a.rp, c2, b.rp), n = RB.links(belt.len), plane = a.c[a.axis], ax = a.axis;
+        var belt = RB.belt(c1, a.rp, c2, b.rp), plane = a.c[a.axis], ax = a.axis, step = p.belt ? BELT_PITCH : PITCH;
+        var n = p.belt ? Math.ceil(belt.len / BELT_PITCH - 1e-6) : RB.links(belt.len);      // a belt: its tooth count; a chain: an even number of links
         return {
-          axis: ax, i: i, j: jx, plane: plane, belt: belt, n: n, slack: n * PITCH - belt.len, A: a, B: b, c: [0, 0, 0].map(function (z, q) { return (a.c[q] + b.c[q]) / 2; }),
+          axis: ax, i: i, j: jx, plane: plane, belt: belt, n: n, pitch: step, isBelt: !!p.belt, slack: n * step - belt.len, A: a, B: b, c: [0, 0, 0].map(function (z, q) { return (a.c[q] + b.c[q]) / 2; }),
           pt: function (sv) { var q = belt.at(sv), o = [0, 0, 0]; o[i] = q[0]; o[jx] = q[1]; o[ax] = plane; return { p: o, ang: q[2] }; }
         };
       }
@@ -438,6 +479,7 @@
       if (p.type === 'idler') {
         pg = good(p.on.id, ['chain']);
         if (!pg) return null;
+        if (pg.isBelt) return { bad: 'needChain' };
         var bt = pg.belt, mid = pg.pt(p.span === 0 ? bt.straight / 2 : bt.straight + bt.arc2 + bt.straight / 2).p, rr = pd(12) / 2, len = 0, nv = [0, 0, 0];
         for (var q = 0; q < 3; q++) { nv[q] = mid[q] - pg.c[q]; len += nv[q] * nv[q]; }
         len = Math.sqrt(len) || 1;
@@ -460,6 +502,8 @@
       if (p.type === 'sprocket' && bodies[g.body]) bodies[g.body].sprockets.push(p.id);
       if (p.type === 'wheel' && bodies[g.body]) bodies[g.body].wheels.push(p.id);
       if (p.type === 'chain') edges.push({ id: p.id, a: g.A, b: g.B });
+      if (p.type === 'track' && bodies[g.A.body] && bodies[g.B.body])       // a track ties the shafts of its two wheels, at the ratio of their sizes (1 : 1)
+        edges.push({ id: p.id, track: true, a: { id: g.A.id, body: g.A.body, n: g.A.rad }, b: { id: g.B.id, body: g.B.body, n: g.B.rad } });
       if (p.type === 'coupling' && g.shaft && bodies[g.shaft]) {     // a coupling ties two bodies at 1 : 1
         edges.push({ id: p.id, a: { id: p.id, body: g.motor, n: 1 }, b: { id: p.id, body: g.shaft, n: 1 } });
         bodies[g.motor].coups.push({ id: p.id, to: g.shaft }); bodies[g.shaft].coups.push({ id: p.id, to: g.motor });
@@ -530,7 +574,7 @@
     d.parts.forEach(function (p) {
       var g = G[p.id];
       if (g.bad) return block(g.bad, [p.id]);
-      if (g.box) { if (p.type !== 'shape' && p.type !== 'brace') solids.push(g); if (g.box.min[1] < -EPS) block('ground', [p.id]); }      // a free part takes no room from the others
+      if (g.box) { if (p.type !== 'shape' && p.type !== 'brace' && p.type !== 'track') solids.push(g); if (g.box.min[1] < -EPS && p.type !== 'track') block('ground', [p.id]); }      // a free part takes no room from the others
       if (p.type === 'profile') profiles.push(g);
       if (p.type === 'chain') chains.push(g);
     });
@@ -544,6 +588,7 @@
         return Math.abs(b.c[s.axis] - s.c[s.axis]) <= s.len / 2 + 1.9;
       });
       s.supports.forEach(function (b) { (b.shafts = b.shafts || []).push(s.id); });
+      if (s.supports.some(function (b) { return b.bore !== s.bore; })) block('bore', [s.id].concat(s.supports.filter(function (b) { return b.bore !== s.bore; }).map(function (b) { return b.id; })));
     });
     function exempt(a, b) {
       var pa = parents(a.part), pb = parents(b.part);
@@ -568,7 +613,7 @@
         var bx = { box: boxOf(p, h) };
         solids.forEach(function (o) { if (!skip[o.id] && !hitIds[o.id] && hits(bx, o, 0.02)) hitIds[o.id] = 1; });
       }
-      Object.keys(hitIds).forEach(function (id) { block('chainHit', [c.id, id], B('השרשרת עוברת דרך ' + NAMES[G[id].type].he + '.', 'The chain passes through a ' + NAMES[G[id].type].en + '.')); });
+      Object.keys(hitIds).forEach(function (id) { block('chainHit', [c.id, id], c.isBelt ? B('הרצועה עוברת דרך ' + NAMES[G[id].type].he + '.', 'The belt passes through a ' + NAMES[G[id].type].en + '.') : B('השרשרת עוברת דרך ' + NAMES[G[id].type].he + '.', 'The chain passes through a ' + NAMES[G[id].type].en + '.')); });
     });
 
     /* profile joints, brackets, and whether the frame is one piece */
@@ -612,7 +657,7 @@
           if (over > 16) issue('warn', 'overhang', [p.id], 'הציר בולט ' + f1(over) + ' ס"מ מעבר למיסב האחרון, ותחת עומס הוא יתכופף.', 'The shaft sticks out ' + f1(over) + ' cm past the last bearing. Under load it will bend.');
         }
       }
-      if (p.type === 'sprocket' && !onSpr[p.id]) issue('warn', 'noChain', [p.id], 'יש גלגל שיניים בלי שרשרת.', 'A sprocket with no chain.');
+      if (p.type === 'sprocket' && !onSpr[p.id]) { if (p.pulley) issue('warn', 'noChain', [p.id], 'יש גלגל רצועה בלי רצועה.', 'A belt pulley with no belt.'); else issue('warn', 'noChain', [p.id], 'יש גלגל שיניים בלי שרשרת.', 'A sprocket with no chain.'); }
       if (p.type === 'motor') {
         var mb = drive.bodies[p.id], cps = d.parts.filter(function (q) { return q.type === 'coupling' && q.a === p.id && !G[q.id].bad; }).map(function (q) { return q.id; }), onPin = mb.sprockets.length + cps.length;
         if (!onPin) issue('warn', 'motorBare', [p.id], 'יש מנוע שלא מניע דבר, כי על הציר שלו אין גלגל שיניים או מצמד.', 'A motor driving nothing: no sprocket or coupling on its shaft.');
@@ -624,8 +669,28 @@
         drive.bodies[p.id].coups.forEach(function (c) { var e = (G[c.id].c[g.axis] - g.c[g.axis]) > 0 ? 1 : -1; if (ends[e]) block('shaftBusy', [p.id, c.id]); ends[e] = 1; });
       }
       if (p.type === 'wheel' && drive.bodies[g.body].rpm === null) issue('warn', 'wheelFree', [p.id], 'הגלגל הזה אינו מקבל הנעה מאף מנוע.', 'This wheel is not driven by any motor.');
-      if (p.type === 'chain' && g.slack > 0.6 && !d.parts.some(function (q) { return q.type === 'idler' && q.on.id === p.id; }))
+      if (p.type === 'chain' && g.isBelt && g.slack > 0.3)
+        issue('warn', 'slack', [p.id], 'אין רצועה באורך שמתאים בדיוק: רצועה של ' + g.n + ' שיניים רפויה ב-' + f1(g.slack * 10) + ' מ"מ. הרחיקו את הצירים מעט, או בחרו גלגלים אחרים.', 'No belt fits exactly: a belt of ' + g.n + ' teeth is ' + f1(g.slack * 10) + ' mm slack. Move the shafts a little apart, or choose other pulleys.');
+      if (p.type === 'chain' && !g.isBelt && g.slack > 0.6 && !d.parts.some(function (q) { return q.type === 'idler' && q.on.id === p.id; }))
         issue('warn', 'slack', [p.id], 'שרשרת של ' + g.n + ' חוליות, עם רפיון של ' + f1(g.slack * 10) + ' מ"מ. הרחיקו את הצירים ב-' + f1(g.slack * 5) + ' מ"מ, או הוסיפו גלגל מתיחה.', 'A chain of ' + g.n + ' links, with ' + f1(g.slack * 10) + ' mm of slack. Move the shafts ' + f1(g.slack * 5) + ' mm apart, or add an idler.');
+    });
+    /* one track on each wheel */
+    var onWheel = {};
+    d.parts.forEach(function (p) {
+      if (p.type !== 'track' || G[p.id].bad) return;
+      [p.a, p.b].forEach(function (w) { if (onWheel[w]) block('trackBusy', [p.id, w]); onWheel[w] = p.id; });
+    });
+    /* a brace must not pass through another part: its middle is tested, not the ends that meet the frame */
+    d.parts.forEach(function (p) {
+      var g = G[p.id];
+      if (p.type !== 'brace' || g.bad) return;
+      var hitB = {}, skipB = {}, rr = g.r * 0.8;
+      parents(p).forEach(function (q) { skipB[q] = 1; });
+      for (var sv = g.r + 3; sv <= g.len - g.r - 3; sv += 1) {
+        var bpt = [0, 1, 2].map(function (q) { return g.ends[0][q] + g.dir[q] * sv; }), bb = { box: boxOf(bpt, [rr, rr, rr]) };
+        solids.forEach(function (o) { if (!skipB[o.id] && !hitB[o.id] && o.part.par !== p.id && hits(bb, o, 0.05)) hitB[o.id] = 1; });
+      }
+      Object.keys(hitB).forEach(function (id) { block('braceHit', [p.id, id], B('הפרופיל האלכסוני עובר דרך ' + NAMES[G[id].type].he + '.', 'The diagonal profile passes through a ' + NAMES[G[id].type].en + '.')); });
     });
     /* a brace only stiffens the frame when both its ends reach a profile */
     d.parts.forEach(function (p) {
@@ -648,20 +713,26 @@
     d.parts.forEach(function (p) {
       var g = G[p.id], m = 0;
       if (g.bad) return;
-      if (p.type === 'profile') m = p.cube ? (secOf(p) === '2020' ? 0.03 : 0.12) : SECS[secOf(p)].kg * p.len; else if (p.type === 'shaft') m = KG.shaft * p.len;
+      if (p.type === 'profile') m = p.cube ? (secOf(p) === '2020' ? 0.03 : 0.12) : SECS[secOf(p)].kg * p.len; else if (p.type === 'shaft') m = KG.shaft * p.len * Math.pow((g.bore || 20) / 20, 2);
       else if (p.type === 'wheel') m = KG.wheel * g.f * g.f; else if (p.type === 'motor') m = motorOf(p).kg;
       else if (p.type === 'caster') m = (CASTERS[p.d] || CASTERS[100]).kg; else if (p.type === 'plate') m = 0.00135 * p.la * p.lt;
-      else if (p.type === 'sprocket') m = 0.02 * p.n; else if (p.type === 'chain') m = KG.chain * g.n * PITCH;
+      else if (p.type === 'sprocket') m = p.pulley ? 0.006 * p.n : 0.02 * p.n; else if (p.type === 'chain') m = g.isBelt ? 0.0012 * g.n * BELT_PITCH : KG.chain * g.n * PITCH;
+      else if (p.type === 'track') m = 0.012 * g.width * g.belt.len / 10; else if (p.type === 'bearing') m = BEARS[boreOf(p)].kg;
+      else if (p.type === 'steer') m = (CASTERS[p.d] || CASTERS[100]).kg + 0.4;
       else if (p.type === 'deck') m = KG.deck * p.lx * p.lz; else if (p.type === 'shape') m = p.kg > 0 ? +p.kg : 0; else if (p.type === 'brace') m = SECS[p.sec === '2020' ? '2020' : '4040'].kg * p.len; else m = KG[p.type] || 0;
       var c = g.box ? centre(g.box) : g.c;
       kg += m; for (var k = 0; k < 3; k++) com[k] += m * c[k];
       if (g.box) { if (g.box.min[1] < lowest) { lowest = g.box.min[1]; lowestG = g; } top = Math.max(top, g.box.max[1]); }
     });
     if (kg) com = com.map(function (v) { return v / kg; });
-    var wheelsG = solids.filter(function (g) { return (g.type === 'wheel' && g.axis !== 1) || g.type === 'caster'; }), contact = wheelsG.filter(function (g) { return g.box.min[1] < 0.15; });
+    /* a wheel under a track touches the ground through the track, which is TRACK_T thick */
+    var tracked = {};
+    d.parts.forEach(function (p) { if (p.type === 'track' && !G[p.id].bad) { tracked[p.a] = 1; tracked[p.b] = 1; } });
+    function foot(g) { return g.box.min[1] - (tracked[g.id] ? TRACK_T : 0); }
+    var wheelsG = solids.filter(function (g) { return (g.type === 'wheel' && g.axis !== 1) || g.type === 'caster' || g.type === 'steer'; }), contact = wheelsG.filter(function (g) { return foot(g) < 0.15; });
     var stand = { kg: kg, com: com, lowest: lowest === Infinity ? 0 : lowest, top: top, wheels: wheelsG.length, contact: contact.length, stable: false };
     if (wheelsG.length) {
-      if (lowestG && lowestG.type !== 'wheel' && lowestG.type !== 'caster' && lowest < Math.min.apply(null, wheelsG.map(function (g) { return g.box.min[1]; })) - 0.1)
+      if (lowestG && lowestG.type !== 'wheel' && lowestG.type !== 'caster' && lowestG.type !== 'steer' && lowestG.type !== 'track' && lowest < Math.min.apply(null, wheelsG.map(foot)) - 0.1)
         issue('warn', 'belly', [lowestG.id], 'החלק הנמוך ביותר הוא ' + NAMES[lowestG.type].he + ', ולא גלגל, ולכן הרובוט יישען עליו.', 'The lowest part is a ' + NAMES[lowestG.type].en + ' and not a wheel: the robot will rest on it.');
       else if (!contact.length) issue('warn', 'floating', [], 'הגלגלים אינם נוגעים בקרקע. לחצו על "הנמך לקרקע".', 'The wheels do not touch the ground. Press "Drop to ground".');
       else {
@@ -690,7 +761,7 @@
   /* ---------- the parts list: how many of each part the design uses ---------- */
   function bom(d, A) {
     var G = A.G, n = { profile: 0, bracket: 0, bearing: 0, shaft: 0, wheel: 0, motor: 0, battery: 0, estop: 0, control: 0, idler: 0, coupling: 0, chain: 0, chains: 0, bolts: 0, spr: {}, plate: 0, caster: 0 }, cuts = {}, longShaft = 0;
-    var bySec = {}, cubes = {}, wheels = {}, motors = {}, casters = {}, plates = [], smallBr = 0, shapes = {}, shapeKeys = [], braces = 0;
+    var bySec = {}, cubes = {}, wheels = {}, motors = {}, casters = {}, plates = [], smallBr = 0, shapes = {}, shapeKeys = [], braces = 0, bears = {}, shafts = {}, pulleys = {}, belts = {}, trackLens = [], steers = {};
     d.parts.forEach(function (p) {
       if (G[p.id].bad) return;
       if (p.type === 'shape') {                      // the student's own parts, by name and size
@@ -704,6 +775,12 @@
         n.profile += p.len; bySec[bs] = (bySec[bs] || 0) + p.len; cuts[bk] = (cuts[bk] || 0) + 1; braces++; n.bolts += 4;
         return;
       }
+      if (p.type === 'bearing') { var bb = boreOf(p); bears[bb] = (bears[bb] || 0) + 1; n.bolts += 2; return; }
+      if (p.type === 'shaft') { var sb = G[p.id].bore || 20; shafts[sb] = (shafts[sb] || 0) + 1; if (p.len > 30.001) longShaft++; return; }
+      if (p.type === 'sprocket' && p.pulley) { pulleys[p.n] = (pulleys[p.n] || 0) + 1; return; }
+      if (p.type === 'chain' && G[p.id].isBelt) { var bn = G[p.id].n; belts[bn] = (belts[bn] || 0) + 1; return; }
+      if (p.type === 'track') { trackLens.push(f1(G[p.id].belt.len)); return; }
+      if (p.type === 'steer') { var sd = CASTERS[p.d] ? p.d : 100; steers[sd] = (steers[sd] || 0) + 1; n.bolts += 4; return; }
       if (p.type === 'profile' && p.cube) { cubes[secOf(p)] = (cubes[secOf(p)] || 0) + 1; n.bolts += 3; return; }
       if (p.type === 'profile') { n.profile += p.len; var sc = secOf(p), key = sc + '|' + f1(p.len); bySec[sc] = (bySec[sc] || 0) + p.len; cuts[key] = (cuts[key] || 0) + 1; }
       else if (p.type === 'wheel') { var wd = WHEELS.indexOf(p.d) >= 0 ? p.d : 12; wheels[wd] = (wheels[wd] || 0) + 1; }
@@ -727,8 +804,9 @@
     if (smallBr) row('bracket20', smallBr, '', B('זווית 90 מעלות קטנה, ל-2020', 'Small corner bracket, for 2020'));
     if (braces) row('pivot', braces * 2, '', B('מחבר זווית מתכוונן (ציר)', 'Adjustable angle joint (pivot)'), B('שניים לכל פרופיל אלכסוני. את הקצוות של האלכסון חותכים בזווית, או משאירים ישרים ומחברים בציר.', 'Two for each diagonal profile. The ends of the diagonal are cut at an angle, or left square and joined with the pivot.'));
     row('tnut', n.bolts, '');
-    row('bearing', n.bearing, '');
-    row('shaft', n.shaft, '', B('ציר פלדה 20 מ"מ', '20 mm steel shaft'));
+    row('bearing', bears[20] || 0, '');
+    [12, 25].forEach(function (bd) { if (bears[bd]) row('bearing' + bd, bears[bd], '', B('מיסב בלוק ' + BEARS[bd].name + ' (' + bd + ' מ"מ)', BEARS[bd].name + ' pillow block bearing (' + bd + ' mm)')); });
+    [12, 20, 25].forEach(function (bd) { if (bd === 20 || shafts[bd]) row(bd === 20 ? 'shaft' : 'shaft' + bd, shafts[bd] || 0, '', B('ציר פלדה ' + bd + ' מ"מ', bd + ' mm steel shaft')); });
     row('wheel', wheels[12] || 0, '');
     [8, 10, 16].forEach(function (wd) { if (wheels[wd]) row('wheel' + wd, wheels[wd], '', B('גלגל ' + wd + ' אינץ\'', wd + ' inch wheel')); });
     row('hub', n.wheel, '');
@@ -743,6 +821,10 @@
     row('chain', n.chain / 100, 'm');
     row('masterlink', n.chains, '');
     row('idler', n.idler, '');
+    Object.keys(pulleys).map(Number).sort(function (a, b) { return a - b; }).forEach(function (t) { row('pul' + t, pulleys[t], '', B('גלגל רצועה HTD 5M, ' + t + ' שיניים', 'HTD 5M belt pulley, ' + t + ' teeth')); });
+    Object.keys(belts).map(Number).sort(function (a, b) { return a - b; }).forEach(function (t) { row('belt' + t, belts[t], '', B('רצועת שיניים HTD 5M, ' + t + ' שיניים (' + f1(t * BELT_PITCH) + ' ס"מ)', 'HTD 5M timing belt, ' + t + ' teeth (' + f1(t * BELT_PITCH) + ' cm)')); });
+    if (trackLens.length) row('track', trackLens.length, '', B('זחל גומי', 'Rubber track'), B('אורך היקפי בס"מ: ' + trackLens.join(', '), 'Length round in cm: ' + trackLens.join(', ')));
+    [75, 100, 125, 200].forEach(function (sd) { if (steers[sd]) row('steer' + sd, steers[sd], '', B('גלגל היגוי ' + sd + ' מ"מ, עם זרוע היגוי', sd + ' mm steered wheel, with a steering arm'), B('צריך גם מנוע סרוו או מפעיל ליניארי שמסובב את הזרוע.', 'It also needs a servo or a linear actuator to turn the arm.')); });
     if (n.coupling) row('coupling', n.coupling, '', B('מצמד לסתות (ציר המנוע ל-20 מ"מ)', 'Jaw coupling (motor shaft to 20 mm)'), B('בחרו אותו לפי הקוטר של ציר המנוע.', 'Chosen to fit the motor shaft diameter.'));
     row('motor', motors.my1016 || 0, '');
     ['fast', 'strong', 'small'].forEach(function (mk) { if (motors[mk]) row('motor' + mk, motors[mk], '', MOTORS[mk].name); });
@@ -750,7 +832,7 @@
     row('estop', n.estop, '');
     row('control', n.control, '', B('קופסת בקרה (כל האלקטרוניקה)', 'Control box (all the electronics)'));
     shapeKeys.forEach(function (sk, i) {
-      var s = shapes[sk], kindName = s.kind === 'cyl' ? B('גליל', 'Cylinder') : B('קופסה', 'Box');
+      var s = shapes[sk], kindName = { cyl: B('גליל', 'Cylinder'), arm: B('מקטע זרוע', 'Arm segment'), grip: B('תפסנית', 'Gripper') }[s.kind] || B('קופסה', 'Box');
       row('shape' + i, s.n, '', s.name ? B(s.name, s.name) : kindName, B((s.name ? kindName.he + ', ' : '') + 'חלק חופשי. מידות בס"מ: ' + s.dims, (s.name ? kindName.en + ', ' : '') + 'free part. Sizes in cm: ' + s.dims));
     });
     return {
@@ -993,8 +1075,9 @@
       else if (SECS[sec].h[0] !== SECS[sec].h[1] && o.wide && o.wide !== made.ax) made.wide = o.wide;
       return { part: made };
     }
-    if (type === 'box' || type === 'panel' || type === 'cyl' || type === 'label') {      // free parts: on the ground, or against whatever the pointer is on
-      var fp = type === 'label' ? { type: 'label', text: o.text || 'Text' } : type === 'cyl' ? { type: 'shape', kind: 'cyl', d: o.d || 10, len: o.len || 20, ax: AXI[o.ax] === undefined ? 'y' : o.ax } : { type: 'shape', kind: 'box', s: (o.s || [20, 20, 20]).slice() };
+    if (type === 'box' || type === 'panel' || type === 'cyl' || type === 'label' || type === 'arm' || type === 'grip') {      // free parts: on the ground, or against whatever the pointer is on
+      var fp = type === 'label' ? { type: 'label', text: o.text || 'Text' } : type === 'cyl' ? { type: 'shape', kind: 'cyl', d: o.d || 10, len: o.len || 20, ax: AXI[o.ax] === undefined ? 'y' : o.ax } : { type: 'shape', kind: type === 'arm' || type === 'grip' ? type : 'box', s: (o.s || [20, 20, 20]).slice() };
+      if (type === 'arm') fp.joint = { t: 'hinge', ax: 'z', lo: -60, hi: 60, piv: '-y' };      // an arm segment comes with its joint at the bottom end
       var fh = type === 'label' ? [0, 6, 0] : shapeH(fp);
       if (!fh) return fail('size');
       var fc = [snap(pt[0]), snap(pt[1]), snap(pt[2])];
@@ -1027,7 +1110,7 @@
       if (!g || !(g.type === 'profile' || (g.type === 'plate' && type !== 'plate'))) return fail(type === 'plate' ? 'plateOn' : 'needProfile');
       f = faceAt(g, pt);
       if (g.type === 'plate') f = { k: g.k, sg: g.sg };                  // a plate takes parts on its outer face
-      if (type === 'caster' && (f.k !== 1 || f.sg > 0)) return fail('casterDown');
+      if ((type === 'caster' || type === 'steer') && (f.k !== 1 || f.sg > 0)) return fail('casterDown');
       if (f.k === g.ax) return fail('endFace');
       var lim = g.len / 2 - MARGIN[type];
       if (lim < 0) return fail('offProfile');
@@ -1037,14 +1120,16 @@
         var ln = lineSnap(A, null, 3 - g.ax - f.k, g.ax, g.c[g.ax] + s, 3);
         if (ln) {
           part.on.s = Math.round(Math.max(-lim, Math.min(lim, ln.c[g.ax] - g.c[g.ax])) * 1000) / 1000;
-          var lift = (ln.c[f.k] - (g.c[f.k] + f.sg * g.h[f.k])) * f.sg - BEAR_H;
+          var lift = (ln.c[f.k] - (g.c[f.k] + f.sg * g.h[f.k])) * f.sg - BEARS[BEARS[o.dia] ? o.dia : 20].h;
           if (lift > 0.01 && lift <= 3) part.lift = Math.round(lift * 1000) / 1000;
         }
       }
       if (type === 'motor') { var t = 3 - g.ax - f.k; part.out = g.c[t] < 0 ? -1 : 1; part.u = 0; }
       if (type === 'battery' || type === 'control') { part.v = 0; part.turn = 0; }
       if (type === 'motor' && o.model && MOTORS[o.model] && o.model !== 'my1016') part.model = o.model;
-      if (type === 'caster') part.d = CASTERS[o.d] ? o.d : 100;
+      if (type === 'caster' || type === 'steer') part.d = CASTERS[o.d] ? o.d : 100;
+      if (type === 'steer') part.max = o.max >= 5 && o.max <= 60 ? +o.max : 30;
+      if (type === 'bearing' && BEARS[o.dia] && +o.dia !== 20) part.dia = +o.dia;
       if (type === 'plate') { part.la = o.la || 20; part.lt = o.lt || 20; part.v = 0; }
       return { part: part };
     }
@@ -1076,7 +1161,7 @@
       }
       return fail('coupNoMotor');
     }
-    if (type === 'sprocket' || type === 'wheel') {
+    if (type === 'sprocket' || type === 'wheel' || type === 'pulley') {
       if (g && (g.type === 'sprocket' || g.type === 'wheel')) g = A.G[g.body];
       if (g && g.type === 'bearing' && g.shafts) g = A.G[g.shafts[0]];
       if (type === 'wheel') {
@@ -1089,7 +1174,9 @@
       if (g.type === 'motor' && d.parts.some(function (q) { return (q.type === 'coupling' && q.a === g.id) || (q.type === 'sprocket' && q.on.id === g.id); })) return fail('motorBusy');
       var lm = g.type === 'shaft' ? g.len / 2 - 1 : 1;
       s = alignPlane(A, g, g.c[g.axis] + (g.type === 'shaft' ? snap(pt[g.axis] - g.c[g.axis]) : 0)) - g.c[g.axis];
-      return { part: { type: 'sprocket', on: { id: g.id, s: Math.round(Math.max(-lm, Math.min(lm, s)) * 1000) / 1000 }, n: o.n || 15 } };
+      var sp = { type: 'sprocket', on: { id: g.id, s: Math.round(Math.max(-lm, Math.min(lm, s)) * 1000) / 1000 }, n: o.n || (type === 'pulley' ? 20 : 15) };
+      if (type === 'pulley') sp.pulley = true;      // a timing belt pulley rides on the shaft the same way
+      return { part: sp };
     }
     if (type === 'bracket') {
       if (!g || g.type !== 'profile') return fail('noJoint');
@@ -1204,6 +1291,20 @@
       else p.pitch = Math.max(-90, Math.min(90, (p.pitch || 0) + deg));
     } else return;
     liftUp(d, p);
+  }
+  /* make a plain profile free to turn at any angle: it becomes a diagonal profile in the same place.
+     Only a profile with nothing on it can, since the slots of a turned profile are not modelled */
+  function toBrace(d, id) {
+    var p = find(d, id), i;
+    if (!p || p.type !== 'profile' || p.cube) return MSG.braceTied;
+    if (dependents(d, id).some(function (q) { var qp = find(d, q); return !qp.par || qp.par !== id || !qp.p; }) || component(d, id).length > 1) return MSG.braceTied;
+    var sec = secOf(p), dir = [0, 0, 0];
+    dir[AXI[p.ax]] = 1;
+    var b = { id: p.id, type: 'brace', p: p.p.slice(), len: p.len };
+    if (sec === '2020' || sec === '2040') b.sec = '2020';
+    setBraceDir(b, dir);
+    ['name', 'note', 'color', 'par', 'joint'].forEach(function (k) { if (p[k] !== undefined) b[k] = p[k]; });
+    for (i = 0; i < d.parts.length; i++) if (d.parts[i].id === id) d.parts[i] = b;
   }
   /* set one of the three angles of a free part, or the yaw or pitch of a brace, to an exact value */
   function setAngle(d, id, key, deg) {
@@ -1351,7 +1452,7 @@
     SECS: SECS, WHEELS: WHEELS, CASTERS: CASTERS, MOTORS: MOTORS, secOf: secOf,
     newDesign: newDesign, clone: clone, push: push, find: find, parents: parents, face: face, faceStr: faceStr, snap: snap,
     resolve: resolve, analyse: analyse, attempt: attempt, dependents: dependents, remove: remove, component: component,
-    snapDelta: snapDelta, moveProfiles: moveProfiles, carried: carried, motorOf: motorOf, wheelR: wheelR, turn: turn, setAngle: setAngle, braceDir: braceDir, attach: attach, jointFrame: jointFrame, stretch: stretch, dropToGround: dropToGround, tension: tension,
+    snapDelta: snapDelta, moveProfiles: moveProfiles, carried: carried, motorOf: motorOf, wheelR: wheelR, turn: turn, setAngle: setAngle, braceDir: braceDir, attach: attach, jointFrame: jointFrame, toBrace: toBrace, BEARS: BEARS, pulleyR: pulleyR, BELT_PITCH: BELT_PITCH, stretch: stretch, dropToGround: dropToGround, tension: tension,
     propose: propose, alignPlane: alignPlane, mirror: mirror, rotate: rotate, couple: couple, slideSnap: slideSnap, template: template, joint: joint
   };
 })(window.PICO);

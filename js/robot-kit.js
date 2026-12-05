@@ -20,7 +20,7 @@
     var triGeo = new THREE.ExtrudeGeometry(tri, { depth: 3.4, bevelEnabled: false }); triGeo.translate(0, 0, -1.7);
     var tirePts = [[8.6, -6.2], [10.5, -6.9], [R - 2.2, -7.25], [R - 0.5, -6], [R, -3.5], [R, 3.5], [R - 0.5, 6], [R - 2.2, 7.25], [10.5, 6.9], [8.6, 6.2]].map(function (p) { return new THREE.Vector2(p[0], p[1]); });
     var tireGeo = new THREE.LatheGeometry(tirePts, 40); tireGeo.rotateX(Math.PI / 2);
-    var knobGeo = new THREE.BoxGeometry(2.4, 1.3, 3.4), linkGeo = new THREE.BoxGeometry(1.05, 0.5, 0.9), sprGeo = {};
+    var knobGeo = new THREE.BoxGeometry(2.4, 1.3, 3.4), linkGeo = new THREE.BoxGeometry(1.05, 0.5, 0.9), toothGeo = new THREE.BoxGeometry(0.52, 0.22, 1.5), padGeo = new THREE.BoxGeometry(2.9, 0.8, 1), sprGeo = {};
     function sprocketGeo(n) {
       if (sprGeo[n]) return sprGeo[n];
       var rp = pd(n) / 2, tip = rp + 0.32, root = rp - 0.42, s = new THREE.Shape(), step = 2 * Math.PI / n;
@@ -102,7 +102,7 @@
         place(c, g.k, g.sg, g.t, 1);                 // local y away from the face, local z across, local x along
         box(g.h[g.a] * 2, 0.6, g.h[g.t] * 2, 'alu');
         [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q2) { cylY(0.45, 0.2, 'steel', q2[0] * (g.h[g.a] - 1.2), 0.35, q2[1] * (g.h[g.t] - 1.2), null, hex); });
-      } else if (t === 'caster') {
+      } else if (t === 'caster' || t === 'steer') {
         place(c, 1, -1, g.a, 1);                     // local y points down
         var cr = (g.d || 100) / 20, ch = g.foot - (p.lift || 0);
         if (p.lift > 0) box(8, p.lift, 8, 'alu', 0, p.lift / 2, 0);
@@ -111,6 +111,9 @@
         cylY(2.2, 1.2, 'steel', 0, top + 1, 0);
         box(0.4, ch - cr - 1.5, 3.2, 'steel', 0, top + 1.5 + (ch - cr - 1.5) / 2, 1.9); box(0.4, ch - cr - 1.5, 3.2, 'steel', 0, top + 1.5 + (ch - cr - 1.5) / 2, -1.9);
         cylZ(cr, 2.6, 'rubber', 0, top + ch - cr, 0); cylZ(cr * 0.5, 2.8, 'rim', 0, top + ch - cr, 0); cylZ(0.4, 4.2, 'steel', 0, top + ch - cr, 0);
+        if (t === 'steer') {                         // a steered wheel: a kingpin, and an arm that a servo or an actuator pushes
+          cylY(0.7, 2.4, 'dark', 0, top + 1.6, 0); box(9, 0.8, 1.4, 'red', 4.5, top + 2.2, 0); cylY(0.6, 1.2, 'steel', 9, top + 2.2, 0);
+        }
       } else if (t === 'bracket') {
         var d1 = vec(g.d1.k, g.d1.sg), d2 = vec(g.d2.k, g.d2.sg), d3 = new THREE.Vector3().crossVectors(d1, d2);
         grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d1, d2, d3)); grp.position.set(c[0], c[1], c[2]);
@@ -120,6 +123,7 @@
         var b2 = cylY(0.55, 0.5, 'steel', 0.25, 1.9, 0, null, hex); b2.rotation.z = Math.PI / 2;
       } else if (t === 'bearing') {
         place(c, g.k, g.sg, g.axis, 1);            // local y points away from the profile, so the base is at -y
+        if (g.bH && Math.abs(g.bH - BEAR_H) > 0.01) { grp.scale.setScalar(g.bH / BEAR_H); }      // UCP201 or UCP205: the same block, scaled
         box(12.7, 1.4, 3.8, 'cast', 0, -BEAR_H + 0.7, 0);
         if (p.lift > 0) box(12.7, p.lift, 3.8, 'alu', 0, -BEAR_H - p.lift / 2, 0);      // spacer plates
         box(6.4, BEAR_H, 3.4, 'cast', 0, -BEAR_H / 2, 0);
@@ -128,11 +132,15 @@
       } else if (t === 'shaft') {
         place(c, (g.axis + 2) % 3, 1, g.axis, 1);
         s = spinner(1, g.id);
-        cylZ(1.0, g.len, 'steel', 0, 0, 0, s);
-        box(0.5, 0.25, g.len - 2, 'dark', 0, 0.95, 0, s);          // the keyway, so the turning shows
+        cylZ(g.rad || 1, g.len, 'steel', 0, 0, 0, s);
+        box(0.5 * (g.rad || 1), 0.25, g.len - 2, 'dark', 0, 0.95 * (g.rad || 1), 0, s);          // the keyway, so the turning shows
       } else if (t === 'sprocket') {
         place(c, (g.axis + 2) % 3, 1, g.axis, 1);
-        sprocket(g.n, spinner(1, g.body));
+        if (g.pulley) {                             // a timing belt pulley: a toothed drum between two flanges
+          var ps = spinner(1, g.body);
+          cylZ(g.rp - 0.06, 2.2, 'alu', 0, 0, 0, ps); cylZ(g.rp + 0.35, 0.18, 'alu', 0, 0, 1.15, ps); cylZ(g.rp + 0.35, 0.18, 'alu', 0, 0, -1.15, ps);
+          cylZ(1.6, 2.6, 'steel', 0, 0, 0, ps); box(0.3, g.rp * 1.6, 2.3, 'dark', 0, 0, 0, ps);
+        } else sprocket(g.n, spinner(1, g.body));
       } else if (t === 'coupling') {               // a jaw coupling: two hubs and a rubber spider between them
         place(c, (g.axis + 2) % 3, 1, g.axis, g.out);
         s = spinner(1, g.motor);
@@ -202,9 +210,23 @@
       } else if (t === 'shape') {                    // the student's own part: a box or a cylinder in the chosen colour
         grp.position.set(c[0], c[1], c[2]);
         var sm = new THREE.Mesh(p.kind === 'cyl' ? unitCyl : unitBox, opts.mat || tint(p.color));
-        if (p.kind === 'cyl') { sm.scale.set(p.d / 2, p.len, p.d / 2); if (g.axis === 0) sm.rotation.z = Math.PI / 2; else if (g.axis === 2) sm.rotation.x = Math.PI / 2; }
+        if (p.kind === 'grip') {                     // a gripper: a palm and two fingers, inside the size the student set
+          var gs = p.s, gm = opts.mat || tint(p.color), pal = new THREE.Mesh(unitBox, gm), f1g = new THREE.Mesh(unitBox, gm), f2g = new THREE.Mesh(unitBox, gm);
+          pal.scale.set(gs[0], gs[1] * 0.3, gs[2]); pal.position.y = -gs[1] * 0.35;
+          f1g.scale.set(gs[0] * 0.18, gs[1] * 0.7, gs[2] * 0.8); f1g.position.set(-gs[0] * 0.41, gs[1] * 0.15, 0);
+          f2g.scale.copy(f1g.scale); f2g.position.set(gs[0] * 0.41, gs[1] * 0.15, 0);
+          grp.add(pal); grp.add(f1g); grp.add(f2g);
+          sm = null;
+        } else if (p.kind === 'arm') {               // an arm segment: a bar with a round joint at each end
+          var am = opts.mat || tint(p.color), r0 = Math.min(p.s[0], p.s[2]) * 0.62, ab = new THREE.Mesh(unitBox, am);
+          ab.scale.set(p.s[0], Math.max(0.2, p.s[1] - 2 * r0), p.s[2]); grp.add(ab);
+          [-1, 1].forEach(function (e) { var jc = new THREE.Mesh(unitCyl, opts.mat || mat.dark); jc.scale.set(r0, p.s[2] * 1.15, r0); jc.rotation.x = Math.PI / 2; jc.position.y = e * (p.s[1] / 2 - r0); grp.add(jc); });
+          sm = null;
+        }
+        if (!sm) { /* drawn above */ }
+        else if (p.kind === 'cyl') { sm.scale.set(p.d / 2, p.len, p.d / 2); if (g.axis === 0) sm.rotation.z = Math.PI / 2; else if (g.axis === 2) sm.rotation.x = Math.PI / 2; }
         else sm.scale.set(p.s[0], p.s[1], p.s[2]);
-        grp.add(sm);
+        if (sm) grp.add(sm);
         if (p.rot) grp.rotation.set(p.rot[0] * Math.PI / 180, p.rot[1] * Math.PI / 180, p.rot[2] * Math.PI / 180);       // turned at any angle
       } else if (t === 'brace') {                    // a diagonal profile, lying along its own direction, with a pivot joint at each end
         grp.position.set(c[0], c[1], c[2]);
@@ -215,8 +237,8 @@
       } else if (t === 'label') {
         grp.position.set(c[0], c[1], c[2]);
         grp.add(textSprite(String(p.text || '').slice(0, 60) || '…', opts.mat ? 0.6 : 1));
-      } else if (t === 'chain') {
-        var im = new THREE.InstancedMesh(linkGeo, m('chain'), g.n), dummy = new THREE.Object3D(), mx = new THREE.Matrix4();
+      } else if (t === 'chain' || t === 'track') {       // a chain, a timing belt or a rubber track: one small piece per link, tooth or pad, laid along its path
+        var lk = t === 'track' ? padGeo : g.isBelt ? toothGeo : linkGeo, im = new THREE.InstancedMesh(lk, m(t === 'chain' && !g.isBelt ? 'chain' : 'rubber'), g.n), wide = t === 'track' ? g.width : 1, dummy = new THREE.Object3D(), mx = new THREE.Matrix4();
         var zv = vec(g.axis, 1), xv = new THREE.Vector3(), yv = new THREE.Vector3();
         var lay = function (off) {
           for (var q = 0; q < g.n; q++) {
@@ -224,7 +246,7 @@
             xv.set(0, 0, 0); xv.setComponent(g.i, Math.cos(pt.ang)); xv.setComponent(g.j, Math.sin(pt.ang));
             yv.crossVectors(zv, xv);
             dummy.position.set(pt.p[0], pt.p[1], pt.p[2]); dummy.quaternion.setFromRotationMatrix(mx.makeBasis(xv, yv, zv));
-            dummy.scale.set(1, 1, q % 2 ? 1 : 0.62); dummy.updateMatrix();
+            dummy.scale.set(1, 1, t === 'track' ? wide : g.isBelt ? 1 : q % 2 ? 1 : 0.62); dummy.updateMatrix();
             im.setMatrixAt(q, dummy.matrix);
           }
           im.instanceMatrix.needsUpdate = true;
@@ -237,7 +259,7 @@
     }
     function dispose() {
       Object.keys(mat).forEach(function (k) { mat[k].dispose(); });
-      [unitBox, unitCyl, hex, triGeo, tireGeo, knobGeo, linkGeo].forEach(function (g) { g.dispose(); });
+      [unitBox, unitCyl, hex, triGeo, tireGeo, knobGeo, linkGeo, toothGeo, padGeo].forEach(function (g) { g.dispose(); });
       Object.keys(sprGeo).forEach(function (k) { sprGeo[k].dispose(); });
       Object.keys(tints).forEach(function (k) { tints[k].dispose(); });
     }

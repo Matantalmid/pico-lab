@@ -43,7 +43,11 @@
     ang: { rx: B('סיבוב סביב X', 'Turn about X'), ry: B('סיבוב סביב Y (אנכי)', 'Turn about Y (upright)'), rz: B('סיבוב סביב Z', 'Turn about Z'), yaw: B('כיוון (במבט מלמעלה)', 'Direction (seen from above)'), pitch: B('שיפוע מהאופק', 'Slope from level') },
     deg: B('°', '°'), rise: B('עולה', 'Rises'), over: B('לאורך', 'over'),
     driveS: B('נסיעה', 'Drive'), driveTip: B('הרובוט נוסע על המשטח לפי מה שהמנועים והשרשראות באמת עושים', 'The robot drives on the pad the way its motors and chains really make it'),
+    bore: B('קוטר הציר', 'Shaft diameter'), boreOf: B('הקוטר נקבע לפי המיסב שהציר עובר בו', 'The diameter follows the bearing the shaft runs in'), maxAng: B('זווית היגוי מרבית', 'Largest steering angle'),
+    tiltB: B('הטו את הפרופיל בכל זווית', 'Tilt the profile to any angle'), tiltNote: B('הפרופיל יהפוך לפרופיל אלכסוני, ואז אפשר לסובב אותו בכל זווית. אפשר רק כשאין עליו חלקים.', 'The profile becomes a diagonal profile, which turns to any angle. Only when nothing is mounted on it.'),
+    teethPul: B('שיניים', 'Teeth'), beltLen: B('אורך הרצועה', 'Belt length'), teethW: B('שיניים', 'teeth'), trackLen: B('אורך הזחל', 'Track length'),
     driveMsg: {
+      steer: B('מנוע אחד מניע את שני הצדדים, וגלגלי ההיגוי מפנים את הרובוט ימינה ושמאלה. ככל שהמרחק בין הצירים קצר יותר, הפנייה חדה יותר.', 'One motor drives both sides, and the steered wheels turn the robot left and right. The shorter the distance between the axles, the sharper the turn.'),
       none: B('אין גלגל שמקבל הנעה ממנוע, ולכן הרובוט לא ייסע. חברו גלגל למנוע דרך ציר ושרשרת.', 'No wheel is driven by a motor, so the robot will not drive. Join a wheel to a motor through a shaft and a chain.'),
       turn: B('לכל צד יש מנוע משלו, ולכן הרובוט פונה במקום: צד אחד נוסע קדימה והשני אחורה. לחצו שוב על "נסיעה" כדי לעצור.', 'Each side has its own motor, so the robot turns on the spot: one side drives forward and the other back. Press "Drive" again to stop.'),
       straight: B('מנוע אחד מניע את שני הצדדים, ולכן הרובוט נוסע רק ישר, קדימה ואחורה. כדי לפנות צריך מנוע נפרד לכל צד.', 'One motor drives both sides, so the robot only goes straight, forward and back. To turn it needs a separate motor for each side.'),
@@ -92,6 +96,14 @@
       plate: B('לחצו על פאה של פרופיל. אחר כך אפשר להרכיב על הפלטה מנוע, מיסבים, מצבר או גלגל מסתובב.', 'Click a face of a profile. Then a motor, bearings, a battery or a caster can mount on the plate.'),
       caster: B('לחצו על הפאה התחתונה של פרופיל או של פלטה.', 'Click the bottom face of a profile or a plate.'),
       measure: B('לחצו על שתי נקודות כדי למדוד את המרחק ביניהן.', 'Click two points to measure the distance between them.'),
+      pulley: B('לחצו על ציר, או על מנוע. הרצועה תחבר אותו לגלגל רצועה אחר באותו מישור.', 'Click a shaft, or a motor. The belt will join it to another pulley in the same plane.'),
+      belt: B('לחצו על גלגל רצועה אחד, ואז על השני.', 'Click one belt pulley, then the other.'),
+      belt2: B('עכשיו לחצו על גלגל הרצועה השני. הוא חייב להיות באותו מישור כמו הראשון.', 'Now click the second belt pulley. It must be in the same plane.'),
+      track: B('לחצו על גלגל אחד, ואז על גלגל שני באותו צד של הרובוט ובאותו גודל.', 'Click one wheel, then a second wheel on the same side of the robot and of the same size.'),
+      track2: B('עכשיו לחצו על הגלגל השני. הזחל יעבור מסביב לשניהם.', 'Now click the second wheel. The track will run round both.'),
+      steer: B('לחצו על הפאה התחתונה של פרופיל, בקדמת הרובוט.', 'Click the bottom face of a profile, at the front of the robot.'),
+      arm: B('לחצו על הקרקע, או על חלק. המקטע מגיע עם ציר סיבוב בקצה התחתון, ואפשר להניח עליו עוד מקטע.', 'Click the ground, or a part. The segment comes with a hinge at its bottom end, and another segment can go on top of it.'),
+      grip: B('לחצו על קצה של מקטע זרוע, או על כל חלק אחר.', 'Click the end of an arm segment, or any other part.'),
       brace: B('לחצו על הנקודה שבה האלכסון מתחיל, למשל על פרופיל של השלדה.', 'Click the point where the diagonal starts, for example on a profile of the frame.'),
       brace2: B('עכשיו לחצו על הנקודה שבה האלכסון נגמר. הוא יימתח בין שתי הנקודות.', 'Now click the point where the diagonal ends. It will stretch between the two points.'),
       box: B('לחצו על הקרקע, או על כל חלק. קבעו בלוח את המידות, את הצבע ואת השם.', 'Click the ground, or any part. Set the sizes, the colour and the name in the panel.'),
@@ -165,17 +177,31 @@
   };
   var PALETTE = [
     ['frame', 'profile', B('פרופיל אלומיניום', 'Aluminium profile')], ['frame', 'brace', B('פרופיל אלכסוני', 'Diagonal profile')], ['frame', 'bracket', B('זווית 90°', 'Corner bracket')], ['frame', 'cube', B('קוביית פינה', 'Corner cube')], ['frame', 'plate', B('פלטה', 'Plate')],
-    ['drive', 'bearing', B('מיסב UCP204', 'UCP204 bearing')], ['drive', 'shaft', B('ציר 20 מ"מ', '20 mm shaft')], ['drive', 'sprocket', B('גלגל שיניים', 'Sprocket')],
+    ['drive', 'bearing', B('מיסב', 'Bearing')], ['drive', 'shaft', B('ציר', 'Shaft')], ['drive', 'sprocket', B('גלגל שיניים', 'Sprocket')],
     ['drive', 'wheel', B('רכזת וגלגל', 'Hub and wheel')], ['drive', 'caster', B('גלגל מסתובב', 'Caster')], ['drive', 'motor', B('מנוע', 'Motor')], ['drive', 'coupling', B('מצמד', 'Coupling')],['drive', 'chain', B('שרשרת', 'Chain')], ['drive', 'idler', B('גלגל מתיחה', 'Idler')],
+    ['drive', 'pulley', B('גלגל רצועה', 'Belt pulley')], ['drive', 'belt', B('רצועת שיניים', 'Timing belt')], ['drive', 'track', B('זחל', 'Track')], ['drive', 'steer', B('גלגל היגוי', 'Steered wheel')],
     ['power', 'battery', B('מצבר', 'Battery')], ['power', 'control', B('קופסת בקרה', 'Control box')], ['power', 'estop', B('לחצן חירום', 'Emergency stop')],
     ['load', 'deck', B('משטח וארגזים', 'Deck and crates')],
-    ['free', 'box', B('קופסה', 'Box')], ['free', 'cyl', B('גליל', 'Cylinder')], ['free', 'panel', B('לוח', 'Panel')], ['free', 'label', B('תווית טקסט', 'Text label')]
+    ['free', 'box', B('קופסה', 'Box')], ['free', 'cyl', B('גליל', 'Cylinder')], ['free', 'panel', B('לוח', 'Panel')], ['free', 'label', B('תווית טקסט', 'Text label')],
+    ['free', 'arm', B('מקטע זרוע', 'Arm segment')], ['free', 'grip', B('תפסנית', 'Gripper')]
   ];
   var SHAPE_COLOR = '#8a9aa6';
   /* which tile of the parts box a part on the stage belongs to */
-  function kindOf(p) { return p.cube ? 'cube' : p.type === 'shape' ? (p.kind === 'cyl' ? 'cyl' : 'box') : p.type; }
+  function kindOf(p) {
+    if (p.cube) return 'cube';
+    if (p.type === 'shape') return p.kind === 'cyl' || p.kind === 'arm' || p.kind === 'grip' ? p.kind : 'box';
+    if (p.type === 'sprocket' && p.pulley) return 'pulley';
+    if (p.type === 'chain' && p.belt) return 'belt';
+    return p.type;
+  }
   var INFO = { profile: 'profile', bracket: 'bracket', bearing: 'bearing', shaft: 'shaft', wheel: 'wheel', motor: 'motor', chain: 'chain', idler: 'idler', battery: 'battery', estop: 'estop', deck: 'deck' };
   var XINFO = {
+    pulley: { role: B('גלגל לרצועת שיניים. רצועה שקטה וקלה יותר משרשרת, לא צריכה שימון, ומתאימה לכוחות קטנים ובינוניים. היחס בין מספרי השיניים קובע את המהירות ואת המומנט, בדיוק כמו בשרשרת.', 'A pulley for a timing belt. A belt is quieter and lighter than a chain, needs no oil, and suits small and medium forces. The ratio between the tooth counts sets the speed and the torque, just as with a chain.'), to: B('יושב על ציר או על הציר של מנוע, ומתחבר ברצועה לגלגל רצועה אחר באותו מישור.', 'Sits on a shaft or a motor shaft, and is belted to another pulley in the same plane.') },
+    belt: { role: B('רצועת שיניים HTD 5M: השיניים שלה נכנסות לשיניים של הגלגלים, ולכן היא לא מחליקה. רצועות נמכרות באורכים קבועים, לפי מספר השיניים.', 'An HTD 5M timing belt: its teeth sit in the teeth of the pulleys, so it does not slip. Belts are sold in fixed lengths, by tooth count.'), to: B('עוברת בין שני גלגלי רצועה. אם האורך לא יוצא בדיוק, מזיזים את הצירים מעט.', 'Runs between two belt pulleys. If the length does not come out exactly, the shafts are moved a little.') },
+    track: { role: B('זחל גומי מפזר את המשקל על שטח גדול, ולכן הרובוט לא שוקע בחול או בבוץ. הוא מחבר את שני הגלגלים, כך שמספיק שאחד מהם יקבל הנעה. רובוט עם זחלים פונה כמו טנק: צד אחד מהר יותר מהשני.', 'A rubber track spreads the weight over a large area, so the robot does not sink in sand or mud. It ties the two wheels together, so one of them being driven is enough. A tracked robot turns like a tank: one side faster than the other.'), to: B('עובר מסביב לשני גלגלים באותו צד, באותו גודל ובאותו מישור.', 'Runs round two wheels on the same side, of the same size and in the same plane.') },
+    steer: { role: B('גלגל שזרוע היגוי מסובבת ימינה ושמאלה, כמו במכונית. כך רובוט עם מנוע אחד לשני הצדדים יכול לפנות. ככל שהזווית גדולה יותר והמרחק בין הצירים קטן יותר, הפנייה חדה יותר.', 'A wheel that a steering arm turns left and right, as in a car. With it a robot with one motor for both sides can turn. The bigger the angle and the shorter the distance between the axles, the sharper the turn.'), to: B('מוברג לפאה התחתונה של פרופיל או של פלטה. את הזרוע מסובב סרוו או מפעיל ליניארי.', 'Bolts to the bottom face of a profile or a plate. A servo or a linear actuator turns the arm.') },
+    arm: { role: B('חלק של זרוע: מוט עם מפרק סיבוב בקצה התחתון. מניחים מקטע על מקטע, וכל אחד זז יחד עם זה שמתחתיו.', 'A piece of an arm: a bar with a hinge at its bottom end. Segments go one on another, and each moves with the one below it.'), to: B('בסעיף "תנועה" קובעים את הציר ואת טווח התנועה. הכפתור "מנועים" מניע את כל הזרוע.', 'Set the axis and the range in "Motion". The "Motors" button moves the whole arm.') },
+    grip: { role: B('תפסנית בקצה הזרוע: כף ושתי אצבעות, לאיסוף פירות או להרמת חפצים.', 'A gripper at the end of the arm: a palm and two fingers, to pick fruit or lift objects.'), to: B('מניחים אותה על קצה של מקטע זרוע, והיא זזה יחד איתו.', 'Put it on the end of an arm segment, and it moves with it.') },
     cube: { role: B('מחברת עד שישה קצוות של פרופילים בפינה אחת, בלי זוויות.', 'Joins up to six profile ends at one corner, with no brackets.'), to: B('קצה של פרופיל נלחץ על כל פאה שלה, וברג אחד נכנס דרך המרכז.', 'A profile end presses on each face, with one bolt through the middle.') },
     plate: { role: B('משטח שטוח שאפשר להבריג אליו כל חלק, גם במקום שאין בו פרופיל.', 'A flat surface any part can bolt onto, even where there is no profile.'), to: B('מוברגת לפאה של פרופיל באומי פטיש, וחלקים מוברגים לצד החיצוני שלה.', 'Bolts to a profile face with T-nuts, and parts bolt to its outer face.') },
     brace: { role: B('פרופיל בזווית, שסוגר משולש עם שני פרופילים של השלדה. מלבן יכול להתעקם למקבילית, ומשולש לא יכול. לכן אלכסון אחד מקשיח פינה הרבה יותר מזווית.', 'A profile at an angle, closing a triangle with two profiles of the frame. A rectangle can fold into a parallelogram, and a triangle cannot. So one diagonal stiffens a corner far more than a bracket.'), to: B('כל קצה שלו מתחבר לפרופיל במחבר זווית מתכוונן. אי אפשר להרכיב עליו חלקים אחרים.', 'Each of its ends joins a profile with an adjustable angle joint. Other parts cannot be mounted on it.') },
@@ -210,6 +236,17 @@
       pick.plate = Am.G[mPlate]; pick.caster = Am.G[mCaster]; pick.cube = Am.G[mCube];
       var mBr = D.newDesign(), mBrId = D.push(mBr, { type: 'brace', p: [0, 20, 0], len: 40, yaw: 0, pitch: 40 });
       pick.brace = D.analyse(mBr).G[mBrId];
+      /* the drive parts that need a whole little train: two pulleys and a belt, two wheels and a track, a steered wheel */
+      var tr = D.newDesign(), tp = D.push(tr, { type: 'profile', p: [0, 40, 0], ax: 'x', len: 90 });
+      var tb1 = D.push(tr, { type: 'bearing', on: { id: tp, f: '+y', s: -30 } }), tb2 = D.push(tr, { type: 'bearing', on: { id: tp, f: '+y', s: 30 } });
+      var ts1 = D.push(tr, { type: 'shaft', on: { id: tb1, s: 0 }, len: 24 }), ts2 = D.push(tr, { type: 'shaft', on: { id: tb2, s: 0 }, len: 24 });
+      var tq1 = D.push(tr, { type: 'sprocket', pulley: true, on: { id: ts1, s: -4 }, n: 24 }), tq2 = D.push(tr, { type: 'sprocket', pulley: true, on: { id: ts2, s: -4 }, n: 24 });
+      var tbelt = D.push(tr, { type: 'chain', belt: true, a: tq1, b: tq2 });
+      var tw1 = D.push(tr, { type: 'wheel', on: { id: ts1 }, end: 1 }), tw2 = D.push(tr, { type: 'wheel', on: { id: ts2 }, end: 1 }), ttr = D.push(tr, { type: 'track', a: tw1, b: tw2 });
+      var tst = D.push(tr, { type: 'steer', on: { id: tp, f: '-y', s: 0 }, d: 100 }), At = D.analyse(tr);
+      pick.pulley = At.G[tq1]; pick.belt = At.G[tbelt]; pick.track = At.G[ttr]; pick.steer = At.G[tst];
+      var ar = D.newDesign(), tarm = D.push(ar, { type: 'shape', kind: 'arm', p: [0, 15, 0], s: [5, 30, 5], color: '#e0a33a' }), tgrip = D.push(ar, { type: 'shape', kind: 'grip', p: [40, 5, 0], s: [12, 10, 5], color: '#d2554b' }), Aa = D.analyse(ar);
+      pick.arm = Aa.G[tarm]; pick.grip = Aa.G[tgrip];
       pick.box = Am.G[mBox]; pick.cyl = Am.G[mCyl]; pick.panel = Am.G[mPanel]; pick.label = Am.G[mLabel];
       PALETTE.forEach(function (q) {
         var g = pick[q[1]];
@@ -217,7 +254,7 @@
         var sc = new THREE.Scene(), grp = new THREE.Group(), sun = new THREE.DirectionalLight(0xffffff, 0.8);
         sc.add(new THREE.HemisphereLight(0xffffff, 0x9a8f7a, 0.75)); sun.position.set(2, 4, 3); sc.add(sun);
         grp.add(kit.mesh(g));
-        if (g.type === 'chain') { grp.add(kit.mesh(g.A)); grp.add(kit.mesh(g.B)); }
+        if (g.type === 'chain' || g.type === 'track') { grp.add(kit.mesh(g.A)); grp.add(kit.mesh(g.B)); }
         sc.add(grp);
         var box = new THREE.Box3().setFromObject(grp), c = box.getCenter(new THREE.Vector3()), rad = box.getSize(new THREE.Vector3()).length() / 2;
         var cam = new THREE.PerspectiveCamera(26, 1, 0.1, 5000), dir = new THREE.Vector3(0.9, 0.62, 1.15).normalize();
@@ -244,7 +281,7 @@
     var ui = ls('pico.robot.ui') || {};              // how the workshop looks on this computer; not a part of the design
     var store = { d: d0, A: D.analyse(d0), sel: null, tool: null, run: false, bed: true, person: ui.person === true, names: ui.names !== false, label: T(L.canvasLabel) };
     var dragT = null;
-    var st = { tab: null, hist: [], fut: [], opts: { profile: { ax: 'x', len: 40, sec: '4040', wide: null }, cube: { sec: '4040' }, plate: { la: 20, lt: 20 }, shaft: { len: 30 }, sprocket: { n: 15 }, wheel: { d: 12 }, caster: { d: 100 }, brace: { sec: '4040' }, box: { s: [20, 20, 20], color: SHAPE_COLOR, kg: 0, name: '' }, panel: { s: [40, 0.6, 30], color: SHAPE_COLOR, kg: 0, name: '' }, cyl: { d: 10, len: 20, ax: 'y', color: SHAPE_COLOR, kg: 0, name: '' }, label: { text: '' }, motor: { model: 'my1016' }, deck: { lx: 60, lz: 80, crates: 2 } }, confirmDel: false, hint: null, measured: null, base: null, changed: false }, view = null;
+    var st = { tab: null, hist: [], fut: [], opts: { profile: { ax: 'x', len: 40, sec: '4040', wide: null }, cube: { sec: '4040' }, plate: { la: 20, lt: 20 }, shaft: { len: 30 }, sprocket: { n: 15 }, wheel: { d: 12 }, caster: { d: 100 }, steer: { d: 100, max: 30 }, bearing: { dia: 20 }, pulley: { n: 20 }, arm: { s: [5, 30, 5], color: '#e0a33a', kg: 0.4, name: '' }, grip: { s: [12, 10, 5], color: '#d2554b', kg: 0.3, name: '' }, brace: { sec: '4040' }, box: { s: [20, 20, 20], color: SHAPE_COLOR, kg: 0, name: '' }, panel: { s: [40, 0.6, 30], color: SHAPE_COLOR, kg: 0, name: '' }, cyl: { d: 10, len: 20, ax: 'y', color: SHAPE_COLOR, kg: 0, name: '' }, label: { text: '' }, motor: { model: 'my1016' }, deck: { lx: 60, lz: 80, crates: 2 } }, confirmDel: false, hint: null, measured: null, base: null, changed: false }, view = null;
 
     /* the model fills the screen; the toolbar, the parts box and the panels float over it */
     root.innerHTML = '<div class="rf-stage" id="rf-stage"><div class="rf-canvas" id="rf-canvas"><p class="muted rb-msg">' + T(L.loading) + '</p></div>' +
@@ -283,8 +320,10 @@
       var res = D.attempt(store.d, store.A, function (n) { return D.couple(n, store.A, a, b); });
       if (res.ok) store.apply(res, res.design.parts[res.design.parts.length - 1].id); else { store.hint(res.t, false); if (view) view.refresh(); }
     };
-    store.addChain = function (a, b) {
-      var id, res = D.attempt(store.d, store.A, function (n) { id = D.push(n, { type: 'chain', a: a, b: b }); });
+    store.addLink = function (type, a, b) {          // a chain, a timing belt or a track, between the two parts clicked
+      var part = type === 'track' ? { type: 'track', a: a, b: b } : { type: 'chain', a: a, b: b };
+      if (type === 'belt') part.belt = true;
+      var id, res = D.attempt(store.d, store.A, function (n) { id = D.push(n, part); });
       if (res.ok) store.apply(res, id); else { store.hint(res.t, false); if (view) view.refresh(); }
       return res;
     };
@@ -329,7 +368,14 @@
       function speed(list) { return list.length ? list.reduce(function (a, w) { return a + w.kmh; }, 0) / list.length / 3.6 * 100 : 0; }
       function motors(list) { var m = {}; list.forEach(function (w) { m[w.motor] = 1; }); return Object.keys(m).sort().join(','); }
       var both = side['-1'].length && side['1'].length;
-      return { left: speed(side['-1']), right: speed(side['1']), track: Math.max(20, Math.max.apply(null, zs) - Math.min.apply(null, zs)), mode: !both ? 'circle' : motors(side['-1']) === motors(side['1']) ? 'straight' : 'turn' };
+      var plan = { left: speed(side['-1']), right: speed(side['1']), track: Math.max(20, Math.max.apply(null, zs) - Math.min.apply(null, zs)), mode: !both ? 'circle' : motors(side['-1']) === motors(side['1']) ? 'straight' : 'turn' };
+      /* one motor for both sides and steered wheels: the robot turns like a car. Base = the distance between the steered and the driven axle */
+      var steers = store.d.parts.filter(function (p) { return p.type === 'steer' && !store.A.G[p.id].bad; });
+      if (plan.mode === 'straight' && steers.length) {
+        var sx = steers.reduce(function (a, p) { return a + store.A.G[p.id].c[0]; }, 0) / steers.length, wx = ws.reduce(function (a, w) { return a + store.A.G[w.id].c[0]; }, 0) / ws.length;
+        if (Math.abs(sx - wx) > 5) { plan.mode = 'steer'; plan.base = Math.abs(sx - wx); plan.sgn = sx > wx ? 1 : -1; plan.max = Math.min.apply(null, steers.map(function (p) { return p.max || 30; })); }
+      }
+      return plan;
     }
     function setDrive(on) {
       if (!on) { if (store.drive) { store.drive = false; if (view) view.drive(null); render(); } return; }
@@ -368,7 +414,7 @@
     function renderHint() {
       var h = st.hint, t = store.tool, text, cls = '';
       if (h && h.t) { text = T(h.t); cls = h.ok ? ' ok' : ' bad'; }
-      else if (t) text = T(dragT && dragT.live ? L.dragTip : L.tool[(t.type === 'chain' || t.type === 'coupling' || t.type === 'brace') && view && view.chainPicked() ? t.type + '2' : t.type]);
+      else if (t) text = T(dragT && dragT.live ? L.dragTip : L.tool[(t.type === 'chain' || t.type === 'coupling' || t.type === 'brace' || t.type === 'belt' || t.type === 'track') && view && view.chainPicked() ? t.type + '2' : t.type]);
       else text = T(store.sel ? L.selTip : L.idle);
       if (st.measured && t && t.type === 'measure') text += ' ' + T(L.measured) + ': X ' + f1(st.measured[0]) + ' · Y ' + f1(st.measured[1]) + ' · Z ' + f1(st.measured[2]) + ' ' + T(L.cm);
       hintEl.className = 'rf-hint' + cls;
@@ -399,6 +445,7 @@
     function secIsRect(sec) { var h = D.SECS[sec] && D.SECS[sec].h; return h && h[0] !== h[1]; }
     function defWide(ax) { return ax === 'y' ? 'x' : 'y'; }
     function wheelList() { return D.WHEELS.map(function (w) { return [w, w + '″']; }); }
+    function boreList() { return Object.keys(D.BEARS).map(function (k) { return [k, D.BEARS[k].name + ' · ' + k + ' mm']; }); }
     function casterList() { return Object.keys(D.CASTERS).map(function (k) { return [k, k + ' mm']; }); }
     function motorList() { return Object.keys(D.MOTORS).map(function (k) { return [k, D.MOTORS[k].name]; }); }
     function toolOptions() {
@@ -416,6 +463,10 @@
       if (t.type === 'motor') html = chips(L.opt.model, 'opt', 'model', motorList(), o.model);
       if (t.type === 'shaft') html = num(L.opt.len, 'opt.len', o.len, 0.5, 6, 100, L.cm);
       if (t.type === 'sprocket') html = num(L.opt.teeth, 'opt.n', o.n, 1, 9, 45);
+      if (t.type === 'pulley') html = num(L.teethPul, 'opt.n', o.n, 1, 12, 72);
+      if (t.type === 'bearing') html = chips(L.bore, 'opt', 'dia', boreList(), o.dia);
+      if (t.type === 'steer') html = chips(L.opt.casterD, 'opt', 'd', casterList(), o.d) + num(L.maxAng, 'opt.max', o.max, 5, 5, 60, L.deg);
+      if (t.type === 'arm' || t.type === 'grip') html = text(L.sf.name, 'opt.name', o.name) + sizeFields('opt.', o.s) + num(L.sf.kg, 'opt.kg', o.kg || 0, 0.1, 0, 500, L.kgU) + colour('opt.color', o.color);
       if (t.type === 'deck') html = num(L.opt.lx, 'opt.lx', o.lx, 1, 10, 200, L.cm) + num(L.opt.lz, 'opt.lz', o.lz, 1, 10, 200, L.cm) + num(L.opt.crates, 'opt.crates', o.crates, 1, 0, 4);
       if (t.type === 'brace') html = chips(L.opt.sec, 'opt', 'sec', [['2020', '2020'], ['4040', '4040']], o.sec);
       if (t.type === 'box' || t.type === 'panel') html = text(L.sf.name, 'opt.name', o.name) + sizeFields('opt.', o.s) + num(L.sf.kg, 'opt.kg', o.kg || 0, 0.1, 0, 500, L.kgU) + colour('opt.color', o.color);
@@ -457,6 +508,7 @@
         html += chips(L.opt.sec, 'part', 'sec', SEC_LIST, D.secOf(p));
         if (secIsRect(D.secOf(p))) html += chips(L.opt.wide, 'part', 'wide', wideList(p.ax), p.wide && p.wide !== p.ax ? p.wide : defWide(p.ax));
         html += num(L.f.len, 'len', p.len, 0.5, 4, 300, L.cm) + num(L.f.x, 'p.0', p.p[0], 0.5) + num(L.f.y, 'p.1', p.p[1], 0.5, 0) + num(L.f.z, 'p.2', p.p[2], 0.5) + rotB([0, 1, 2]);
+        acts += '<button type="button" class="btn ghost small" data-act="tilt" title="' + esc(T(L.tiltNote)) + '">' + T(L.tiltB) + '</button>';
       }
       else if (p.type === 'shape') {
         html += (p.kind === 'cyl' ? num(L.sf.d, 'd', p.d, 0.5, 0.2, 300, L.cm) + num(L.sf.len, 'len', p.len, 0.5, 0.2, 300, L.cm) + chips(L.sf.ax, 'part', 'ax', axList(), p.ax || 'y') : sizeFields('', p.s)) +
@@ -476,19 +528,23 @@
       else if (p.type === 'deck') html += num(L.f.lx, 'lx', p.lx, 1, 10, 200, L.cm) + num(L.f.lz, 'lz', p.lz, 1, 10, 200, L.cm) + num(L.f.crates, 'crates', p.crates, 1, 0, 4) + num(L.f.x, 'p.0', p.p[0], 0.5) + num(L.f.z, 'p.2', p.p[2], 0.5) + rotB([1]);
       else if (D.SLOT[p.type]) {
         html += num(L.f.s, 'on.s', p.on.s, 0.5, undefined, undefined, L.cm) + rotB([g.a], L.rotProf);
-        if (p.type === 'motor' || p.type === 'bearing' || p.type === 'caster') html += num(L.f.lift, 'lift', p.lift || 0, 0.1, 0, 8, L.cm);
+        if (p.type === 'bearing') html += chips(L.bore, 'part', 'dia', boreList(), p.dia || 20);
+        if (p.type === 'steer') html += chips(L.opt.casterD, 'part', 'd', casterList(), p.d || 100) + num(L.maxAng, 'max', p.max || 30, 5, 5, 60, L.deg);
+        if (p.type === 'motor' || p.type === 'bearing' || p.type === 'caster' || p.type === 'steer') html += num(L.f.lift, 'lift', p.lift || 0, 0.1, 0, 8, L.cm);
         if (p.type === 'motor') { html += chips(L.opt.model, 'part', 'model', motorList(), p.model || 'my1016') + num(L.f.u, 'u', p.u || 0, 0.1, -15, 15, L.cm); acts += '<button type="button" class="btn ghost small" data-act="flipOut">' + T(L.flip) + '</button>'; }
         if (p.type === 'caster') html += chips(L.opt.casterD, 'part', 'd', casterList(), p.d || 100);
         if (p.type === 'plate') html += num(L.opt.la, 'la', p.la, 1, 4, 150, L.cm) + num(L.opt.lt, 'lt', p.lt, 1, 4, 150, L.cm) + num(L.f.v, 'v', p.v || 0, 0.5, undefined, undefined, L.cm);
         if (p.type === 'battery' || p.type === 'control') { html += num(L.f.v, 'v', p.v || 0, 0.5, undefined, undefined, L.cm); acts += '<button type="button" class="btn ghost small" data-act="turn">' + T(L.turn) + '</button>'; }
         html += faceButtons(g, p);
-      } else if (p.type === 'shaft') html += num(L.f.len, 'len', p.len, 0.5, 6, 100, L.cm) + (g.coup ? '' : num(L.f.sShaft, 'on.s', p.on.s, 0.5, undefined, undefined, L.cm));
+      } else if (p.type === 'shaft') html += '<p class="muted rf-role">' + T(L.bore) + ': <b class="ltr">' + (g.bore || 20) + ' mm</b> · ' + T(L.boreOf) + '</p>' + num(L.f.len, 'len', p.len, 0.5, 6, 100, L.cm) + (g.coup ? '' : num(L.f.sShaft, 'on.s', p.on.s, 0.5, undefined, undefined, L.cm));
       else if (p.type === 'sprocket') {
-        html += num(L.f.n, 'n', p.n, 1, 9, 45) + (store.A.G[p.on.id].type === 'shaft' ? num(L.f.sSpr, 'on.s', p.on.s, 0.1, undefined, undefined, L.cm) : '') +
-          '<p class="muted">' + T(L.pitch) + ': <b class="ltr">' + f1(RB.pd(p.n) * 10) + '</b> ' + T(L.mm) + '</p>';
+        html += (p.pulley ? num(L.teethPul, 'n', p.n, 1, 12, 72) : num(L.f.n, 'n', p.n, 1, 9, 45)) + (store.A.G[p.on.id].type === 'shaft' ? num(L.f.sSpr, 'on.s', p.on.s, 0.1, undefined, undefined, L.cm) : '') +
+          '<p class="muted">' + T(L.pitch) + ': <b class="ltr">' + f1(g.rp * 20) + '</b> ' + T(L.mm) + '</p>';
       } else if (p.type === 'wheel') { html += chips(L.opt.wheelD, 'part', 'd', wheelList(), p.d || 12); acts += '<button type="button" class="btn ghost small" data-act="flipEnd">' + T(L.otherEnd) + '</button>'; }
       else if (p.type === 'coupling') html += '<p>' + T(L.coupInfo) + '</p>';
       else if (p.type === 'idler') acts += '<button type="button" class="btn ghost small" data-act="flipSpan">' + T(L.otherSpan) + '</button>';
+      else if (p.type === 'chain' && g.isBelt) html += '<p><b class="ltr">' + g.n + '</b> ' + T(L.teethW) + ' · ' + T(L.beltLen) + ' <b class="ltr">' + f1(g.n * g.pitch) + '</b> ' + T(L.cm) + ' · ' + T(L.slack) + ' <b class="ltr">' + f1(g.slack * 10) + '</b> ' + T(L.mm) + '</p><p>' + T(L.ratio) + ': <b class="ltr">' + g.A.n + ' : ' + g.B.n + '</b></p>';
+      else if (p.type === 'track') html += '<p>' + T(L.trackLen) + ' <b class="ltr">' + f1(g.belt.len) + '</b> ' + T(L.cm) + '</p>';
       else if (p.type === 'chain') {
         html += '<p><b class="ltr">' + g.n + '</b> ' + T(L.links) + ' · ' + T(L.chainLen) + ' <b class="ltr">' + f1(g.n * RB.PITCH) + '</b> ' + T(L.cm) + ' · ' + T(L.slack) + ' <b class="ltr">' + f1(g.slack * 10) + '</b> ' + T(L.mm) + '</p>' +
           '<p>' + T(L.ratio) + ': <b class="ltr">' + g.A.n + ' : ' + g.B.n + '</b></p>';
@@ -661,7 +717,7 @@
     }
     /* a choice button: "opt|key|value" sets an option of the part about to be placed, "part|key|value" changes the selected part */
     function pick(spec) {
-      var q = spec.split('|'), key = q[1], val = key === 'd' ? +q[2] : q[2];
+      var q = spec.split('|'), key = q[1], val = key === 'd' || key === 'dia' ? +q[2] : q[2];
       if (q[0] === 'opt') {
         var o = store.tool && st.opts[store.tool.type];
         if (!o) return;
@@ -681,7 +737,7 @@
       store.edit(function (n) {
         var x = D.find(n, id);
         if (key === 'sec') { if (val === '4040') delete x.sec; else x.sec = val; if (!secIsRect(val)) delete x.wide; if (x.cube) x.len = D.SECS[val].h[0] * 2; }
-        else if ((key === 'd' && x.type === 'wheel' && val === 12) || (key === 'model' && val === 'my1016')) delete x[key];
+        else if ((key === 'd' && x.type === 'wheel' && val === 12) || (key === 'model' && val === 'my1016') || (key === 'dia' && val === 20)) delete x[key];
         else x[key] = val;
       });
     }
@@ -705,6 +761,7 @@
         if (got) store.apply(got, newId); else store.hint(L.copyNo, false);
         return;
       }
+      if (a === 'tilt') return store.edit(function (q) { return D.toBrace(q, id); }, id);
       if (a === 'detach') return store.edit(function (q) { return D.attach(q, id, null); });
       if (a === 'attach') { store.picking = id; store.hint(L.mo.pick, true); return; }      // the next click on a part chooses the parent
       if (a === 'uncolor') return store.edit(function (q) { delete D.find(q, id).color; });
@@ -716,6 +773,9 @@
         if (p.type === 'caster') st.opts.caster = { d: p.d || 100 };
         if (p.type === 'plate') st.opts.plate = { la: p.la, lt: p.lt };
         if (p.type === 'shaft') st.opts.shaft = { len: p.len };
+        if (p.type === 'sprocket' && p.pulley) { st.opts.pulley = { n: p.n }; return setTool('pulley'); }
+        if (p.type === 'bearing') st.opts.bearing = { dia: p.dia || 20 };
+        if (p.type === 'steer') st.opts.steer = { d: p.d || 100, max: p.max || 30 };
         if (p.type === 'sprocket') st.opts.sprocket = { n: p.n };
         if (p.type === 'deck') st.opts.deck = { lx: p.lx, lz: p.lz, crates: p.crates };
         return setTool(p.type);

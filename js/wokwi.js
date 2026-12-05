@@ -177,6 +177,10 @@
     H4: NO_PART('מד זרם INA219', 'INA219 current meter'),
     H6: NO_PART('בקר סרוו PCA9685', 'PCA9685 servo controller'),
     H7: NO_PART('מגבר צמד תרמי MAX6675', 'MAX6675 thermocouple amplifier'),
+    H9: NO_PART('חיישן AHT20', 'AHT20 sensor'),
+    H10: NO_PART('מרחיב פינים PCF8574', 'PCF8574 pin expander'),
+    H11: NO_PART('ממיר ADS1115 או בקר סרוו PCA9685', 'ADS1115 converter or PCA9685 servo controller'),
+    H12: NO_PART('מד זרם INA219', 'INA219 current meter'),
     W1: NO_WIFI, W2: NO_WIFI, W3: NO_WIFI,
     S6: B('אין ב-Wokwi מקלט GPS, ולכן לשיעור הזה אין סימולציה כאן. את פונקציות הפענוח אפשר לבדוק גם בלי לוח: האתגר הראשון מריץ אותן על שורה לדוגמה.', 'Wokwi has no GPS receiver, so this lesson has no simulation here. The parsing functions can be tested without a board too: the first challenge runs them on a sample line.')
   };
