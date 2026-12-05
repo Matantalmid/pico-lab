@@ -52,7 +52,8 @@
   };
 
   function load() { try { return JSON.parse(localStorage.getItem('pico.robot')) || {}; } catch (e) { return {}; } }
-  function save(st) { try { localStorage.setItem('pico.robot', JSON.stringify({ dims: st.dims, step: st.step, mode: 'guided' })); } catch (e) { /* ignore */ } }
+  /* keeps the other fields of pico.robot (the workshop tour's progress lives there too) */
+  function save(st) { try { var cur = load(); cur.dims = st.dims; cur.step = st.step; cur.mode = 'guided'; localStorage.setItem('pico.robot', JSON.stringify(cur)); } catch (e) { /* ignore */ } }
   function f1(v) { return (Math.round(v * 10) / 10).toString(); }
 
   var threeWaiters = null;

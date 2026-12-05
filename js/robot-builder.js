@@ -395,7 +395,7 @@
 
     /* ---------- camera ---------- */
     /* the orbit camera is shared with the guided view (robot-cam.js): it glides to a new view, and remembers the last one */
-    var C = P.robotCam(THREE, cam, { target: [0, 36, 0], th: 0.9, ph: 1.18, r: 300, key: 'pico.robot.cam.free', onPlace: function () { dirty = true; hScale(); if (store.camMoved) store.camMoved(orb.th, orb.ph); } });
+    var C = P.robotCam(THREE, cam, { target: [0, 36, 0], th: 0.9, ph: 1.18, r: 300, key: 'pico.robot.cam.free', onMove: function (k) { if (store.note) store.note(k); }, onPlace: function () { dirty = true; hScale(); if (store.camMoved) store.camMoved(orb.th, orb.ph); } });
     var target = C.target, orb = C.orb, VIEWS = P.robotCam.VIEWS;
     function placeCam() { C.place(); }
     function fitView() {
@@ -736,6 +736,13 @@
         else { var v = VIEWS[{ px: 'front', nx: 'back', pz: 'right', nz: 'left' }[f]]; C.animateTo({ th: v[0], ph: v[1] }); }
       },
       zoom: function (f) { C.zoomBy(f); },
+      /* where a part is on the screen (page pixels), for the tour's "show me"; null when it is not in front of the camera */
+      toScreen: function (id) {
+        var g = store.A.G[id], b = g && !g.bad && boxFor(g, store.A);
+        if (!b) return null;
+        var v = new THREE.Vector3((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2).project(cam), r = el.getBoundingClientRect();
+        return v.z > 1 ? null : { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+      },
       /* start a drive on the pad with this plan (the speed of each side), or stop it with no plan */
       drive: function (plan) { if (plan) driveStart(plan); else if (rig) driveStop(); },
       /* the pose sliders of the panel moved: put the joints where they say */

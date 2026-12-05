@@ -58,13 +58,15 @@
       place();
       return true;
     }
-    function orbit(dx, dy) { anim = null; orb.th -= dx * 0.008; orb.ph = clampPh(orb.ph - dy * 0.006); place(); }
+    function moved(kind) { if (o.onMove) o.onMove(kind); }      // the student moved the view: for the workshop tour
+    function orbit(dx, dy) { anim = null; orb.th -= dx * 0.008; orb.ph = clampPh(orb.ph - dy * 0.006); place(); moved('orbit'); }
     function pan(dx, dy) {
       anim = null;
       var k = orb.r * 0.0012, right = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 1);
       target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
       target.y = Math.max(0, target.y);
       place();
+      moved('pan');
     }
     /* zoom by a factor; with a point, that point stays under the pointer */
     function zoomAt(pt, f) {
@@ -72,8 +74,9 @@
       var r1 = clampR(orb.r * f), k = r1 / orb.r;
       if (pt && k !== 1) { target.set(pt.x + (target.x - pt.x) * k, Math.max(0, pt.y + (target.y - pt.y) * k), pt.z + (target.z - pt.z) * k); }
       orb.r = r1; place();
+      moved('zoom');
     }
-    function zoomBy(f) { animateTo({ r: orb.r * f }, 180); }
+    function zoomBy(f) { animateTo({ r: orb.r * f }, 180); moved('zoom'); }
     /* the view that shows a whole box: its centre, from far enough to see all of it */
     function boxView(lo, hi, rLo, rHi) {
       return { t: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], r: Math.max(rLo || 150, Math.min(rHi || 900, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 1.9)) };

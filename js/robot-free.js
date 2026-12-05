@@ -137,6 +137,8 @@
     used: B('בשימוש', 'used'), ofTable: B('בטבלה', 'in the table'),
     startH: B('נקודת התחלה', 'Where to start'), startEmpty: B('במה ריקה', 'Empty stage'), startFrame: B('שלדה בסיסית', 'Basic frame'), startRobot: B('הרובוט לדוגמה', 'The example robot'),
     tipsH: B('איך מתחילים', 'How to start'),
+    tourS: B('מדריך', 'Tour'), tourH: B('חדשים בסדנה?', 'New to the workshop?'), tourGo: B('התחילו את המדריך', 'Start the tour'),
+    tourLead: B('מדריך קצר עם משימות פשוטות: איך מסתכלים על המודל, איך מחברים חלקים, ואיך בונים רובוט שנוסע.', 'A short tour with simple tasks: how to look at the model, how parts join, and how to build a robot that drives.'),
     tips: [B('גררו "פרופיל אלומיניום" מהארגז אל הקרקע, ובחרו את החתך שלו. אחרי שהוא מונח, אפשר לשנות בלוח את האורך ואת הכיוון שלו.', 'Drag an "Aluminium profile" from the box onto the ground, and choose its section. Its length and direction are changed in the panel once it is down.'),
       B('לחצו על הפרופיל, והרימו אותו בעזרת החץ הירוק. הגלגלים צריכים מקום מתחתיו.', 'Click the profile and lift it with the green arrow. The wheels need room under it.'),
       B('הוסיפו מיסבים, צירים, גלגלי שיניים, גלגלים ומנוע. כדי להגיע לצד התחתון של פרופיל, סובבו את המבט אל מתחת לרצפה.', 'Add bearings, shafts, sprockets, wheels and a motor. To reach the underside of a profile, turn the view to below the floor.'),
@@ -350,9 +352,20 @@
       /* a deck or a free part that rests on the turning profiles turns with them */
       store.edit(function (n) { return D.rotate(n, store.A, D.carried(n, store.A, id), k, dir || 1); });
     };
+    /* ---------- the guided tour (robot-tour.js): its progress is kept in pico.robot, which is saved with the account ---------- */
+    var tour = null;
+    store.note = function (name) { if (tour) tour.note(name); };
+    if (P.robotTour) tour = P.robotTour({
+      store: store, st: st, D: D, T: T, esc: esc, stage: stage, view: function () { return view; },
+      start: function (kind) { start(kind); },
+      openTab: function (t) { st.tab = t; renderBar(); renderPanel(); },
+      load: function () { return (ls('pico.robot') || {}).tour; },
+      save: function (t) { var cur = ls('pico.robot') || {}; cur.tour = t; ls('pico.robot', cur); },
+      rerender: function () { renderBar(); renderInspector(); }
+    });
     store.camMoved = function (th, ph) { cubeEl.style.transform = 'rotateX(' + (ph - Math.PI / 2) + 'rad) rotateY(' + (-th) + 'rad)'; };
     store.hint = function (t, ok) { st.hint = t ? { t: t, ok: ok } : null; renderHint(); };
-    store.measured = function (v) { st.measured = v; renderHint(); };
+    store.measured = function (v) { st.measured = v; renderHint(); if (tour) tour.check(); };
     /* ---------- attaching, poses and the drive on the pad ---------- */
     st.pose = {}; store.pose = st.pose; store.picking = null; store.drive = false;
     store.pickDone = function (to) {
@@ -393,19 +406,19 @@
       store.picking = null;
       store.tool = type ? { type: type, opts: st.opts[type] } : null;
       st.hint = null; st.measured = null;
-      if (type) store.sel = null;
+      if (type) { store.sel = null; st.tab = null; }      // the options of the part in hand show where the drawer was
       if (view) view.toolChanged();
       render();
     }
-    function undo() { if (!st.hist.length) return; st.fut.push(JSON.stringify(store.d)); setDesign(JSON.parse(st.hist.pop())); }
-    function redo() { if (!st.fut.length) return; st.hist.push(JSON.stringify(store.d)); setDesign(JSON.parse(st.fut.pop())); }
+    function undo() { if (!st.hist.length) return; store.note('undo'); st.fut.push(JSON.stringify(store.d)); setDesign(JSON.parse(st.hist.pop())); }
+    function redo() { if (!st.fut.length) return; store.note('redo'); st.hist.push(JSON.stringify(store.d)); setDesign(JSON.parse(st.fut.pop())); }
     function replace(d) { remember(store.d); store.sel = null; setDesign(d); if (view) view.fit(); }
 
     /* ---------- toolbar, hint line ---------- */
     function renderBar() {
       var chip = function (id, label, on, dis) { return '<button type="button" class="chip' + (on ? ' on' : '') + '" id="' + id + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>'; };
       var n = store.A.blocks.length + store.A.issues.length;
-      bar.innerHTML = '<div class="rf-grp">' + chip('rf-guided', '☰ ' + T(L.guided)) + '</div><div class="rf-grp">' +
+      bar.innerHTML = '<div class="rf-grp">' + chip('rf-guided', '☰ ' + T(L.guided)) + chip('rf-tour-btn', '🎓 ' + T(L.tourS), tour && tour.isOpen()) + '</div><div class="rf-grp">' +
         chip('rf-undo', '↶ ' + T(L.undo), false, !st.hist.length) + chip('rf-redo', '↷ ' + T(L.redo), false, !st.fut.length) + '<span class="rf-sep"></span>' +
         chip('rf-mirror', '⇋ ' + T(L.mirrorS)) + chip('rf-drop', '⤓ ' + T(L.dropS)) + chip('rf-measure', T(L.measure), store.tool && store.tool.type === 'measure') + '<span class="rf-sep"></span>' +
         chip('rf-run', '▶ ' + T(L.runS), store.run) + chip('rf-drive', T(L.driveS), store.drive) + chip('rf-bed', T(L.bed), store.bed) + chip('rf-person', T(L.person), store.person) + chip('rf-names', T(L.names), store.names) + '</div><div class="rf-grp">' +
@@ -576,7 +589,7 @@
       if (!st.tab) {
         if (cur && st.opts[cur]) html = toolOptions();
         else if (store.sel) html = '<div class="rf-insp" id="rf-insp">' + inspectorHtml() + '</div>';
-        else if (!store.d.parts.length && !cur) html = '<b>' + T(L.tipsH) + '</b><ol class="rf-tips">' + L.tips.map(function (t) { return '<li>' + esc(T(t)) + '</li>'; }).join('') + '</ol>' + startButtons();
+        else if (!store.d.parts.length && !cur) html = (tour && !tour.isOpen() ? '<div class="rf-tour-invite"><b>🎓 ' + T(L.tourH) + '</b><p>' + T(L.tourLead) + '</p><button type="button" class="btn small" id="rf-tour-start">' + T(L.tourGo) + '</button></div>' : '') + '<b>' + T(L.tipsH) + '</b><ol class="rf-tips">' + L.tips.map(function (t) { return '<li>' + esc(T(t)) + '</li>'; }).join('') + '</ol>' + startButtons();
       }
       inspBox.hidden = !html; inspBox.innerHTML = html;
     }
@@ -674,6 +687,7 @@
       }).join('') + '</ul>';
     }
     function openSheet() {
+      store.note('sheet');
       var old = document.getElementById('rf-sheet'), img = view ? view.snapshot() : '', meta = store.d.meta || {};
       if (old) old.remove();
       var sh = document.createElement('div');
@@ -706,8 +720,9 @@
         ({ checks: checksPanel, drive: drivePanel, lists: listsPanel, save: savePanel })[st.tab]();
       }
       renderInspector();
+      if (tour) tour.check();                       // opening a tab can finish a tour task
     }
-    function render() { renderBar(); renderHint(); renderParts(); renderPanel(); if (view) view.refresh(); }
+    function render() { renderBar(); renderHint(); renderParts(); renderPanel(); if (view) view.refresh(); if (tour) tour.check(); }
 
     /* ---------- events ---------- */
     function setField(path, v) {
@@ -805,7 +820,7 @@
       store.d.parts.forEach(function (p) { var g = store.A.G[p.id]; if (g.box) { if (g.box.min[2] > 0.01) pos++; else if (g.box.max[2] < -0.01) neg++; } });
       if (!pos && !neg) return store.hint(L.mirrorNone, false);
       var res = D.mirror(store.d, store.A, pos >= neg ? 1 : -1);
-      if (res.ok) store.apply(res); else store.hint(res.t, false);
+      if (res.ok) { store.note('mirror'); store.apply(res); } else store.hint(res.t, false);
     }
     function start(kind) {
       var guided = ls('pico.robot') || {}, dims = {};
@@ -824,7 +839,8 @@
       else if (b.id === 'rf-names') { store.names = !store.names; ui.names = store.names; ls('pico.robot.ui', ui); render(); }
       else if (b.id === 'rf-person') { store.person = !store.person; ui.person = store.person; ls('pico.robot.ui', ui); render(); if (view) view.fit(); }
       else if (b.id === 'rf-measure') setTool(store.tool && store.tool.type === 'measure' ? null : 'measure');
-      else if (b.id === 'rf-drop') store.edit(function (n) { D.dropToGround(n, store.A); });
+      else if (b.id === 'rf-drop') { store.note('drop'); store.edit(function (n) { D.dropToGround(n, store.A); }); }
+      else if (b.id === 'rf-tour-btn') { if (tour) tour.toggle(); }
       else if (b.id === 'rf-mirror') mirror();
     });
     hintEl.addEventListener('click', function (e) { if (e.target.id === 'rf-stop') setTool(null); });
@@ -837,6 +853,7 @@
       var id = e.target.getAttribute && e.target.getAttribute('data-pose');
       if (!id) return;
       st.pose[id] = parseFloat(e.target.value) || 0;
+      store.note('pose');
       if (view) view.pose();
     });
     /* a text or colour field: of the part about to be placed ("opt."), of the design ("meta."), or of the selected part */
@@ -849,7 +866,7 @@
         var nd = D.clone(store.d);
         nd.meta = nd.meta || {};
         if (val) nd.meta[mk] = val; else delete nd.meta[mk];
-        store.d = nd; persist(); renderBar();
+        store.d = nd; persist(); renderBar(); if (tour) tour.check();
         return;
       }
       var id = store.sel;
@@ -858,8 +875,8 @@
     stage.addEventListener('click', function (e) {
       var b = e.target.closest('button, [data-sel]'), v;
       if (!b || bar.contains(b) || partsEl.contains(b)) return;
-      if ((v = b.getAttribute('data-look'))) { if (view) view.look(v); }
-      else if ((v = b.getAttribute('data-cam'))) { if (v === 'keys') showKeys(keysEl.hidden); else if (view) { if (v === 'home') view.setView('iso'); else view.zoom(v === 'in' ? 0.8 : 1.25); } }
+      if ((v = b.getAttribute('data-look'))) { store.note('look'); if (view) view.look(v); }
+      else if ((v = b.getAttribute('data-cam'))) { if (v === 'keys') showKeys(keysEl.hidden); else if (view) { if (v === 'home') { store.note('home'); view.setView('iso'); } else view.zoom(v === 'in' ? 0.8 : 1.25); } }
       else if (b.id === 'rf-keys-close') showKeys(false);
       else if (b.id === 'rf-drawer-close') { st.tab = null; renderBar(); renderPanel(); }
       else if ((v = b.getAttribute('data-ax'))) { st.opts.profile.ax = v; renderPanel(); }
@@ -871,11 +888,12 @@
       else if ((v = b.getAttribute('data-goal'))) { setText('meta.goal', v === 'free' ? 'free' : ''); renderPanel(); }
       else if ((v = b.getAttribute('data-issue'))) { if (view) view.focus(panel._list[+v].ids); }
       else if ((v = b.getAttribute('data-sel'))) { if (D.find(store.d, v)) { store.sel = v; if (view) view.focus([v]); renderHint(); } }
+      else if (b.id === 'rf-tour-start') { if (tour) tour.open(); }
       else if (b.id === 'rf-sheet-open') openSheet();
-      else if (b.id === 'rf-save-as') { var nm = document.getElementById('rf-name').value.trim(); if (nm) { var all = ls('pico.robot.designs') || {}, keep = D.clone(store.d); if (view) { keep.meta = keep.meta || {}; try { keep.meta.thumb = view.thumb(); } catch (err) { /* saved without a picture */ } } all[nm] = keep; ls('pico.robot.designs', all); savePanel(); store.hint(L.saved, true); } }
+      else if (b.id === 'rf-save-as') { var nm = document.getElementById('rf-name').value.trim(); if (nm) { store.note('save'); var all = ls('pico.robot.designs') || {}, keep = D.clone(store.d); if (view) { keep.meta = keep.meta || {}; try { keep.meta.thumb = view.thumb(); } catch (err) { /* saved without a picture */ } } all[nm] = keep; ls('pico.robot.designs', all); savePanel(); store.hint(L.saved, true); } }
       else if ((v = b.getAttribute('data-load'))) { var d = (ls('pico.robot.designs') || {})[v]; if (valid(d)) { d = D.clone(d); if (d.meta) delete d.meta.thumb; replace(d); } }      // the picture belongs to the saved copy, not to the design being edited
       else if ((v = b.getAttribute('data-forget'))) { var a2 = ls('pico.robot.designs') || {}; delete a2[v]; ls('pico.robot.designs', a2); savePanel(); }
-      else if (b.id === 'rf-export') { var link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(store.d)], { type: 'application/json' })); link.download = 'robot-design.json'; link.click(); }
+      else if (b.id === 'rf-export') { store.note('export'); var link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(store.d)], { type: 'application/json' })); link.download = 'robot-design.json'; link.click(); }
       else if (b.id === 'rf-import') document.getElementById('rf-file').click();
     });
     document.getElementById('rf-file').addEventListener('change', function () {
@@ -934,7 +952,7 @@
       else if (c === 'KeyR' && !store.tool && store.sel) { var sg = store.A.G[store.sel]; if (sg && !sg.bad) store.rotate(D.SLOT[sg.type] ? sg.a : 1, e.shiftKey ? -1 : 1); }
       else if (!view) return;
       else if (c === 'KeyF') view.focusSel();
-      else if (c === 'Home') { e.preventDefault(); view.setView('iso'); }
+      else if (c === 'Home') { e.preventDefault(); store.note('home'); view.setView('iso'); }
       else if (c === 'Digit1' || c === 'Numpad1') view.setView('front');
       else if (c === 'Digit3' || c === 'Numpad3') view.setView('side');
       else if (c === 'Digit7' || c === 'Numpad7') view.setView('top');
@@ -961,6 +979,7 @@
     }
     function showKeys(on) {
       keysEl.hidden = !on;
+      if (on) store.note('keys');
       if (on) keysEl.innerHTML = '<h3>' + T(L.keysH) + '<button type="button" class="rf-x" id="rf-keys-close" aria-label="' + T(L.close) + '">✕</button></h3><table><tbody>' + L.keys.map(function (r) {
         var key = typeof r[0] === 'string' ? '<span>' + r[0].split(/\s+/).map(function (s) { return '<kbd>' + esc(s) + '</kbd>'; }).join(' ') + '</span>' : esc(T(r[0]));
         return '<tr><td>' + key + '</td><td>' + esc(T(r[1])) + '</td></tr>';
