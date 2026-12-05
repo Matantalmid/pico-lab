@@ -172,7 +172,7 @@
       continueHTML({ always: true }) +
       '<div class="card overall"><div class="overall-top"><b>' + T(L.overall) + '</b><span><b class="mono">' + done + '</b> ' + T(L.of) + ' <b class="mono">' + total + '</b> ' + T(L.lessonsDone) + '</span></div>' +
       bar(done, total) + '<p class="muted" style="font-size:.86rem;margin:8px 0 0">' + T(L.autoDone) + '</p><div class="overall-foot"><span class="muted">' + T(L.saved) + '</span>' +
-      '<span style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn small" href="#/progress">' + T({ he: 'ההתקדמות שלי: להדפסה ולהגשה', en: 'My progress: to print and hand in' }) + '</a>' +
+      '<span style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn small" href="#/achievements">' + T({ he: 'ההישגים והרמה שלי', en: 'My achievements and level' }) + '</a><a class="btn ghost small" href="#/progress">' + T({ he: 'ההתקדמות שלי: להדפסה ולהגשה', en: 'My progress: to print and hand in' }) + '</a>' +
       '<button type="button" class="btn ghost small" id="les-reset">' + T(L.reset) + '</button></span></div></div>' +
       P.tracks.map(function (t) {
         var list = P.lessons.filter(function (l) { return l.track === t.id; });
@@ -182,6 +182,7 @@
           '<div class="grid c2">' + list.map(function (l) {
             return '<a class="card tile lesson-card ' + status(l.id) + '" href="#/lessons/' + l.id + '"><span class="tile-bar"></span>' +
               '<div class="lesson-top"><span class="tile-num">' + l.id + '</span>' + chip(l.id) + '</div>' +
+              P.libs.tagHTML(l) +
               '<h3>' + esc(T(l.title)) + '</h3><p>' + esc(P.plain(T(l.goal))) + '</p></a>';
           }).join('') + '</div>' + P.trackQuizCard(t.id) + '</section>';
       }).join('');
@@ -224,7 +225,7 @@
     }).join('');
 
     /* every piece of code in the lesson, to find the libraries it needs */
-    var allCode = [].concat(l.code, l.second ? l.second.code : [], (l.tasks || []).reduce(function (a, k) { return a.concat(k.code || []); }, []));
+    var allCode = P.libs.lessonCode(l);
     /* the "your own code" box starts with the lesson's import lines */
     var ownStart = l.code.filter(function (x) { return /^(from|import)\s/.test(x); }).concat(['', T(L.ownLine), '']);
 

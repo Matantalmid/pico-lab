@@ -56,7 +56,7 @@
       return { done: done, right: right, answered: answered, total: total };
     }
     app.className = 'page narrow';
-    app.innerHTML = '<div class="sheet" id="pg-root"><div class="sheet-bar no-print"><a class="btn ghost" href="#/map">' + T(L.map) + '</a><label class="btn ghost pg-load">' + T(L.load) + '<input type="file" id="pg-file" accept=".json,application/json" hidden></label><button type="button" class="btn ghost" id="pg-save">' + T(L.save) + '</button><button type="button" class="btn" id="pg-print">' + T(L.print) + '</button></div>' +
+    app.innerHTML = '<div class="sheet" id="pg-root"><div class="sheet-bar no-print"><a class="btn ghost" href="#/map">' + T(L.map) + '</a><a class="btn ghost" href="#/achievements">' + T(B('ההישגים שלי', 'My achievements')) + '</a><label class="btn ghost pg-load">' + T(L.load) + '<input type="file" id="pg-file" accept=".json,application/json" hidden></label><button type="button" class="btn ghost" id="pg-save">' + T(L.save) + '</button><button type="button" class="btn" id="pg-print">' + T(L.print) + '</button></div>' +
       '<h1>' + T(L.h) + '</h1><p class="lead no-print">' + T(L.lead) + '</p><p class="muted no-print" style="font-size:.88rem">' + T(L.note) + ' ' + T(L.loadWhy) + '</p>' +
       '<div class="card pg-me"><label class="vf-f"><span>' + T(L.name) + '</span><input type="text" id="pg-name" value="' + esc(me.name || '') + '"></label>' +
       '<label class="vf-f"><span>' + T(L.id) + '</span><input type="text" id="pg-id" dir="ltr" value="' + esc(me.id || '') + '"></label></div>' +

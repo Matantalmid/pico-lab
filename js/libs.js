@@ -43,6 +43,7 @@
 
   var L = {
     h: B('ספריות', 'Libraries'),
+    tag: B('מצריך ספרייה', 'Requires a library'),
     whatLib: B('[[library|ספרייה]] היא קובץ קוד שמישהו אחר כבר כתב, כדי שלא תצטרכו לכתוב הכול בעצמכם. הקובץ צריך להיות שמור על הלוח עצמו. אם הוא חסר, הלוח יציג את השגיאה `ImportError` ולא יריץ את התוכנית.',
       'A [[library|library]] is a code file someone else already wrote, so you do not have to write everything yourself. The file must be saved on the board itself. If it is missing, the board shows the error `ImportError` and does not run the program.'),
     need1: B('לפני שמריצים את הקוד, צריך להתקין על הלוח ספרייה אחת.', 'Before you run the code, one library must be installed on the board.'),
@@ -215,5 +216,18 @@
     }, function () { b.disabled = false; b.textContent = label; msg.textContent = T(L.netFail); });
   });
 
-  P.libs = { scan: scan, classify: classify, needs: needs, boxHTML: boxHTML, source: source, NET: NET, BUILTIN: BUILTIN };
+  /* every piece of code in a lesson: its code, a second program, and the task solutions */
+  function lessonCode(l) {
+    return [].concat(l.code || [], l.second ? l.second.code : [], (l.tasks || []).reduce(function (a, k) { return a.concat(k.code || []); }, []));
+  }
+  /* a small tag for lesson cards: "Requires a library", with a book icon. compact: the icon alone. */
+  var BOOK = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" fill="currentColor" opacity=".25"/><path d="M4 20.5V5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zm0 0A2.5 2.5 0 0 0 6.5 23H20v-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 7.5h8M8 11h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  function tagHTML(l, compact) {
+    var n = needs(lessonCode(l));
+    if (!n.length) return '';
+    var names = n.map(function (x) { return x.file || x.mod; }).join(', '), label = T(L.tag);
+    return '<span class="lib-tag' + (compact ? ' compact' : '') + '" title="' + esc(label + ': ' + names) + '">' + BOOK + (compact ? '' : '<span>' + label + '</span>') + '</span>';
+  }
+
+  P.libs = { lessonCode: lessonCode, tagHTML: tagHTML, scan: scan, classify: classify, needs: needs, boxHTML: boxHTML, source: source, NET: NET, BUILTIN: BUILTIN };
 })(window.PICO);

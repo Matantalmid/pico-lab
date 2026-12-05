@@ -34,8 +34,8 @@
     });
     return P.tracks.map(function (t) { return t.id; }).filter(function (id) { return seen[id]; });
   }
-  function cell(href, label, title, state) {
-    return '<a class="cm-cell ' + state + '" href="' + href + '" title="' + esc(title) + '"><b>' + esc(label) + '</b><span>' + esc(title) + '</span></a>';
+  function cell(href, label, title, state, extra) {
+    return '<a class="cm-cell ' + state + '" href="' + href + '" title="' + esc(title) + '"><b>' + esc(label) + (extra || '') + '</b><span>' + esc(title) + '</span></a>';
   }
 
   /* ---------- end-of-track review (#/review/<track>) ----------
@@ -87,7 +87,7 @@
       return '<section class="cm-row" style="--tile-c:var(' + t.color + ')"><div class="cm-head"><span class="track-id">' + t.id + '</span><div><h2>' + esc(T(t.title)) + '</h2>' +
         '<p class="muted">' + (dep.length ? T(L.builds) + ': ' + dep.map(function (d) { return '<b class="mono">' + d + '</b>'; }).join(', ') : T(L.none)) + '</p></div>' +
         '<span class="track-count mono">' + done + ' / ' + list.length + '</span></div>' +
-        '<div class="cm-cells">' + list.map(function (l) { return cell('#/lessons/' + l.id, l.id, T(l.title), lp.status(l.id)); }).join('') + '</div>' +
+        '<div class="cm-cells">' + list.map(function (l) { return cell('#/lessons/' + l.id, l.id, T(l.title), lp.status(l.id), P.libs.tagHTML(l, true)); }).join('') + '</div>' +
         (P.trackQuizCard ? P.trackQuizCard(t.id) : '') + '</section>';
     }).join('');
     app.className = 'page';

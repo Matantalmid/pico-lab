@@ -721,6 +721,7 @@
       en: 'Teaching material for the Raspberry Pi Pico 2 and MicroPython. Always check your wiring against the markings on the part in your hand.'
     })) + ' <a class="foot-link" href="#/teach">' + esc(T({ he: 'למרצה', en: 'For lecturers' })) + '</a> · <a class="foot-link" href="#/verify">' + esc(T({ he: 'בדיקה על לוח', en: 'Board check' })) + '</a> · <a class="foot-link" href="#/tools">' + esc(T({ he: 'כלים', en: 'Tools' })) + '</a> · <a class="foot-link" href="#/pinsheet">' + esc(T({ he: 'מפת פינים להדפסה', en: 'Printable pin map' })) + '</a>';
     if (P.account) P.account.chrome();
+    if (P.achievements) P.achievements.chrome();
     P.board.refresh();
     document.getElementById('nav').innerHTML = NAV.map(function (n) {
       return '<a href="#/' + n[0] + '"' + (n[0] === section ? ' class="on" aria-current="page"' : '') + '>' + S(n[1]) + '</a>';
@@ -769,6 +770,7 @@
     else if (section === 'login' && P.viewLogin) P.viewLogin(app);
     else if (section === 'account' && P.viewAccount) P.viewAccount(app);
     else if (section === 'class' && P.viewClass) P.viewClass(app);
+    else if (section === 'achievements') P.viewAchievements(app);
     else viewNotFound();
     if (!keepScroll) window.scrollTo(0, 0);
   }

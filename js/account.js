@@ -10,7 +10,7 @@
 (function (P) {
   'use strict';
   var URL = 'https://hrbtxpzdgmaafhuhpigr.supabase.co', KEY = 'sb_publishable_PXuma6GBio_9THAvz8zNZQ_TZyW8cEr';
-  var SYNC = ['pico.lessons', 'pico.quiz', 'pico.last', 'pico.plan', 'pico.robot', 'pico.robot.free', 'pico.robot.designs', 'pico.code'];
+  var SYNC = ['pico.lessons', 'pico.quiz', 'pico.last', 'pico.plan', 'pico.robot', 'pico.robot.free', 'pico.robot.designs', 'pico.code', 'pico.ach'];
   var T = P.t, esc = P.esc, B = function (he, en) { return { he: he, en: en }; };
   var sb = null, user = null, profile = null, applying = false, timer = null, ready = false, waiters = [];
   try { if (window.supabase && window.supabase.createClient) sb = window.supabase.createClient(URL, KEY); } catch (e) { sb = null; }
@@ -38,7 +38,7 @@
     myProgress: B('ההתקדמות שלי', 'My progress'), classLink: B('רשימת הכיתה', 'Class list'),
     classH: B('רשימת הכיתה', 'Class list'), classLead: B('ההתקדמות של כל הסטודנטים, כפי שנשמרה בחשבונות שלהם.', 'The progress of all the students, as saved in their accounts.'),
     noRight: B('הדף הזה מיועד למרצה בלבד.', 'This page is for the lecturer only.'),
-    cUser: B('שם משתמש', 'Username'), cName: B('שם', 'Name'), cLessons: B('שיעורים שהושלמו', 'Lessons done'), cQuiz: B('שאלות נכונות / נענו', 'Questions right / answered'), cSeen: B('כניסה אחרונה', 'Last seen'), cPw: B('סיסמה', 'Password'),
+    cUser: B('שם משתמש', 'Username'), cLevel: B('רמה', 'Level'), cBadges: B('מדליות', 'Medals'), cName: B('שם', 'Name'), cLessons: B('שיעורים שהושלמו', 'Lessons done'), cQuiz: B('שאלות נכונות / נענו', 'Questions right / answered'), cSeen: B('כניסה אחרונה', 'Last seen'), cPw: B('סיסמה', 'Password'),
     pwFirst: B('ראשונית', 'first'), pwOwn: B('הוחלפה', 'changed'), reset: B('איפוס סיסמה', 'Reset password'), never: B('עוד לא נכנס', 'never'),
     resetAsk: B('הקלידו סיסמה זמנית חדשה לסטודנט (לפחות 6 תווים):', 'Type a new temporary password for the student (at least 6 characters):'), resetOk: B('הסיסמה אופסה. מסרו לסטודנט את הסיסמה הזמנית.', 'The password was reset. Give the student the temporary password.'),
     noGroup: B('בלי קבוצה', 'No group'), loading: B('טוען...', 'Loading...')
@@ -223,21 +223,7 @@
   };
 
   /* a student's numbers, worked out from their saved data the same way the site does it for the visitor */
-  function stats(data) {
-    var les = (data && data['pico.lessons']) || {}, quiz = (data && data['pico.quiz']) || {}, done = 0, right = 0, answered = 0;
-    function answeredN(key) { var r = quiz[key]; return r && r.a ? Object.keys(r.a).length : 0; }
-    P.lessons.forEach(function (l) {
-      var s = les[l.id] || {}, all = true, i;
-      for (i = 0; i < l.steps.length; i++) if (!(s.steps && s.steps[i])) all = false;
-      if (s.done === true || (s.done !== false && all && answeredN('lesson:' + l.id) >= (l.quiz || []).length)) done++;
-    });
-    function add(key, items) { if (items && items.length && quiz[key]) { var sc = P.quiz.score(items, quiz[key]); right += sc.right; answered += sc.done; } }
-    P.lessons.forEach(function (l) { add('lesson:' + l.id, l.quiz); });
-    P.basics.forEach(function (c) { add('basics:' + c.id, c.quiz); });
-    P.interfaces.forEach(function (it) { add('iface:' + it.id, it.quiz); });
-    if (P.trackQuizItems) P.tracks.forEach(function (t) { add('track:' + t.id, P.trackQuizItems(t.id)); });
-    return { done: done, right: right, answered: answered };
-  }
+  function stats(data) { return P.achievements.stats(data); }
 
   P.viewClass = function (app) {
     app.className = 'page';
@@ -254,10 +240,10 @@
       res[0].data.forEach(function (p) { (groups[p.grp || ''] = groups[p.grp || ''] || []).push(p); });
       box.innerHTML = Object.keys(groups).sort().map(function (g) {
         return '<h2>' + (g ? esc(T(L.group)) + ' ' + esc(g) : esc(T(L.noGroup))) + ' <span class="muted">(' + groups[g].length + ')</span></h2><div class="tbl-wrap card" style="padding:8px 12px"><table class="tbl"><thead><tr><th>' +
-          [L.cUser, L.cName, L.cLessons, L.cQuiz, L.cSeen, L.cPw].map(function (h) { return esc(T(h)); }).join('</th><th>') + '</th><th></th></tr></thead><tbody>' +
+          [L.cUser, L.cName, L.cLevel, L.cBadges, L.cLessons, L.cQuiz, L.cSeen, L.cPw].map(function (h) { return esc(T(h)); }).join('</th><th>') + '</th><th></th></tr></thead><tbody>' +
           groups[g].map(function (p) {
-            var s = stats(byUser[p.user_id]);
-            return '<tr><td class="ltr">' + esc(p.username) + '</td><td>' + esc(p.display_name || '') + '</td><td class="ltr">' + s.done + ' / ' + P.lessons.length + '</td><td class="ltr">' + s.right + ' / ' + s.answered + '</td><td>' +
+            var s = stats(byUser[p.user_id]), a = P.achievements.compute(byUser[p.user_id] || {});
+            return '<tr><td class="ltr">' + esc(p.username) + '</td><td>' + esc(p.display_name || '') + '</td><td><b>' + a.level + '</b> ' + esc(T(a.cur.name)) + '</td><td class="ltr">' + a.got.length + ' / ' + a.badges.length + '</td><td class="ltr">' + s.done + ' / ' + P.lessons.length + '</td><td class="ltr">' + s.right + ' / ' + s.answered + '</td><td>' +
               (p.last_seen ? esc(new Date(p.last_seen).toLocaleString(loc, { dateStyle: 'short', timeStyle: 'short' })) : esc(T(L.never))) + '</td><td>' + esc(T(p.pw_changed ? L.pwOwn : L.pwFirst)) +
               '</td><td><button type="button" class="btn ghost small" data-reset="' + esc(p.user_id) + '">' + esc(T(L.reset)) + '</button></td></tr>';
           }).join('') + '</tbody></table></div>';
