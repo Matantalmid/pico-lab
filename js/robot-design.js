@@ -106,6 +106,19 @@
     p.yaw = Math.round(Math.atan2(v[2], v[0]) / RAD * 100) / 100 || 0;
   }
   function braceR(p) { return SECS[p.sec === '2020' ? '2020' : '4040'].h[0]; }
+  /* where an end of a joined diagonal is: on face `f` of profile g, `s` from its middle along it. Null when off the profile */
+  function braceEnd(g, e) {
+    if (!e || typeof e.f !== 'string') return null;
+    var f = face(e.f), c = g.c.slice(), s = +e.s || 0;
+    if (f.k === g.ax) s = 0; else if (Math.abs(s) > g.len / 2 + 1e-6) return null;
+    c[g.ax] += s; c[f.k] += f.sg * g.h[f.k];
+    return c;
+  }
+  /* the end of a diagonal for a point on a profile: the face under the point, and the place along the profile */
+  function braceSpot(g, pt) {
+    var f = faceAt(g, pt), s = f.k === g.ax ? 0 : Math.max(-g.len / 2, Math.min(g.len / 2, snap(pt[g.ax] - g.c[g.ax])));
+    return { id: g.id, f: faceStr(f.k, f.sg), s: s };
+  }
   var MSG = {
     noParent: B('החלק שאליו היה מחובר החלק הזה כבר לא קיים.', 'The part this was attached to no longer exists.'),
     endFace: B('החלק הזה מתחבר רק לפאה עם חריץ, ולא לקצה של הפרופיל.', 'This mounts on a slotted face, not on the end of the profile.'),
@@ -156,7 +169,9 @@
     braceTied: B('אפשר להטות רק פרופיל שאין עליו חלקים, זוויות או פרופילים מחוברים. הסירו אותם קודם.', 'Only a profile with no parts, brackets or joined profiles on it can be tilted. Remove them first.'),
     attachNo: B('רק חלק שעומד בפני עצמו (פרופיל, חלק חופשי, אלכסון, משטח או תווית) אפשר לחבר לחלק אחר.', 'Only a part that stands on its own (a profile, a free part, a diagonal, a deck or a label) can be attached to another part.'),
     attachLoop: B('אי אפשר לחבר חלק לעצמו, או לחלק שכבר מחובר אליו.', 'A part cannot be attached to itself, or to a part that is already attached to it.'),
-    braceFirst: B('לחצו קודם על הנקודה שבה האלכסון מתחיל.', 'First click the point where the diagonal starts.'),
+    braceFirst: B('לחצו קודם על מקום בפרופיל שבו האלכסון מתחיל.', 'First click the place on a profile where the diagonal starts.'),
+    braceTwo: B('את הקצה השני של האלכסון מחברים לפרופיל אחר.', 'The other end of the diagonal goes on another profile.'),
+    braceSame: B('שני הקצוות של האלכסון חייבים להיות על שני פרופילים שונים.', 'The two ends of the diagonal must be on two different profiles.'),
     braceLen: B('אורך האלכסון חייב להיות בין 4 ל-300 ס"מ.', 'The diagonal must be between 4 and 300 cm long.'),
     cubeLen: B('לקובייה יש מידה קבועה. כדי לשנות אותה, בחרו חתך אחר.', 'A corner cube has a fixed size. Choose another section to change it.')
   };
@@ -334,6 +349,16 @@
         if (!h) return { bad: 'size' };
         if (hasRot(p)) h = turnedH(h, p.rot);       // the box that selection, the ground and the camera use is the upright one around the turned part
         return { c: p.p.slice(), h: h, axis: p.kind === 'cyl' ? (AXI[p.ax] === undefined ? 1 : AXI[p.ax]) : undefined, box: boxOf(p.p, h) };
+      }
+      if (p.type === 'brace' && p.a) {               // a diagonal joined to two profiles: each end sits on a face of its profile, `s` along it
+        var pa = good(p.a, ['profile']), pb = good(p.b, ['profile']);
+        if (!pa || !pb) return null;
+        var e1 = braceEnd(pa, p.ea), e2 = braceEnd(pb, p.eb);
+        if (!e1 || !e2) return { bad: 'offProfile' };
+        var bv = [e2[0] - e1[0], e2[1] - e1[1], e2[2] - e1[2]], bl = Math.hypot(bv[0], bv[1], bv[2]);
+        if (!(bl >= 4 && bl <= 300)) return { bad: 'braceLen' };
+        var bu = bv.map(function (v) { return v / bl; }), brr = braceR(p), bc = [(e1[0] + e2[0]) / 2, (e1[1] + e2[1]) / 2, (e1[2] + e2[2]) / 2];
+        return { c: bc, dir: bu, r: brr, len: bl, ends: [e1, e2], joined: true, box: boxOf(bc, [Math.abs(bu[0]) * bl / 2 + brr, Math.abs(bu[1]) * bl / 2 + brr, Math.abs(bu[2]) * bl / 2 + brr]) };
       }
       if (p.type === 'brace') {
         if (!(p.len >= 4 && p.len <= 300)) return { bad: 'size' };
@@ -719,7 +744,7 @@
       else if (p.type === 'sprocket') m = p.pulley ? 0.006 * p.n : 0.02 * p.n; else if (p.type === 'chain') m = g.isBelt ? 0.0012 * g.n * BELT_PITCH : KG.chain * g.n * PITCH;
       else if (p.type === 'track') m = 0.012 * g.width * g.belt.len / 10; else if (p.type === 'bearing') m = BEARS[boreOf(p)].kg;
       else if (p.type === 'steer') m = (CASTERS[p.d] || CASTERS[100]).kg + 0.4;
-      else if (p.type === 'deck') m = KG.deck * p.lx * p.lz; else if (p.type === 'shape') m = p.kg > 0 ? +p.kg : 0; else if (p.type === 'brace') m = SECS[p.sec === '2020' ? '2020' : '4040'].kg * p.len; else m = KG[p.type] || 0;
+      else if (p.type === 'deck') m = KG.deck * p.lx * p.lz; else if (p.type === 'shape') m = p.kg > 0 ? +p.kg : 0; else if (p.type === 'brace') m = SECS[p.sec === '2020' ? '2020' : '4040'].kg * g.len; else m = KG[p.type] || 0;
       var c = g.box ? centre(g.box) : g.c;
       kg += m; for (var k = 0; k < 3; k++) com[k] += m * c[k];
       if (g.box) { if (g.box.min[1] < lowest) { lowest = g.box.min[1]; lowestG = g; } top = Math.max(top, g.box.max[1]); }
@@ -771,8 +796,8 @@
         return;
       }
       if (p.type === 'brace') {                      // a diagonal is cut from the same profile, and held by an angle joint at each end
-        var bs = p.sec === '2020' ? '2020' : '4040', bk = bs + '|' + f1(p.len);
-        n.profile += p.len; bySec[bs] = (bySec[bs] || 0) + p.len; cuts[bk] = (cuts[bk] || 0) + 1; braces++; n.bolts += 4;
+        var bs = p.sec === '2020' ? '2020' : '4040', blen = G[p.id].len, bk = bs + '|' + f1(blen);
+        n.profile += blen; bySec[bs] = (bySec[bs] || 0) + blen; cuts[bk] = (cuts[bk] || 0) + 1; braces++; n.bolts += 4;
         return;
       }
       if (p.type === 'bearing') { var bb = boreOf(p); bears[bb] = (bears[bb] || 0) + 1; n.bolts += 2; return; }
@@ -1089,7 +1114,16 @@
       if (g) fp.par = g.id;                           // put on a part, it belongs to that part and moves with it
       return { part: fp };
     }
-    if (type === 'brace') {                         // a diagonal profile from the first point clicked (o.a) to this one
+    if (type === 'brace') {                         // a diagonal from a point on one profile (o.a, the first click) to a point on another
+      if (!o.a || !o.a.id) return fail('braceFirst');
+      if (!g || g.type !== 'profile' || g.cube) return fail('braceTwo');
+      if (g.id === o.a.id) return fail('braceSame');
+      var jb = { type: 'brace', a: o.a.id, b: g.id, ea: { f: o.a.f, s: o.a.s }, eb: braceSpot(g, pt) };
+      delete jb.eb.id;
+      if (o.sec === '2020') jb.sec = '2020';
+      return { part: jb };
+    }
+    if (type === 'braceFree') {                     // the old way: between two points in space (kept for designs saved before)
       if (!o.a) return fail('braceFirst');
       var ea = o.a, eb = [snap(pt[0]), Math.max(0, snap(pt[1])), snap(pt[2])], bv = [eb[0] - ea[0], eb[1] - ea[1], eb[2] - ea[2]], bl = Math.round(Math.hypot(bv[0], bv[1], bv[2]) * 10) / 10;
       if (!(bl >= 4 && bl <= 300)) return fail('braceLen');
@@ -1233,6 +1267,9 @@
         p.p = rv(p.p); t = p.lx; p.lx = p.lz; p.lz = t;
       } else if (p.type === 'label') p.p = rv(p.p);
       else if (p.type === 'shape') { p.p = rv(p.p); p.rot = mEuler(mulM(rotM(k, 90 * dir), eulerM(p.rot || [0, 0, 0]))); if (!hasRot(p)) delete p.rot; }
+      else if (p.type === 'brace' && p.a) {          // joined: its two ends keep their place on their profiles, which turn
+        [[p.ea, p.a], [p.eb, p.b]].forEach(function (q) { var ef = face(q[0].f), em = mp(ef.k); q[0].f = faceStr(em.k, ef.sg * em.sg); if (q[0].s) q[0].s *= mp(G[q[1]].ax).sg; });
+      }
       else if (p.type === 'brace') {
         var bd = braceDir(p), nd = [0, 0, 0];
         for (var ba = 0; ba < 3; ba++) { var bm = mp(ba); nd[bm.k] = bd[ba] * bm.sg; }
@@ -1285,6 +1322,7 @@
   function turn(d, id, k, deg) {
     var p = find(d, id);
     if (!p) return;
+    if (p.type === 'brace' && p.a) return;        // a joined diagonal follows its two profiles
     if (p.type === 'shape') { p.rot = mEuler(mulM(rotM(k, deg), eulerM(p.rot || [0, 0, 0]))); if (!hasRot(p)) delete p.rot; }
     else if (p.type === 'brace') {
       if (k === 1) p.yaw = ((((p.yaw || 0) + deg) % 360) + 360) % 360;
@@ -1309,6 +1347,7 @@
   /* set one of the three angles of a free part, or the yaw or pitch of a brace, to an exact value */
   function setAngle(d, id, key, deg) {
     var p = find(d, id);
+    if (p && p.type === 'brace' && p.a) return MSG.size;
     if (!p || !isFinite(deg)) return MSG.size;
     if (p.type === 'shape') { var r = (p.rot || [0, 0, 0]).slice(); r[+key] = ((deg + 180) % 360 + 360) % 360 - 180; p.rot = r; if (!hasRot(p)) delete p.rot; }
     else if (p.type === 'brace') { if (key === 'yaw') p.yaw = (deg % 360 + 360) % 360; else p.pitch = Math.max(-90, Math.min(90, deg)); }
@@ -1353,7 +1392,7 @@
       d.parts.forEach(function (p) {
         var g = G[p.id];
         if (g.bad) return;
-        if (p.type === 'chain' || p.type === 'idler' || p.type === 'bracket' || (p.type === 'coupling' && p.b)) return later.push(p);
+        if (p.type === 'chain' || p.type === 'idler' || p.type === 'bracket' || (p.type === 'coupling' && p.b) || (p.type === 'brace' && p.a)) return later.push(p);
         if (!onSide(g)) return;
         var twin = d.parts.filter(function (q) { return q.type === p.type && G[q.id].box && same(G[q.id].box, mbox(g.box)); })[0];
         if (twin) { map[p.id] = twin.id; return; }
@@ -1387,6 +1426,13 @@
           j.spots.forEach(function (sp, i) { if (sp && !flip && Math.abs(sp.c[0] - g.c[0]) < 0.05 && Math.abs(sp.c[1] - g.c[1]) < 0.05 && Math.abs(sp.c[2] + g.c[2]) < 0.05 && sp.d1.k === g.d1.k && sp.d1.sg === (g.d1.k === 2 ? -g.d1.sg : g.d1.sg)) { flip = true; push(n, { type: 'bracket', a: a, b: b, k: i }); } });
         } else if (p.type === 'coupling') {
           if (map[p.a] && map[p.b] && !n.parts.some(function (q) { return q.type === 'coupling' && q.a === map[p.a]; })) push(n, { type: 'coupling', a: map[p.a], b: map[p.b] });
+        } else if (p.type === 'brace') {             // a joined diagonal: across to the mirror images of its two profiles
+          if (!onSide(g) || (!map[p.a] && !map[p.b])) return;
+          if (n.parts.some(function (q) { return q.type === 'brace' && G2[q.id] && G2[q.id].box && same(G2[q.id].box, mbox(g.box)); })) return;
+          var nb = clone(p);
+          delete nb.id; nb.a = mapped(p.a); nb.b = mapped(p.b);
+          [[nb.ea, p.a], [nb.eb, p.b]].forEach(function (q) { var ef = face(q[0].f); if (ef.k === 2) q[0].f = faceStr(2, -ef.sg); if (G[q[1]].ax === 2) q[0].s = -q[0].s || 0; });
+          push(n, nb);
         } else if (p.type === 'chain') {
           if (!map[p.a] || !map[p.b]) return;
           var ex = n.parts.filter(function (q) { return q.type === 'chain' && ((q.a === map[p.a] && q.b === map[p.b]) || (q.a === map[p.b] && q.b === map[p.a])); })[0];
@@ -1452,7 +1498,7 @@
     SECS: SECS, WHEELS: WHEELS, CASTERS: CASTERS, MOTORS: MOTORS, secOf: secOf,
     newDesign: newDesign, clone: clone, push: push, find: find, parents: parents, face: face, faceStr: faceStr, snap: snap,
     resolve: resolve, analyse: analyse, attempt: attempt, dependents: dependents, remove: remove, component: component,
-    snapDelta: snapDelta, moveProfiles: moveProfiles, carried: carried, motorOf: motorOf, wheelR: wheelR, turn: turn, setAngle: setAngle, braceDir: braceDir, attach: attach, jointFrame: jointFrame, toBrace: toBrace, BEARS: BEARS, pulleyR: pulleyR, BELT_PITCH: BELT_PITCH, stretch: stretch, dropToGround: dropToGround, tension: tension,
+    snapDelta: snapDelta, moveProfiles: moveProfiles, carried: carried, motorOf: motorOf, wheelR: wheelR, turn: turn, setAngle: setAngle, braceDir: braceDir, attach: attach, jointFrame: jointFrame, toBrace: toBrace, braceSpot: braceSpot, BEARS: BEARS, pulleyR: pulleyR, BELT_PITCH: BELT_PITCH, stretch: stretch, dropToGround: dropToGround, tension: tension,
     propose: propose, alignPlane: alignPlane, mirror: mirror, rotate: rotate, couple: couple, slideSnap: slideSnap, template: template, joint: joint
   };
 })(window.PICO);

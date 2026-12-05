@@ -42,6 +42,7 @@
     rot15: B('סיבוב ב-15°', 'Turn 15°'), swing: B('סביב הציר האנכי', 'round the upright axis'), tilt: B('הטיה למעלה', 'tilt up'),
     ang: { rx: B('סיבוב סביב X', 'Turn about X'), ry: B('סיבוב סביב Y (אנכי)', 'Turn about Y (upright)'), rz: B('סיבוב סביב Z', 'Turn about Z'), yaw: B('כיוון (במבט מלמעלה)', 'Direction (seen from above)'), pitch: B('שיפוע מהאופק', 'Slope from level') },
     deg: B('°', '°'), rise: B('עולה', 'Rises'), over: B('לאורך', 'over'),
+    endA: B('הקצה הראשון לאורך הפרופיל', 'First end along its profile'), endB: B('הקצה השני לאורך הפרופיל', 'Second end along its profile'), joins: B('מחבר בין שני פרופילים.', 'Joins two profiles.'),
     driveS: B('נסיעה', 'Drive'), driveTip: B('הרובוט נוסע על המשטח לפי מה שהמנועים והשרשראות באמת עושים', 'The robot drives on the pad the way its motors and chains really make it'),
     bore: B('קוטר הציר', 'Shaft diameter'), boreOf: B('הקוטר נקבע לפי המיסב שהציר עובר בו', 'The diameter follows the bearing the shaft runs in'), maxAng: B('זווית היגוי מרבית', 'Largest steering angle'),
     tiltB: B('הטו את הפרופיל בכל זווית', 'Tilt the profile to any angle'), tiltNote: B('הפרופיל יהפוך לפרופיל אלכסוני, ואז אפשר לסובב אותו בכל זווית. אפשר רק כשאין עליו חלקים.', 'The profile becomes a diagonal profile, which turns to any angle. Only when nothing is mounted on it.'),
@@ -104,8 +105,8 @@
       steer: B('לחצו על הפאה התחתונה של פרופיל, בקדמת הרובוט.', 'Click the bottom face of a profile, at the front of the robot.'),
       arm: B('לחצו על הקרקע, או על חלק. המקטע מגיע עם ציר סיבוב בקצה התחתון, ואפשר להניח עליו עוד מקטע.', 'Click the ground, or a part. The segment comes with a hinge at its bottom end, and another segment can go on top of it.'),
       grip: B('לחצו על קצה של מקטע זרוע, או על כל חלק אחר.', 'Click the end of an arm segment, or any other part.'),
-      brace: B('לחצו על הנקודה שבה האלכסון מתחיל, למשל על פרופיל של השלדה.', 'Click the point where the diagonal starts, for example on a profile of the frame.'),
-      brace2: B('עכשיו לחצו על הנקודה שבה האלכסון נגמר. הוא יימתח בין שתי הנקודות.', 'Now click the point where the diagonal ends. It will stretch between the two points.'),
+      brace: B('לחצו על מקום בפרופיל שבו האלכסון יתחיל.', 'Click the place on a profile where the diagonal will start.'),
+      brace2: B('הזיזו את הסמן אל פרופיל אחר: הצללית מראה איפה האלכסון יעבור. לחצו כדי לחבר, או Esc כדי לבטל.', 'Move the pointer to another profile: the ghost shows where the diagonal will run. Click to join, or Esc to cancel.'),
       box: B('לחצו על הקרקע, או על כל חלק. קבעו בלוח את המידות, את הצבע ואת השם.', 'Click the ground, or any part. Set the sizes, the colour and the name in the panel.'),
       panel: B('לחצו על הקרקע, או על כל חלק. לוח הוא קופסה דקה: אחרי ההנחה אפשר לסובב אותו ולשנות את המידות שלו.', 'Click the ground, or any part. A panel is a thin box: once it is down you can turn it and change its sizes.'),
       cyl: B('לחצו על הקרקע, או על כל חלק. קבעו בלוח את הקוטר, את האורך ואת הכיוון.', 'Click the ground, or any part. Set the diameter, the length and the direction in the panel.'),
@@ -508,13 +509,19 @@
         html += chips(L.opt.sec, 'part', 'sec', SEC_LIST, D.secOf(p));
         if (secIsRect(D.secOf(p))) html += chips(L.opt.wide, 'part', 'wide', wideList(p.ax), p.wide && p.wide !== p.ax ? p.wide : defWide(p.ax));
         html += num(L.f.len, 'len', p.len, 0.5, 4, 300, L.cm) + num(L.f.x, 'p.0', p.p[0], 0.5) + num(L.f.y, 'p.1', p.p[1], 0.5, 0) + num(L.f.z, 'p.2', p.p[2], 0.5) + rotB([0, 1, 2]);
-        acts += '<button type="button" class="btn ghost small" data-act="tilt" title="' + esc(T(L.tiltNote)) + '">' + T(L.tiltB) + '</button>';
       }
       else if (p.type === 'shape') {
         html += (p.kind === 'cyl' ? num(L.sf.d, 'd', p.d, 0.5, 0.2, 300, L.cm) + num(L.sf.len, 'len', p.len, 0.5, 0.2, 300, L.cm) + chips(L.sf.ax, 'part', 'ax', axList(), p.ax || 'y') : sizeFields('', p.s)) +
           num(L.f.x, 'p.0', p.p[0], 0.5) + num(L.f.y, 'p.1', p.p[1], 0.5, 0) + num(L.f.z, 'p.2', p.p[2], 0.5) + num(L.sf.kg, 'kg', p.kg || 0, 0.1, 0, 500, L.kgU) +
           '<div class="rf-f"><span>' + T(L.rot15) + '</span><span class="chips" style="margin:0">' + [0, 1, 2].map(function (k) { return '<button type="button" class="chip" data-rot="' + k + '">↻ ' + T(L.rotAx[k]) + '</button>'; }).join('') + '</span></div>' +
           num(L.ang.rx, 'ang.0', (p.rot || [0, 0, 0])[0], 15, -180, 180, L.deg) + num(L.ang.ry, 'ang.1', (p.rot || [0, 0, 0])[1], 15, -180, 180, L.deg) + num(L.ang.rz, 'ang.2', (p.rot || [0, 0, 0])[2], 15, -180, 180, L.deg);
+      }
+      else if (p.type === 'brace' && p.a) {          // joined to two profiles: its ends slide along them, and the rest follows
+        var jd = g.dir, jrun = Math.hypot(jd[0], jd[2]) * g.len;
+        html += chips(L.opt.sec, 'part', 'sec', [['2020', '2020'], ['4040', '4040']], p.sec === '2020' ? '2020' : '4040') +
+          '<p>' + T(L.f.len) + ' <b class="ltr">' + f1(g.len) + '</b> ' + T(L.cm) + ' · ' + T(L.ang.pitch) + ' <b class="ltr">' + f1(Math.asin(Math.min(1, Math.abs(jd[1]))) * 180 / Math.PI) + '°</b></p>' +
+          num(L.endA, 'ea.s', p.ea.s || 0, 0.5, undefined, undefined, L.cm) + num(L.endB, 'eb.s', p.eb.s || 0, 0.5, undefined, undefined, L.cm) +
+          '<p class="muted rf-role">' + T(L.joins) + ' ' + T(L.rise) + ' <span class="ltr">' + f1(Math.abs(jd[1]) * g.len) + '</span> ' + T(L.cm) + ' ' + T(L.over) + ' <span class="ltr">' + f1(jrun) + '</span> ' + T(L.cm) + '.</p>';
       }
       else if (p.type === 'brace') {
         var bd = D.braceDir(p), run = Math.hypot(bd[0], bd[2]) * p.len;
@@ -559,7 +566,7 @@
       if (p.type !== 'label') html += '<div class="rf-own">' + text(L.sf.name, 'name', p.name) + text(L.sf.note, 'note', p.note, 120) + colour('color', p.color, !!p.color && p.type !== 'shape') + '</div>';
       var deps = D.dependents(store.d, id).length;
       if (st.confirmDel) acts = '<span class="rf-ask">' + deps + ' ' + T(L.delAsk) + '.</span><button type="button" class="btn small" data-act="delAll">' + T(L.delAll) + '</button><button type="button" class="btn ghost small" data-act="delNo">' + T(L.cancel) + '</button>';
-      else acts += (p.type === 'profile' || p.type === 'shape' || p.type === 'label' || p.type === 'brace' ? '<button type="button" class="btn ghost small" data-act="copy" title="Ctrl+D">' + T(L.copy) + '</button>' : '') + (st.opts[p.type] || D.SLOT[p.type] || p.type === 'wheel' || p.type === 'bracket' ? '<button type="button" class="btn ghost small" data-act="dup">' + T(L.dup) + '</button>' : '') + '<button type="button" class="btn ghost small" data-act="del">' + T(L.del) + '</button>';
+      else acts += (p.type === 'profile' || p.type === 'shape' || p.type === 'label' || (p.type === 'brace' && !p.a) ? '<button type="button" class="btn ghost small" data-act="copy" title="Ctrl+D">' + T(L.copy) + '</button>' : '') + (st.opts[p.type] || D.SLOT[p.type] || p.type === 'wheel' || p.type === 'bracket' ? '<button type="button" class="btn ghost small" data-act="dup">' + T(L.dup) + '</button>' : '') + '<button type="button" class="btn ghost small" data-act="del">' + T(L.del) + '</button>';
       return html + '<div class="rf-acts">' + acts + '</div>';
     }
     function startButtons() { return '<div class="rf-acts"><button type="button" class="btn ghost small" data-start="empty">' + T(L.startEmpty) + '</button><button type="button" class="btn ghost small" data-start="frame">' + T(L.startFrame) + '</button><button type="button" class="btn ghost small" data-start="robot">' + T(L.startRobot) + '</button></div>'; }
@@ -749,7 +756,7 @@
       if (a === 'delAll') { remember(store.d); var n = D.clone(store.d); D.remove(n, id); return setDesign(n, null, null); }
       if (a === 'copy') {                             // a true copy of a profile, set down in the first free place beside it
         var g0 = store.A.G[id];
-        if (!(p.type === 'profile' || p.type === 'shape' || p.type === 'label' || p.type === 'brace') || !g0 || g0.bad) return act('dup');
+        if (!(p.type === 'profile' || p.type === 'shape' || p.type === 'label' || (p.type === 'brace' && !p.a)) || !g0 || g0.bad) return act('dup');
         var tries = [[2, 1], [2, -1], [0, 1], [0, -1], [1, 1]], newId = null, got = null;
         tries.some(function (q) {
           var dl = [0, 0, 0];

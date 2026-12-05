@@ -361,8 +361,8 @@
           handlesG.add(m); handles.push(m);
         });
       } else if (g.type === 'deck') { arrows(0, 'move'); arrows(2, 'move'); }
-      else if (g.type === 'shape' || g.type === 'label' || g.type === 'brace') [0, 1, 2].forEach(function (k) { arrows(k, 'move'); });
-      if (g.type === 'brace') [1, 2].forEach(turner);      // swing it round, or tilt it
+      else if (g.type === 'shape' || g.type === 'label' || (g.type === 'brace' && !g.joined)) [0, 1, 2].forEach(function (k) { arrows(k, 'move'); });
+      if (g.type === 'brace' && !g.joined) [1, 2].forEach(turner);      // swing it round, or tilt it (a joined diagonal follows its profiles)
       else if (D.SLOT[g.type]) {
         arrows(g.a, 's');
         if (g.type === 'motor') arrows(g.axis, 'prop', 'u');
@@ -461,13 +461,53 @@
         store.hint(linkEnd(t.type, g) ? null : LINK[t.type].msg, false);
         dirty = true; return;
       }
-      if (t.type === 'brace' && !braceFirst) { store.hint(null); dirty = true; return; }      // nothing to draw until the first end is set
+      if (t.type === 'brace') return braceGhost(hit);
       var res = store.tryAdd(t.type, hit, t.opts);
       lastTry = res;
       if (res.newId && res.A.G[res.newId] && !res.A.G[res.newId].bad) ghostG.add(kit.mesh(res.A.G[res.newId], { mat: res.ok ? ghostOk : ghostBad }));
       store.hint(res.ok ? null : res.t, res.ok);
       showBlock(res.ok ? null : res.ids);
       dirty = true;
+    }
+    /* ---------- a diagonal between two profiles ----------
+       The first click picks a place on a profile. From then on a ghost of the diagonal stretches from that place
+       to the pointer: green over another profile where it fits, red where it does not. The second click sets it. */
+    function braceProfile(hit) { var g = hit && hit.id && store.A.G[hit.id]; return g && !g.bad && g.type === 'profile' && !g.cube ? g : null; }
+    function looseBrace(a, b, mat) {               // a ghost between two points, for when the pointer is not on a profile
+      var v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len = Math.hypot(v[0], v[1], v[2]);
+      if (len < 1) return;
+      ghostG.add(kit.mesh({ type: 'brace', part: {}, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], dir: v.map(function (x) { return x / len; }), len: len, r: store.tool.opts.sec === '2020' ? 1 : 2 }, { mat: mat }));
+    }
+    function braceGhost(hit) {
+      var g = braceProfile(hit);
+      if (!braceFirst) { store.hint(g ? null : D.MSG.braceFirst, !!g); if (g) outline(g, pickMat, ghostG); dirty = true; return; }
+      var res = g ? store.tryAdd('brace', hit, store.tool.opts) : null;
+      if (res && res.newId && res.A.G[res.newId] && !res.A.G[res.newId].bad) ghostG.add(kit.mesh(res.A.G[res.newId], { mat: res.ok ? ghostOk : ghostBad }));
+      else looseBrace(braceFirst.pt, hit.pt, ghostBad);
+      store.hint(res ? (res.ok ? null : res.t) : D.MSG.braceTwo, !!(res && res.ok));
+      showBlock(res && !res.ok ? res.ids : null);
+      dirty = true;
+    }
+    function braceClick(hit, e) {
+      var g = braceProfile(hit), t = store.tool;
+      if (!braceFirst) {
+        if (!g) { if (!hit) return store.toolDone(); return store.hint(D.MSG.braceFirst, false); }
+        var sp = D.braceSpot(g, hit.pt);
+        braceFirst = { id: sp.id, f: sp.f, s: sp.s, pt: hit.pt.slice() };
+        t.opts.a = { id: sp.id, f: sp.f, s: sp.s };
+        clear(measureG);
+        var dot = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), handleMats[0]);
+        dot.position.set(hit.pt[0], hit.pt[1], hit.pt[2]); dot.renderOrder = 35; measureG.add(dot);
+        store.hint(null); return refresh();
+      }
+      if (!hit) { braceFirst = null; delete t.opts.a; clear(measureG); clear(ghostG); return store.toolDone(); }
+      if (!g) return store.hint(D.MSG.braceTwo, false);      // the first end stays, so another place can be tried
+      var res = store.tryAdd('brace', hit, t.opts), keep = res.ok && !!e.shiftKey;
+      if (!res.ok) return store.hint(res.t, false);
+      braceFirst = null; delete t.opts.a; clear(measureG); clear(ghostG);
+      store.apply(res, keep ? null : res.newId);
+      if (!keep) store.toolDone();
+      return true;
     }
     function clickTool(e) {
       var t = store.tool;
@@ -478,6 +518,7 @@
         if (measurePts.length >= 2) measurePts = [];
         measurePts.push(hit.pt); drawMeasure(); return;
       }
+      if (t.type === 'brace') return braceClick(hit, e);
       /* one part per click: after placing it, or after a click where it cannot go, the hand is empty again */
       if (!hit) { clear(ghostG); return store.toolDone(); }
       if (LINK[t.type]) {                          // two clicks: the first end, then the second
@@ -491,17 +532,7 @@
         var rc = store.addLink(t.type, first, g.id);
         return store.toolDone(rc.ok ? null : rc.t);
       }
-      if (t.type === 'brace' && !braceFirst) {      // a diagonal takes two clicks: this one sets where it starts
-        braceFirst = [D.snap(hit.pt[0]), Math.max(0, D.snap(hit.pt[1])), D.snap(hit.pt[2])];
-        t.opts.a = braceFirst;
-        clear(measureG);
-        var dot = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), handleMats[0]);
-        dot.position.set(braceFirst[0], braceFirst[1], braceFirst[2]); dot.renderOrder = 35; measureG.add(dot);
-        store.hint(null); dirty = true;
-        return;
-      }
       var res = store.tryAdd(t.type, hit, t.opts), keep = res.ok && !!e.shiftKey;      // with Shift held the part stays in hand, for the next one
-      if (t.type === 'brace') { braceFirst = null; delete t.opts.a; clear(measureG); }
       clear(ghostG);
       if (res.ok) store.apply(res, keep ? null : res.newId);
       if (keep) return true;
@@ -554,7 +585,7 @@
       if (h && h.kind === 'rot') { drag = { mode: 'rot', h: h }; return; }
       if (h) { var t0 = alongAxis(h); if (t0 !== null) { drag = { mode: 'handle', h: h, t0: t0 }; store.dragStart(); drag.live = true; } return; }
       var hit = hitPart(), g = hit && hit.id && store.A.G[hit.id];
-      if (g && hit.id === store.sel && (g.type === 'profile' || g.type === 'deck' || g.type === 'shape' || g.type === 'label' || g.type === 'brace')) drag = { mode: 'plane', y: hit.pt[1], p0: hit.pt, plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.pt[1]) };
+      if (g && hit.id === store.sel && (g.type === 'profile' || g.type === 'deck' || g.type === 'shape' || g.type === 'label' || (g.type === 'brace' && !g.joined))) drag = { mode: 'plane', y: hit.pt[1], p0: hit.pt, plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.pt[1]) };
     });
     el.addEventListener('pointermove', function (e) {
       var p = ptrs[e.pointerId], at = { clientX: e.clientX, clientY: e.clientY };
