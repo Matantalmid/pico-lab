@@ -108,16 +108,41 @@
   function braceR(p) { return SECS[p.sec === '2020' ? '2020' : '4040'].h[0]; }
   /* where an end of a joined diagonal is: on face `f` of profile g, `s` from its middle along it. Null when off the profile */
   function braceEnd(g, e) {
-    if (!e || typeof e.f !== 'string') return null;
+    if (!e) return null;
+    if (typeof e.f !== 'string') {                  // on the centre line of the profile: the diagonal lies in the plane of the frame
+      if (Math.abs(+e.s || 0) > g.len / 2 + 1e-6) return null;
+      var cl = g.c.slice(); cl[g.ax] += +e.s || 0;
+      return cl;
+    }
     var f = face(e.f), c = g.c.slice(), s = +e.s || 0;
     if (f.k === g.ax) s = 0; else if (Math.abs(s) > g.len / 2 + 1e-6) return null;
     c[g.ax] += s; c[f.k] += f.sg * g.h[f.k];
     return c;
   }
-  /* the end of a diagonal for a point on a profile: the face under the point, and the place along the profile */
-  function braceSpot(g, pt) {
-    var f = faceAt(g, pt), s = f.k === g.ax ? 0 : Math.max(-g.len / 2, Math.min(g.len / 2, snap(pt[g.ax] - g.c[g.ax])));
-    return { id: g.id, f: faceStr(f.k, f.sg), s: s };
+  /* where the line of a diagonal leaves a profile's box, going from `from` towards `to`: there it is cut, flush with the profile */
+  function exitAt(box, from, to) {
+    var d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], t = 1;
+    for (var k = 0; k < 3; k++) if (Math.abs(d[k]) > 1e-9) t = Math.min(t, ((d[k] > 0 ? box.max[k] : box.min[k]) - from[k]) / d[k]);
+    t = Math.max(0, t);
+    return [from[0] + d[0] * t, from[1] + d[1] * t, from[2] + d[2] * t];
+  }
+  /* the place for an end of a diagonal on profile g, near the pointer. It snaps, within 3 cm, to the middle and the ends of the
+     profile, to where other profiles meet it, and, for the second end (`from` = the first end), to angles of 30, 45 and 60
+     degrees with the profile. Returns { id, s, why } with why = what it snapped to */
+  function braceSpot(G, g, pt, from) {
+    var raw = pt[g.ax] - g.c[g.ax], half = g.len / 2, cands = [[0, 'mid'], [half - 2, 'end'], [-half + 2, 'end']];
+    Object.keys(G || {}).forEach(function (id) {
+      var o = G[id];
+      if (id === g.id || o.bad || o.type !== 'profile' || !overlap(o.box, g.box, -0.1)) return;
+      cands.push([o.c[g.ax] - g.c[g.ax], 'meet']);
+    });
+    if (from) {                                     // the angle with this profile: tan(angle) = distance off its line / distance along it
+      var w = [g.c[0] - from[0], g.c[1] - from[1], g.c[2] - from[2]], a = w[g.ax], off = Math.sqrt(Math.max(0, w[0] * w[0] + w[1] * w[1] + w[2] * w[2] - a * a));
+      if (off > 1) [30, 45, 60].forEach(function (deg) { var along = off / Math.tan(deg * RAD); cands.push([along - a, deg]); cands.push([-along - a, deg]); });
+    }
+    var best = snap(raw), why = null, bd = 3;
+    cands.forEach(function (c) { if (Math.abs(c[0]) <= half + 1e-6 && Math.abs(c[0] - raw) < bd) { bd = Math.abs(c[0] - raw); best = Math.round(c[0] * 100) / 100; why = c[1]; } });
+    return { id: g.id, s: Math.max(-half, Math.min(half, best)), why: why };
   }
   var MSG = {
     noParent: B('החלק שאליו היה מחובר החלק הזה כבר לא קיים.', 'The part this was attached to no longer exists.'),
@@ -355,6 +380,11 @@
         if (!pa || !pb) return null;
         var e1 = braceEnd(pa, p.ea), e2 = braceEnd(pb, p.eb);
         if (!e1 || !e2) return { bad: 'offProfile' };
+        if (typeof p.ea.f !== 'string' && typeof p.eb.f !== 'string') {     // from centre line to centre line, cut where it leaves each profile
+          var c1 = exitAt(pa.box, e1, e2), c2 = exitAt(pb.box, e2, e1);
+          if ((c2[0] - c1[0]) * (e2[0] - e1[0]) + (c2[1] - c1[1]) * (e2[1] - e1[1]) + (c2[2] - c1[2]) * (e2[2] - e1[2]) <= 0) return { bad: 'braceLen' };
+          e1 = c1; e2 = c2;
+        }
         var bv = [e2[0] - e1[0], e2[1] - e1[1], e2[2] - e1[2]], bl = Math.hypot(bv[0], bv[1], bv[2]);
         if (!(bl >= 4 && bl <= 300)) return { bad: 'braceLen' };
         var bu = bv.map(function (v) { return v / bl; }), brr = braceR(p), bc = [(e1[0] + e2[0]) / 2, (e1[1] + e2[1]) / 2, (e1[2] + e2[2]) / 2];
@@ -1118,8 +1148,10 @@
       if (!o.a || !o.a.id) return fail('braceFirst');
       if (!g || g.type !== 'profile' || g.cube) return fail('braceTwo');
       if (g.id === o.a.id) return fail('braceSame');
-      var jb = { type: 'brace', a: o.a.id, b: g.id, ea: { f: o.a.f, s: o.a.s }, eb: braceSpot(g, pt) };
-      delete jb.eb.id;
+      var ga0 = A.G[o.a.id];
+      if (!ga0 || ga0.bad) return fail('braceFirst');
+      var from = ga0.c.slice(); from[ga0.ax] += o.a.s;
+      var spot = braceSpot(A.G, g, pt, from), jb = { type: 'brace', a: o.a.id, b: g.id, ea: { s: o.a.s }, eb: { s: spot.s } };
       if (o.sec === '2020') jb.sec = '2020';
       return { part: jb };
     }
@@ -1268,7 +1300,7 @@
       } else if (p.type === 'label') p.p = rv(p.p);
       else if (p.type === 'shape') { p.p = rv(p.p); p.rot = mEuler(mulM(rotM(k, 90 * dir), eulerM(p.rot || [0, 0, 0]))); if (!hasRot(p)) delete p.rot; }
       else if (p.type === 'brace' && p.a) {          // joined: its two ends keep their place on their profiles, which turn
-        [[p.ea, p.a], [p.eb, p.b]].forEach(function (q) { var ef = face(q[0].f), em = mp(ef.k); q[0].f = faceStr(em.k, ef.sg * em.sg); if (q[0].s) q[0].s *= mp(G[q[1]].ax).sg; });
+        [[p.ea, p.a], [p.eb, p.b]].forEach(function (q) { if (q[0].f) { var ef = face(q[0].f), em = mp(ef.k); q[0].f = faceStr(em.k, ef.sg * em.sg); } if (q[0].s) q[0].s *= mp(G[q[1]].ax).sg; });
       }
       else if (p.type === 'brace') {
         var bd = braceDir(p), nd = [0, 0, 0];
@@ -1431,7 +1463,7 @@
           if (n.parts.some(function (q) { return q.type === 'brace' && G2[q.id] && G2[q.id].box && same(G2[q.id].box, mbox(g.box)); })) return;
           var nb = clone(p);
           delete nb.id; nb.a = mapped(p.a); nb.b = mapped(p.b);
-          [[nb.ea, p.a], [nb.eb, p.b]].forEach(function (q) { var ef = face(q[0].f); if (ef.k === 2) q[0].f = faceStr(2, -ef.sg); if (G[q[1]].ax === 2) q[0].s = -q[0].s || 0; });
+          [[nb.ea, p.a], [nb.eb, p.b]].forEach(function (q) { if (q[0].f) { var ef = face(q[0].f); if (ef.k === 2) q[0].f = faceStr(2, -ef.sg); } if (G[q[1]].ax === 2) q[0].s = -q[0].s || 0; });
           push(n, nb);
         } else if (p.type === 'chain') {
           if (!map[p.a] || !map[p.b]) return;

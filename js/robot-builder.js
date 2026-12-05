@@ -478,13 +478,30 @@
       if (len < 1) return;
       ghostG.add(kit.mesh({ type: 'brace', part: {}, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], dir: v.map(function (x) { return x / len; }), len: len, r: store.tool.opts.sec === '2020' ? 1 : 2 }, { mat: mat }));
     }
+    function spotDot(p, group) { var dot = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), pivotMat); dot.position.set(p[0], p[1], p[2]); dot.renderOrder = 35; group.add(dot); }
+    /* what an end snapped to, said in the hint line */
+    function spotWhy(w) {
+      if (w === 'mid') return { he: 'נצמד לאמצע הפרופיל.', en: 'Snapped to the middle of the profile.' };
+      if (w === 'end') return { he: 'נצמד לקצה הפרופיל.', en: 'Snapped to the end of the profile.' };
+      if (w === 'meet') return { he: 'נצמד למקום שבו פרופיל אחר פוגש אותו.', en: 'Snapped to where another profile meets it.' };
+      if (w) return { he: 'נצמד לזווית של ' + w + '°.', en: 'Snapped to ' + w + '°.' };
+      return { he: 'לחצו כדי לקבוע את הקצה הראשון.', en: 'Click to set the first end.' };
+    }
     function braceGhost(hit) {
       var g = braceProfile(hit);
-      if (!braceFirst) { store.hint(g ? null : D.MSG.braceFirst, !!g); if (g) outline(g, pickMat, ghostG); dirty = true; return; }
-      var res = g ? store.tryAdd('brace', hit, store.tool.opts) : null;
-      if (res && res.newId && res.A.G[res.newId] && !res.A.G[res.newId].bad) ghostG.add(kit.mesh(res.A.G[res.newId], { mat: res.ok ? ghostOk : ghostBad }));
+      if (!braceFirst) {                           // before the first click: where the end would go on this profile
+        if (g) { outline(g, pickMat, ghostG); var s0 = D.braceSpot(store.A.G, g, hit.pt), p0 = g.c.slice(); p0[g.ax] += s0.s; spotDot(p0, ghostG); store.hint(spotWhy(s0.why), true); }
+        else store.hint(D.MSG.braceFirst, false);
+        dirty = true; return;
+      }
+      var res = g ? store.tryAdd('brace', hit, store.tool.opts) : null, ng = res && res.newId && res.A.G[res.newId];
+      if (ng && !ng.bad) ghostG.add(kit.mesh(ng, { mat: res.ok ? ghostOk : ghostBad }));
       else looseBrace(braceFirst.pt, hit.pt, ghostBad);
-      store.hint(res ? (res.ok ? null : res.t) : D.MSG.braceTwo, !!(res && res.ok));
+      if (res && res.ok && ng && !ng.bad) {          // length, the angle with the second profile, and what the end snapped to
+        var sp2 = D.braceSpot(store.A.G, g, hit.pt, braceFirst.pt), ax = [0, 0, 0]; ax[g.ax] = 1;
+        var ang = Math.round(Math.acos(Math.min(1, Math.abs(ng.dir[0] * ax[0] + ng.dir[1] * ax[1] + ng.dir[2] * ax[2]))) * 180 / Math.PI);
+        store.hint({ he: 'אורך ' + (Math.round(ng.len * 10) / 10) + ' ס"מ, זווית ' + ang + '° עם הפרופיל.' + (sp2.why ? ' ' + spotWhy(sp2.why).he : ''), en: 'Length ' + (Math.round(ng.len * 10) / 10) + ' cm, ' + ang + '° to the profile.' + (sp2.why ? ' ' + spotWhy(sp2.why).en : '') }, true);
+      } else store.hint(res ? res.t : D.MSG.braceTwo, false);
       showBlock(res && !res.ok ? res.ids : null);
       dirty = true;
     }
@@ -492,12 +509,11 @@
       var g = braceProfile(hit), t = store.tool;
       if (!braceFirst) {
         if (!g) { if (!hit) return store.toolDone(); return store.hint(D.MSG.braceFirst, false); }
-        var sp = D.braceSpot(g, hit.pt);
-        braceFirst = { id: sp.id, f: sp.f, s: sp.s, pt: hit.pt.slice() };
-        t.opts.a = { id: sp.id, f: sp.f, s: sp.s };
-        clear(measureG);
-        var dot = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), handleMats[0]);
-        dot.position.set(hit.pt[0], hit.pt[1], hit.pt[2]); dot.renderOrder = 35; measureG.add(dot);
+        var sp = D.braceSpot(store.A.G, g, hit.pt), cp = g.c.slice();
+        cp[g.ax] += sp.s;                           // the end sits on the centre line of the profile
+        braceFirst = { id: sp.id, s: sp.s, pt: cp };
+        t.opts.a = { id: sp.id, s: sp.s };
+        clear(measureG); spotDot(cp, measureG);
         store.hint(null); return refresh();
       }
       if (!hit) { braceFirst = null; delete t.opts.a; clear(measureG); clear(ghostG); return store.toolDone(); }

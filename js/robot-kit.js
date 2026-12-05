@@ -233,7 +233,10 @@
         grp.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(g.dir[0], g.dir[1], g.dir[2]));
         box(g.len, g.r * 2, g.r * 2, 'alu');
         box(g.len - 0.6, g.r * 0.5, g.r * 2 + 0.06, 'slot'); box(g.len - 0.6, g.r * 2 + 0.06, g.r * 0.5, 'slot');
-        cylZ(g.r * 0.95, g.r * 2 + 1, 'dark', g.len / 2, 0, 0); cylZ(g.r * 0.95, g.r * 2 + 1, 'dark', -g.len / 2, 0, 0);
+        [1, -1].forEach(function (e) {             // at each end, a joint plate on both sides, bolted through, reaching over onto the profile
+          [1, -1].forEach(function (sd) { box(g.r * 3.2, g.r * 1.8, 0.3, 'grey', e * (g.len / 2 - g.r * 0.4), 0, sd * (g.r + 0.15)); });
+          cylZ(0.4, g.r * 2 + 0.9, 'steel', e * (g.len / 2 - g.r * 1.1), 0, 0, null, hex);
+        });
       } else if (t === 'label') {
         grp.position.set(c[0], c[1], c[2]);
         grp.add(textSprite(String(p.text || '').slice(0, 60) || '…', opts.mat ? 0.6 : 1));
