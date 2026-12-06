@@ -11,7 +11,7 @@
 .rf-cube button:focus-visible, .rf-zoom button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* the 3D surface can take the keyboard focus */
-.rf-canvas canvas:focus-visible, .rb-canvas canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rf-canvas canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* the list of keys, opened with the "?" button under the zoom buttons */
 .rf-zoom button[data-cam="keys"] { font-size: 1rem; font-weight: 700; }
@@ -26,9 +26,6 @@
 @media (max-width: 860px) {
   .rf-keys { left: 6px; right: 6px; width: auto; max-width: none; top: auto; bottom: 114px; max-height: 50%; }
 }
-
-/* the view buttons of the guided view */
-.rb-views { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 
 /* free parts and the student's own details (stage 2) */
 .rf-text { width: 150px; max-width: 100%; padding: 3px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; }

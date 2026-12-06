@@ -1,5 +1,4 @@
-/* The robot workshop: one orbit camera for both 3D views (the free-build
-   editor in robot-builder.js and the guided view in robot.js).
+/* The robot workshop: the orbit camera of the 3D editor (robot-builder.js).
    The camera sits on a sphere around `target`: `th` is the angle around the
    upright axis, `ph` the angle down from straight above, `r` the distance.
    - orbit / pan / zoom move it at once (a drag must follow the pointer);

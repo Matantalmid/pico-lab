@@ -394,7 +394,7 @@
     }
 
     /* ---------- camera ---------- */
-    /* the orbit camera is shared with the guided view (robot-cam.js): it glides to a new view, and remembers the last one */
+    /* the orbit camera (robot-cam.js): it glides to a new view, and remembers the last one */
     var C = P.robotCam(THREE, cam, { target: [0, 36, 0], th: 0.9, ph: 1.18, r: 300, key: 'pico.robot.cam.free', onMove: function (k) { if (store.note) store.note(k); }, onPlace: function () { dirty = true; hScale(); if (store.camMoved) store.camMoved(orb.th, orb.ph); } });
     var target = C.target, orb = C.orb, VIEWS = P.robotCam.VIEWS;
     function placeCam() { C.place(); }

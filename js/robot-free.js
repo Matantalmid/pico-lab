@@ -10,7 +10,7 @@
     lead: B('קחו חלקים מהארגז, הניחו אותם על המודל וחברו אותם. כל חלק מתחבר רק למקום שבו הוא באמת מתאים: מיסב לחריץ של פרופיל, ציר למיסב, גלגל שיניים לציר. זה מודל להמחשה: הוא בודק שהחלקים מתחברים ונכנסים למקומם, אבל לא שהם חזקים מספיק.',
       'Take parts from the box, put them on the model and join them. Each part only goes where it really fits: a bearing on a profile slot, a shaft in a bearing, a sprocket on a shaft. This is a concept model: it checks that parts fit and connect, not that they are strong enough.'),
     tabs: { checks: B('מה חסר', 'What is missing'), drive: B('תמסורת', 'Drive train'), lists: B('רשימות', 'Lists'), save: B('תכנונים', 'Designs') },
-    box: B('ארגז חלקים', 'Parts box'), boxTip: B('גררו חלק אל המודל', 'Drag a part onto the model'), guided: B('מדריך שלב אחר שלב', 'Step-by-step guide'),
+    box: B('ארגז חלקים', 'Parts box'), boxTip: B('גררו חלק אל המודל', 'Drag a part onto the model'),
     home: B('מבט כללי', 'Overview'), zin: B('קירוב', 'Zoom in'), zout: B('הרחקה', 'Zoom out'),
     cube: { px: B('חזית', 'Front'), nx: B('גב', 'Back'), pz: B('ימין', 'Right'), nz: B('שמאל', 'Left'), py: B('מעל', 'Top'), ny: B('מתחת', 'Under') },
     person: B('אדם', 'Person'), personTip: B('דמות אדם בגובה 175 ס"מ ליד הרובוט, כדי לראות את הגודל האמיתי שלו', 'A person 175 cm tall beside the robot, to show its real size'),
@@ -270,7 +270,7 @@
     } catch (e) { /* the box falls back to names only */ }
   }
 
-  P.viewRobotFree = function (root, loadThree, toGuided) {
+  P.viewRobotFree = function (root, loadThree) {
     var T = P.t, esc = P.esc, D = P.robotDesign, RB = P.robot;
     function f1(v) { return (Math.round(v * 10) / 10).toString(); }
     function f2(v) { return (Math.round(v * 100) / 100).toString(); }
@@ -418,7 +418,7 @@
     function renderBar() {
       var chip = function (id, label, on, dis) { return '<button type="button" class="chip' + (on ? ' on' : '') + '" id="' + id + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>'; };
       var n = store.A.blocks.length + store.A.issues.length;
-      bar.innerHTML = '<div class="rf-grp">' + chip('rf-guided', '☰ ' + T(L.guided)) + chip('rf-tour-btn', '🎓 ' + T(L.tourS), tour && tour.isOpen()) + '</div><div class="rf-grp">' +
+      bar.innerHTML = '<div class="rf-grp">' + chip('rf-tour-btn', '🎓 ' + T(L.tourS), tour && tour.isOpen()) + '</div><div class="rf-grp">' +
         chip('rf-undo', '↶ ' + T(L.undo), false, !st.hist.length) + chip('rf-redo', '↷ ' + T(L.redo), false, !st.fut.length) + '<span class="rf-sep"></span>' +
         chip('rf-mirror', '⇋ ' + T(L.mirrorS)) + chip('rf-drop', '⤓ ' + T(L.dropS)) + chip('rf-measure', T(L.measure), store.tool && store.tool.type === 'measure') + '<span class="rf-sep"></span>' +
         chip('rf-run', '▶ ' + T(L.runS), store.run) + chip('rf-drive', T(L.driveS), store.drive) + chip('rf-bed', T(L.bed), store.bed) + chip('rf-person', T(L.person), store.person) + chip('rf-names', T(L.names), store.names) + '</div><div class="rf-grp">' +
@@ -823,15 +823,12 @@
       if (res.ok) { store.note('mirror'); store.apply(res); } else store.hint(res.t, false);
     }
     function start(kind) {
-      var guided = ls('pico.robot') || {}, dims = {};
-      Object.keys(RB.DEFAULTS).forEach(function (k) { var v = guided.dims && +guided.dims[k], lim = RB.LIMITS[k]; dims[k] = v >= lim[0] && v <= lim[1] ? v : RB.DEFAULTS[k]; });
-      replace(kind === 'empty' ? D.newDesign() : D.template(dims, kind === 'frame'));
+      replace(kind === 'empty' ? D.newDesign() : D.template(RB.DEFAULTS, kind === 'frame'));
     }
     bar.addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b) return;
       if (b.id === 'rf-undo') undo(); else if (b.id === 'rf-redo') redo();
-      else if (b.id === 'rf-guided') { if (toGuided) toGuided(); }
       else if (b.getAttribute('data-tab')) { var tb = b.getAttribute('data-tab'); st.tab = st.tab === tb ? null : tb; renderBar(); renderPanel(); }
       else if (b.id === 'rf-run') { store.run = !store.run; render(); }
       else if (b.id === 'rf-drive') setDrive(!store.drive);
