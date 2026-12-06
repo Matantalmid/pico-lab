@@ -14,6 +14,9 @@
     home: B('מבט כללי', 'Overview'), zin: B('קירוב', 'Zoom in'), zout: B('הרחקה', 'Zoom out'),
     cube: { px: B('חזית', 'Front'), nx: B('גב', 'Back'), pz: B('ימין', 'Right'), nz: B('שמאל', 'Left'), py: B('מעל', 'Top'), ny: B('מתחת', 'Under') },
     person: B('אדם', 'Person'), personTip: B('דמות אדם בגובה 175 ס"מ ליד הרובוט, כדי לראות את הגודל האמיתי שלו', 'A person 175 cm tall beside the robot, to show its real size'),
+    copied: B('הועתק. Ctrl+V מדביק עותק.', 'Copied. Ctrl+V pastes a copy.'), pasted: B('הודבק עותק ליד המקור.', 'A copy was pasted beside the original.'),
+    pasteNone: B('עדיין לא הועתק חלק. בחרו חלק ולחצו Ctrl+C.', 'Nothing has been copied yet. Select a part and press Ctrl+C.'),
+    pasteNo: B('את החלק הזה אי אפשר להדביק. הניחו חלק חדש מהארגז.', 'This part cannot be pasted. Put down a new one from the box.'),
     copy: B('שכפלו', 'Duplicate'), copyNo: B('אין מקום פנוי ליד החלק בשביל עותק.', 'There is no free room beside the part for a copy.'),
     canvasLabel: B('מודל תלת-ממדי של הרובוט. הכפתור ? מציג את קיצורי המקלדת.', 'A 3D model of the robot. The ? button lists the keyboard shortcuts.'),
     keysH: B('קיצורי עכבר ומקלדת', 'Mouse and keyboard shortcuts'),
@@ -29,7 +32,8 @@
       ['← → ↑ ↓', B('מזיזים את החלק שנבחר ב-0.5 ס"מ. עם Shift, ב-5 ס"מ.', 'Move the selected part by 0.5 cm. With Shift, by 5 cm.')],
       ['PgUp PgDn', B('מרימים ומורידים את החלק שנבחר.', 'Raise and lower the selected part.')],
       ['R', B('מסובב את החלק ב-90°. עם Shift, לכיוון ההפוך.', 'Turns the part 90°. With Shift, the other way.')],
-      ['Ctrl+D', B('משכפל את החלק שנבחר.', 'Duplicates the selected part.')],
+      ['Ctrl+C Ctrl+V', B('מעתיקים את החלק שנבחר, יחד עם כל מה שמורכב עליו, ומדביקים עותק לידו.', 'Copy the selected part, with everything mounted on it, and paste a copy beside it.')],
+      ['Ctrl+D', B('משכפל את החלק שנבחר: העתקה והדבקה בלחיצה אחת.', 'Duplicates the selected part: copy and paste in one press.')],
       ['Ctrl+Z  Ctrl+Y', B('ביטול, וביצוע מחדש.', 'Undo, and redo.')],
       ['Delete', B('מוחק את החלק שנבחר.', 'Deletes the selected part.')],
       ['Esc', B('מבטל את הבחירה, או מפסיק להניח חלק.', 'Clears the selection, or stops placing a part.')],
@@ -763,45 +767,87 @@
         else x[key] = val;
       });
     }
+    /* "place another like it": the part's tool, in hand, with the same options */
+    function dupTool(p) {
+      if (p.type === 'profile' && p.cube) { st.opts.cube = { sec: D.secOf(p) }; return setTool('cube'); }
+      if (p.type === 'profile') st.opts.profile = { ax: p.ax, len: p.len, sec: D.secOf(p), wide: p.wide || null };
+      if (p.type === 'wheel') st.opts.wheel = { d: p.d || 12 };
+      if (p.type === 'motor') st.opts.motor = { model: p.model || 'my1016' };
+      if (p.type === 'caster') st.opts.caster = { d: p.d || 100 };
+      if (p.type === 'plate') st.opts.plate = { la: p.la, lt: p.lt };
+      if (p.type === 'shaft') st.opts.shaft = { len: p.len };
+      if (p.type === 'sprocket' && p.pulley) { st.opts.pulley = { n: p.n }; return setTool('pulley'); }
+      if (p.type === 'chain' && p.belt) return setTool('belt');
+      if (p.type === 'bearing') st.opts.bearing = { dia: p.dia || 20 };
+      if (p.type === 'steer') st.opts.steer = { d: p.d || 100, max: p.max || 30 };
+      if (p.type === 'sprocket') st.opts.sprocket = { n: p.n };
+      if (p.type === 'deck') st.opts.deck = { lx: p.lx, lz: p.lz, crates: p.crates };
+      if (!st.opts[p.type] && !D.SLOT[p.type] && ['wheel', 'bracket', 'chain', 'track', 'coupling', 'idler', 'brace'].indexOf(p.type) < 0) return store.hint(L.pasteNo, false);
+      return setTool(p.type);
+    }
+
+    /* ---------- copy and paste (Ctrl+C, Ctrl+V, and Ctrl+D for both at once) ----------
+       A part that stands on its own (a profile, a free part, a deck, a label) is copied together with
+       everything mounted on it, and pasted beside where it was. A part that hangs on another part (a bearing,
+       a motor, a wheel...) cannot float, so pasting it puts the same part in hand, to place where it should go. */
+    function partGroup(d, id) {                      // the part, and every part whose parents are all in the group
+      var set = {}, grew = true;
+      set[id] = 1;
+      while (grew) {
+        grew = false;
+        d.parts.forEach(function (q) { var pr = D.parents(q); if (!set[q.id] && pr.length && pr.every(function (x) { return set[x]; })) { set[q.id] = 1; grew = true; } });
+      }
+      return d.parts.filter(function (q) { return set[q.id]; });
+    }
+    function copyPart(id) {
+      var p = D.find(store.d, id), g = p && store.A.G[id];
+      if (!p || !g || g.bad) return false;
+      if (!p.p) { st.clip = { one: D.clone(p) }; return true; }
+      var parts = partGroup(store.d, id), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      parts.forEach(function (q) { var b = store.A.G[q.id] && store.A.G[q.id].box; if (b) for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], b.min[k]); hi[k] = Math.max(hi[k], b.max[k]); } });
+      st.clip = { root: id, parts: D.clone(parts), size: lo[0] === Infinity ? [10, 10, 10] : [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], n: 0 };
+      return true;
+    }
+    function pastePart() {
+      var c = st.clip;
+      if (!c) return store.hint(L.pasteNone, false);
+      if (c.one) return dupTool(c.one);
+      c.n++;
+      var tries = [], got = null, newRoot = null;
+      [[2, 1], [0, 1], [2, -1], [0, -1], [1, 1]].forEach(function (q) { for (var k = c.n; k <= c.n + 3; k++) tries.push([q[0], q[1] * k]); });
+      tries.some(function (q) {
+        var dl = [0, 0, 0];
+        dl[q[0]] = q[1] * (D.snap(c.size[q[0]]) + 4);
+        var res = D.attempt(store.d, store.A, function (n) {
+          var map = {}, made = [];
+          c.parts.forEach(function (src) { var x = D.clone(src); delete x.id; map[src.id] = D.push(n, x); made.push(x); });
+          made.forEach(function (x) {                // point the copies at the copies, not at the originals
+            if (x.on && map[x.on.id]) x.on.id = map[x.on.id];
+            if (typeof x.a === 'string' && map[x.a]) x.a = map[x.a];
+            if (typeof x.b === 'string' && map[x.b]) x.b = map[x.b];
+            if (x.par && map[x.par]) x.par = map[x.par];
+            if (x.p) x.p = [x.p[0] + dl[0], x.p[1] + dl[1], x.p[2] + dl[2]];
+          });
+          newRoot = map[c.root];
+        });
+        if (res.ok) got = res;
+        return res.ok;
+      });
+      if (got) { store.note('paste'); store.apply(got, newRoot); store.hint(L.pasted, true); }
+      else store.hint(L.copyNo, false);
+    }
     function act(a) {
       var id = store.sel, p = D.find(store.d, id);
       if (!p) return;
       if (a === 'del') { if (D.dependents(store.d, id).length) { st.confirmDel = true; return renderInspector(); } a = 'delAll'; }
       if (a === 'delNo') { st.confirmDel = false; return renderInspector(); }
       if (a === 'delAll') { remember(store.d); var n = D.clone(store.d); D.remove(n, id); return setDesign(n, null, null); }
-      if (a === 'copy') {                             // a true copy of a profile, set down in the first free place beside it
-        var g0 = store.A.G[id];
-        if (!(p.type === 'profile' || p.type === 'shape' || p.type === 'label' || (p.type === 'brace' && !p.a)) || !g0 || g0.bad) return act('dup');
-        var tries = [[2, 1], [2, -1], [0, 1], [0, -1], [1, 1]], newId = null, got = null;
-        tries.some(function (q) {
-          var dl = [0, 0, 0];
-          dl[q[0]] = q[1] * (g0.box ? D.snap(g0.box.max[q[0]] - g0.box.min[q[0]]) + 4 : 10);
-          var res = D.attempt(store.d, store.A, function (nn) { var c = D.clone(p); delete c.id; c.p = [p.p[0] + dl[0], p.p[1] + dl[1], p.p[2] + dl[2]]; newId = D.push(nn, c); });
-          if (res.ok) got = res;
-          return res.ok;
-        });
-        if (got) store.apply(got, newId); else store.hint(L.copyNo, false);
-        return;
-      }
+      if (a === 'copy') { copyPart(id); return pastePart(); }      // duplicate: the part and what is mounted on it, beside it
       if (a === 'tilt') return store.edit(function (q) { return D.toBrace(q, id); }, id);
       if (a === 'detach') return store.edit(function (q) { return D.attach(q, id, null); });
       if (a === 'attach') { store.picking = id; store.hint(L.mo.pick, true); return; }      // the next click on a part chooses the parent
       if (a === 'uncolor') return store.edit(function (q) { delete D.find(q, id).color; });
-      if (a === 'dup') {
-        if (p.type === 'profile' && p.cube) { st.opts.cube = { sec: D.secOf(p) }; return setTool('cube'); }
-        if (p.type === 'profile') st.opts.profile = { ax: p.ax, len: p.len, sec: D.secOf(p), wide: p.wide || null };
-        if (p.type === 'wheel') st.opts.wheel = { d: p.d || 12 };
-        if (p.type === 'motor') st.opts.motor = { model: p.model || 'my1016' };
-        if (p.type === 'caster') st.opts.caster = { d: p.d || 100 };
-        if (p.type === 'plate') st.opts.plate = { la: p.la, lt: p.lt };
-        if (p.type === 'shaft') st.opts.shaft = { len: p.len };
-        if (p.type === 'sprocket' && p.pulley) { st.opts.pulley = { n: p.n }; return setTool('pulley'); }
-        if (p.type === 'bearing') st.opts.bearing = { dia: p.dia || 20 };
-        if (p.type === 'steer') st.opts.steer = { d: p.d || 100, max: p.max || 30 };
-        if (p.type === 'sprocket') st.opts.sprocket = { n: p.n };
-        if (p.type === 'deck') st.opts.deck = { lx: p.lx, lz: p.lz, crates: p.crates };
-        return setTool(p.type);
-      }
+      if (a === 'dup') return dupTool(p);
       if (a === 'tension') {
         var n2 = D.clone(store.d);
         if (!D.tension(n2, id)) return store.hint(L.tensionNo, false);
@@ -942,6 +988,10 @@
       if (mod && c === 'KeyZ') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
       else if (mod && c === 'KeyY') { e.preventDefault(); redo(); }
       else if (mod && c === 'KeyD') { if (store.sel && !store.tool) { e.preventDefault(); act('copy'); } }
+      else if (mod && c === 'KeyC') {                // text selected in a panel is copied as text, as usual
+        if (store.sel && !store.tool && !String(window.getSelection ? window.getSelection() : '')) { e.preventDefault(); if (copyPart(store.sel)) store.hint(L.copied, true); }
+      }
+      else if (mod && c === 'KeyV') { if (st.clip && !store.tool) { e.preventDefault(); pastePart(); } }
       else if (mod || e.altKey) return;
       else if (c === 'Escape') { if (!keysEl.hidden) showKeys(false); else if (store.picking) { store.picking = null; store.hint(null); } else if (store.drive) setDrive(false); else if (store.tool) setTool(null); else if (store.sel) store.select(null); }
       else if ((c === 'Delete' || c === 'Backspace') && store.sel) { e.preventDefault(); act(st.confirmDel ? 'delAll' : 'del'); }
