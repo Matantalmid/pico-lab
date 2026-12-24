@@ -859,9 +859,9 @@
         var lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], any = false;
         ids.forEach(function (id) { var g = store.A.G[id], b = g && !g.bad && boxFor(g, store.A); if (!b) return; any = true; for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], b.min[k]); hi[k] = Math.max(hi[k], b.max[k]); } });
         if (!any) return;
-        var th = orb.th, ph = Math.min(orb.ph, 1.25), side = (lo[2] + hi[2]) / 2 >= -1 ? 1 : -1;
-        if (Math.sin(orb.th) > -2) th = side > 0 ? 0.62 : Math.PI - 0.62;
-        C.animateTo(fitTo(lo, hi, th, ph, near ? 70 : 150));
+        /* from the side of the robot the part is on; a part on an upright face is seen from the side it faces */
+        var g0 = ids.length < 40 && store.A.G[ids[0]], v = g0 && !g0.bad && g0.type !== 'profile' && FACEV(g0), left = (lo[2] + hi[2]) / 2 < -1;
+        C.animateTo(fitTo(lo, hi, v ? v[0] + 0.4 : left ? Math.PI - 0.62 : 0.62, v ? v[1] - 0.2 : Math.min(orb.ph, 1.25), near ? 70 : 150));
       },
       zoom: function (f) { C.zoomBy(f); },
       /* where a part is on the screen (page pixels), for the tour's "show me"; null when it is not in front of the camera */
