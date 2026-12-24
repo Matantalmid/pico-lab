@@ -1605,7 +1605,7 @@
     id.stop = push(d, { type: 'estop', real: 1, on: { id: leg, f: '-x', s: 12 } });
     function put(key, kind, s, v, turn, name) { var q = { type: 'elec', kind: kind, on: { id: id.plate, f: '-x', s: s }, v: v, turn: turn || 0 }; if (name) q.name = T(name); id[key] = push(d, q); }
     put('xt', 'xt90', -26.5, 13); put('brk', 'breaker', -18.5, 10.5); put('con', 'contactor', -8, 10);
-    put('fuse', 'fuse', 0.5, 14.2); put('l24', 'lever', 1, 10); put('buck', 'buck', 12.5, 13.5); put('rx', 'receiver', 25, 13);
+    put('fuse', 'fuse', -2.7, 13); put('l24', 'lever', 1, 10); put('buck', 'buck', 12.5, 13.5); put('rx', 'receiver', 25, 13);
     put('l5', 'lever', 12, 7, 0, B('פיצול 5V', '5 V splitter')); put('l0', 'lever', 18.5, 7, 0, B('פיצול מינוס', 'Minus splitter')); put('pico', 'pico', 3, 1);
     put('fl', 'fuse20', -13, -3, 0, B('נתיך 20A שמאל', 'Left 20 A fuse')); put('fr', 'fuse20', 13, -3, 0, B('נתיך 20A ימין', 'Right 20 A fuse'));
     put('dl', 'driver', -22, -6, 0, B('בקר שמאל', 'Left driver')); put('dr', 'driver', 22, -6, 0, B('בקר ימין', 'Right driver')); put('bus', 'busbar', 0, -9);
@@ -1620,10 +1620,10 @@
     w('buck', 'OUTP', 'l5', 'L1', '18', 'orange'); w('l5', 'L2', 'pico', 'P39', '24', 'orange'); w('l5', 'L3', 'dl', 'VCC', '24', 'orange'); w('l5', 'L4', 'dr', 'VCC', '24', 'orange'); w('l5', 'L5', 'rx', 'IBUSP', '24', 'orange');
     w('buck', 'OUTM', 'l0', 'L1', '18', 'black'); w('l0', 'L2', 'pico', 'P38', '24', 'black'); w('l0', 'L3', 'dl', 'GND', '24', 'black'); w('l0', 'L4', 'dr', 'GND', '24', 'black'); w('l0', 'L5', 'rx', 'IBUSM', '24', 'black');
     /* motors */
-    w('dr', 'MP', ms[1], 'MP', '10', 'red'); w('dr', 'MM', ms[1], 'MM', '10', 'black'); w('dl', 'MP', ms[-1], 'MM', '10', 'red'); w('dl', 'MM', ms[-1], 'MP', '10', 'black');
+    w('dr', 'MP', ms[1], 'MP', '14', 'red'); w('dr', 'MM', ms[1], 'MM', '14', 'black'); w('dl', 'MP', ms[-1], 'MM', '14', 'red'); w('dl', 'MM', ms[-1], 'MP', '14', 'black');
     /* the minus line, then the plus line */
-    w('xt', 'BM', 'bus', 'T1', '10', 'black'); w('bus', 'T2', 'dl', 'BM', '10', 'black'); w('bus', 'T3', 'dr', 'BM', '10', 'black'); w('bus', 'T4', 'buck', 'INM', '18', 'black'); w('bus', 'T5', 'con', 'A2', '18', 'black');
-    w('xt', 'BP', 'brk', '1', '10', 'red'); w('brk', '2', 'con', '1', '10', 'red'); w('con', '2', 'fl', 'B', '10', 'red'); w('fl', 'A', 'dl', 'BP', '10', 'red'); w('con', '2', 'fr', 'A', '10', 'red'); w('fr', 'B', 'dr', 'BP', '10', 'red');
+    w('xt', 'BM', 'bus', 'T1', '10', 'black'); w('bus', 'T2', 'dl', 'BM', '14', 'black'); w('bus', 'T3', 'dr', 'BM', '14', 'black'); w('bus', 'T4', 'buck', 'INM', '18', 'black'); w('bus', 'T5', 'con', 'A2', '18', 'black');
+    w('xt', 'BP', 'brk', '1', '10', 'red'); w('brk', '2', 'con', '1', '10', 'red'); w('con', '2', 'fl', 'B', '10', 'red'); w('fl', 'A', 'dl', 'BP', '14', 'red'); w('con', '2', 'fr', 'A', '10', 'red'); w('fr', 'B', 'dr', 'BP', '14', 'red');
     /* the thin 24 V feed, through its own fuse: the converter, and the stop circuit */
     w('con', '1', 'fuse', 'A', '18', 'red'); w('fuse', 'B', 'l24', 'L1', '18', 'red'); w('l24', 'L2', 'buck', 'INP', '18', 'red'); w('l24', 'L3', 'stop', 'C', '18', 'red'); w('stop', 'NC', 'con', 'A1', '18', 'red');
     w('xt', 'AP', 'f40', 'B', '10', 'red'); w('f40', 'A', 'bat', 'P', '10', 'red'); w('xt', 'AM', 'bat', 'N', '10', 'black');

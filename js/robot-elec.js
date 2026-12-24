@@ -19,12 +19,13 @@
     solder: { name: B('הלחמה ושרוול מתכווץ', 'Solder and heat-shrink'), max: 1 },
     lever: { name: B('קצה חשוף של 11 מ"מ, מתחת לידית', '11 mm of bare wire, under the lever'), max: 1 },
     pin: { name: B('מחבר דופונט נקבה', 'Female Dupont connector'), max: 1 },
-    splice: { name: B('מחבר לחיצה ל-10 AWG, עם שרוול מתכווץ', '10 AWG butt splice, with heat-shrink'), max: 1 },
+    splice: { name: B('מחבר לחיצה, עם שרוול מתכווץ', 'Butt splice, with heat-shrink'), max: 1 },
     lead: { name: B('מחבר לחיצה אל החוט של החלק', 'Butt splice to the part\'s own lead'), max: 1 }
   };
   /* wire sizes: outside radius of a silicone wire (cm), and what it is for */
   var GAUGES = {
     '10': { name: '10 AWG', r: 0.275, amp: 60, bend: 2.2 },
+    '14': { name: '14 AWG', r: 0.175, amp: 20, bend: 1.4 },
     '18': { name: '18 AWG', r: 0.115, amp: 10, bend: 1 },
     '24': { name: '24 AWG', r: 0.075, amp: 2, bend: 0.6 }
   };
@@ -141,6 +142,8 @@
   /* ---------- the nets: what is joined to what ----------
      state.breaker (on), state.estop (pressed), state.coils ({ partId: closed }) */
   function key(e) { return e[0] + '.' + e[1]; }
+  /* the four power terminals of a driver are narrow: 14 AWG goes there, behind its own 20 A fuse. Everywhere else motor current needs 10 AWG */
+  function atDriver(by, w) { return [w.a, w.b].some(function (e) { return kindOf(by[e[0]]) === 'driver' && /^(BP|BM|MP|MM)$/.test(e[1]); }); }
   var THICK = { xt90: 1, breaker: 1, contactor: 1, busbar: 1, fuse20: 1, fuse40: 1 };
   /* opt.thick: only what can carry motor current. opt.pull: a kind of fuse that is taken out */
   function union(d, state, opt) {
@@ -160,7 +163,8 @@
       if (k === 'pico') { var gn = null; Object.keys(PICO).forEach(function (t) { if (PICO[t].gnd) { if (gn) tie(p.id + '.' + gn, p.id + '.' + t); gn = t; } }); }
       if (k === 'receiver') ['P', 'M'].forEach(function (r) { ['CH2', 'CH3', 'CH4', 'CH5', 'CH6', 'BVCC', 'IBUS', 'SENS'].forEach(function (c) { tie(p.id + '.CH1' + r, p.id + '.' + c + r); }); });
     });
-    (d.wires || []).forEach(function (w) { if (!opt.thick || w.g === '10') tie(key(w.a), key(w.b)); });
+    var byId = {}; if (opt.thick) d.parts.forEach(function (p) { byId[p.id] = p; });
+    (d.wires || []).forEach(function (w) { if (!opt.thick || w.g === '10' || (w.g === '14' && atDriver(byId, w))) tie(key(w.a), key(w.b)); });
     return root;
   }
   /* the voltage of every net, worked out until nothing changes: contactors close when their coil is fed,
@@ -310,7 +314,7 @@
     W.motors.forEach(function (m) {
       var p = by[m.id], a = on.of(m.id, 'MP'), b = on.of(m.id, 'MM'), u = (count[m.id + '.MP'] || []).concat(count[m.id + '.MM'] || []);
       if (a === '24' || b === '24') add('err', 'direct', [m.id], u, N(p).he + ' מחובר ישירות ל-24V, בלי בקר.', N(p).en + ' is joined straight to 24 V, with no driver.', B('כך הוא ירוץ במלוא המהירות ברגע שהמתח יעלה, ואי אפשר יהיה לעצור אותו מהשלט.', 'It would run at full speed as soon as power comes on, with no way to stop it from the remote.'));
-      else if (m.driver && ['MP', 'MM'].some(function (t) { var o = m.dir > 0 ? t : t === 'MP' ? 'MM' : 'MP'; return thick(m.id + '.' + t) !== thick(m.driver + '.' + o); })) add('err', 'path', [m.id], u, N(p).he + ': הדרך אל הבקר עוברת בחוט דק, או בחלק שלא מיועד לזרם של מנוע.', N(p).en + ': the way to its driver runs through a thin wire, or a part not made for motor current.', B('שני הכבלים של המנוע הולכים ישר לבקר, ב-10 AWG.', 'Both motor cables go straight to the driver, in 10 AWG.'));
+      else if (m.driver && ['MP', 'MM'].some(function (t) { var o = m.dir > 0 ? t : t === 'MP' ? 'MM' : 'MP'; return thick(m.id + '.' + t) !== thick(m.driver + '.' + o); })) add('err', 'path', [m.id], u, N(p).he + ': הדרך אל הבקר עוברת בחוט דק, או בחלק שלא מיועד לזרם של מנוע.', N(p).en + ': the way to its driver runs through a thin wire, or a part not made for motor current.', B('שני הכבלים של המנוע הולכים ישר לבקר, ב-14 AWG או עבה יותר.', 'Both motor cables go straight to the driver, in 14 AWG or thicker.'));
       else if (!m.driver) add('todo', 'open', [m.id], [], m.half ? N(p).he + ': שני החוטים צריכים להגיע אל M+ ו-M− של אותו בקר.' : N(p).he + ' לא מחובר לבקר.', m.half ? N(p).en + ': both leads must reach M+ and M− of the same driver.' : N(p).en + ' is not joined to a driver.');
     });
 
@@ -321,7 +325,7 @@
         /* the whole way of the motor current must be thick, not only each wire by itself */
         [['BP', bat.id + '.P', 'B+', 'לפלוס של המצבר', 'the battery\'s plus'], ['BM', bat.id + '.N', 'B−', 'למינוס של המצבר', 'the battery\'s minus']].forEach(function (z) {
           var v = on.of(q.id, z[0]);
-          if ((v === '24' || v === '0') && count[q.id + '.' + z[0]] && thick(q.id + '.' + z[0]) !== thick(z[1])) add('err', 'path', [q.id], count[q.id + '.' + z[0]], N(by[q.id]).he + ': הדרך מ-' + z[2] + ' ' + z[3] + ' עוברת בחוט דק, או בחלק שלא מיועד לזרם של מנוע.', N(by[q.id]).en + ': the way from ' + z[2] + ' to ' + z[4] + ' runs through a thin wire, or a part not made for motor current.', B('כל הדרך צריכה להיות ב-10 AWG, דרך XT90, נתיך MAXI, מפסק, ממסר ופס חיבורים בלבד. מחבר ידיות ולחצן חירום יתחממו ויישרפו.', 'The whole way must be 10 AWG, through the XT90, MAXI fuses, breaker, contactor and busbar only. A lever connector or the stop button would overheat.'));
+          if ((v === '24' || v === '0') && count[q.id + '.' + z[0]] && thick(q.id + '.' + z[0]) !== thick(z[1])) add('err', 'path', [q.id], count[q.id + '.' + z[0]], N(by[q.id]).he + ': הדרך מ-' + z[2] + ' ' + z[3] + ' עוברת בחוט דק, או בחלק שלא מיועד לזרם של מנוע.', N(by[q.id]).en + ': the way from ' + z[2] + ' to ' + z[4] + ' runs through a thin wire, or a part not made for motor current.', B('כל הדרך צריכה להיות ב-10 AWG (ובהדקים של הבקר 14 AWG), דרך XT90, נתיך MAXI, מפסק, ממסר ופס חיבורים בלבד. מחבר ידיות ולחצן חירום יתחממו ויישרפו.', 'The whole way must be 10 AWG (14 AWG at the terminals of the driver), through the XT90, MAXI fuses, breaker, contactor and busbar only. A lever connector or the stop button would overheat.'));
         });
         if (off.of(q.id, 'BP') === '24') add('err', 'noBreaker', [q.id], [], N(by[q.id]).he + ' מחובר למצבר בלי לעבור במפסק.', N(by[q.id]).en + ' is joined to the battery without passing the breaker.', B('בקצר שום דבר לא ינתק את הזרם.', 'Nothing would cut the current in a short.'));
         else if (stop.of(q.id, 'BP') === '24') add('err', 'noStop', [q.id], [], 'לחצן החירום לא מנתק את ' + N(by[q.id]).he + '.', 'The emergency stop does not cut ' + N(by[q.id]).en + '.', B('הפלוס של הבקרים צריך לעבור במגע הראשי של הממסר, וסליל הממסר צריך לעבור בלחצן.', 'The drivers\' plus must pass the main contact of the contactor, and its coil must pass the button.'));
@@ -342,6 +346,12 @@
       });
       if (bats.length > 1) add('warn', 'bats', bats.map(function (p) { return p.id; }), [], 'יש יותר ממצבר אחד.', 'There is more than one battery.', B('מצברים במקביל מזרימים זה לזה זרם גדול ברגע החיבור.', 'Batteries in parallel push a large current into each other the moment they are joined.'));
       if (!list('xt90').length) add('warn', 'noXt', [bat.id], [], 'אין XT90 בין המצבר לרובוט.', 'There is no XT90 between the battery and the robot.', B('בלעדיו אי אפשר לנתק את המצבר ביד, בלי כלים.', 'Without it the battery cannot be disconnected by hand, with no tools.'));
+      var bare = union(d, { breaker: false, estop: false, coils: {} }, { pull: { xt90: 1 } });
+      list('xt90').forEach(function (p) {
+        if (['P', 'N'].some(function (t) { var r = bare(bat.id + '.' + t); return bare(p.id + '.BP') === r || bare(p.id + '.BM') === r; })) add('err', 'xtRev', [p.id], [], N(p).he + ' הפוך: המצבר צריך להגיע לצד המצבר.', N(p).en + ' is the wrong way round: the battery should reach the battery side.', B('בצד הרובוט הפינים חשופים. אם המצבר מחובר אליהם, נגיעה בכלי מתכת יוצרת קצר גם כשהמחבר פתוח.', 'The robot side has bare pins. With the battery on them, a metal tool makes a short even when the connector is open.'));
+      });
+      var first = list('fuse40').some(function (p) { return bare(p.id + '.A') === bare(bat.id + '.P'); });
+      if (list('fuse40').length && !first) add('warn', 'mainLate', list('fuse40').map(function (p) { return p.id; }), [], 'הנתיך של 40A לא צמוד למצבר.', 'The 40 A fuse is not right by the battery.', B('הוא צריך להיות הדבר הראשון על כבל הפלוס, לפני ה-XT90 והמפסק. כל מה שלפניו לא מוגן.', 'It should be the first thing on the plus cable, before the XT90 and the breaker. Everything before it is unprotected.'));
       var noMain = union(d, { breaker: true, estop: false, coils: shut }, { pull: { fuse40: 1 } }), noMot = union(d, { breaker: true, estop: false, coils: shut }, { pull: { fuse20: 1 } });
       W.drivers.forEach(function (q) {
         if (on.of(q.id, 'BP') !== '24') return;
@@ -357,10 +367,12 @@
       var pa = by[w.a[0]], pb = by[w.b[0]], ta = pa && term(pa, w.a[1]), tb = pb && term(pb, w.b[1]);
       if (!ta || !tb) return;
       var no = i + 1, heavy = ta.w === 'heavy' && tb.w === 'heavy', v = on.V[on.root(key(w.a))];
-      if (heavy && w.g !== '10') add('err', 'thin', [], [w.id], 'כבל ' + no + ' מוליך את זרם המנועים, ו-' + GAUGES[w.g].name + ' דק מדי בשבילו. צריך 10 AWG.', 'Wire ' + no + ' carries the motor current, and ' + GAUGES[w.g].name + ' is too thin for it. Use 10 AWG.', B('חוט דק מתחמם, והבידוד שלו נמס.', 'A thin wire heats up until its insulation melts.'));
+      var need = atDriver(by, w) ? '14 AWG' : '10 AWG';
+      if (heavy && w.g !== '10' && !(w.g === '14' && atDriver(by, w))) add('err', 'thin', [], [w.id], 'כבל ' + no + ' מוליך את זרם המנועים, ו-' + GAUGES[w.g].name + ' דק מדי בשבילו. צריך ' + need + '.', 'Wire ' + no + ' carries the motor current, and ' + GAUGES[w.g].name + ' is too thin for it. Use ' + need + '.', B('חוט דק מתחמם, והבידוד שלו נמס.', 'A thin wire heats up until its insulation melts.'));
       [[pa, ta], [pb, tb]].forEach(function (q) { if (w.g === '10' && (q[1].fit === 'pin' || q[1].fit === 'lever' || q[1].fit === 'spade')) add('err', 'thick', [q[0].id], [w.id], 'כבל ' + no + ': ‏10 AWG עבה מדי להדק ' + L2(q[1].n).he + '.', 'Wire ' + no + ': 10 AWG is too thick for terminal ' + L2(q[1].n).en + '.'); });
+      if (w.g === '10' && atDriver(by, w)) add('info', 'tight', [], [w.id], 'כבל ' + no + ': ‏10 AWG כנראה לא ייכנס להדק הירוק של הבקר. עדיף 14 AWG עם שרוולית.', 'Wire ' + no + ': 10 AWG probably does not fit the green terminal of the driver. 14 AWG with a ferrule is better.');
       if (w.g === '24' && v === '24') add('warn', 'thin24', [], [w.id], 'כבל ' + no + ' מוליך 24V. השתמשו לפחות ב-18 AWG.', 'Wire ' + no + ' carries 24 V. Use at least 18 AWG.');
-      if (w.g !== '10' && v === '24' && bat && noFuse(key(w.a)) === noFuse(bat.id + '.P') && !(kindOf(pa) === 'fuse' && tb.w === 'heavy') && !(kindOf(pb) === 'fuse' && ta.w === 'heavy')) add('err', 'nofuse', [], [w.id], 'כבל ' + no + ' הוא חוט דק שמחובר ל-24V בלי נתיך 5A בדרך.', 'Wire ' + no + ' is a thin wire on 24 V with no 5 A fuse on the way.', B('המפסק הראשי ייפול רק ב-40A, והחוט הדק יישרף הרבה לפני כן. הוסיפו בית נתיך של 5A.', 'The main breaker trips only at 40 A, and the thin wire burns long before that. Add a 5 A fuse holder.'));
+      if (w.g !== '10' && !(w.g === '14' && atDriver(by, w)) && v === '24' && bat && noFuse(key(w.a)) === noFuse(bat.id + '.P') && !(kindOf(pa) === 'fuse' && tb.w === 'heavy') && !(kindOf(pb) === 'fuse' && ta.w === 'heavy')) add('err', 'nofuse', [], [w.id], 'כבל ' + no + ' הוא חוט דק שמחובר ל-24V בלי נתיך 5A בדרך.', 'Wire ' + no + ' is a thin wire on 24 V with no 5 A fuse on the way.', B('המפסק הראשי ייפול רק ב-40A, והחוט הדק יישרף הרבה לפני כן. הוסיפו בית נתיך של 5A.', 'The main breaker trips only at 40 A, and the thin wire burns long before that. Add a 5 A fuse holder.'));
       if (v === '24' && w.c === 'black') add('warn', 'color', [], [w.id], 'כבל ' + no + ' הוא פלוס 24V בצבע שחור.', 'Wire ' + no + ' is 24 V plus in black.', B('שחור שמור למינוס. בצבע מטעה קל לטעות כשמתקנים.', 'Black is kept for minus. A misleading colour invites mistakes during repairs.'));
       if (v === '0' && w.c === 'red') add('warn', 'color', [], [w.id], 'כבל ' + no + ' הוא מינוס בצבע אדום.', 'Wire ' + no + ' is minus in red.', B('אדום שמור לפלוס.', 'Red is kept for plus.'));
     });
@@ -377,7 +389,7 @@
     if (list('estop').length && list('contactor').length && W.motors.length) add('info', 'restart', list('estop').map(function (p) { return p.id; }), [], 'שחרור לחצן החירום מחזיר מתח למנועים מיד. לפני השחרור: הסטיק באמצע, ואף אחד לא ליד הגלגלים.', 'Releasing the emergency stop gives the motors power at once. Before releasing it: stick in the middle, and nobody near the wheels.', B('ברובוט שעובד ליד אנשים מוסיפים לחצן התנעה נפרד, כך ששחרור לבדו לא מפעיל כלום.', 'A robot that works near people gets a separate start button, so that releasing alone switches nothing on.'));
     if (bat && W.drivers.length) {
       add('info', 'marks', W.drivers.map(function (q) { return q.id; }), [], 'את B+, ‏B−, ‏M+ ו-M− מחברים לפי הכיתוב על הכרטיס שלכם, לא לפי המיקום במודל.', 'Join B+, B−, M+ and M− by the print on your own board, not by their place in the model.', B('המוכר לא מראה את סדר ההדקים, ולכן הסדר במודל הוא הערכה. היפוך של B+ ו-B− שורף את הבקר.', 'The seller does not show the order of the terminals, so the order in the model is an estimate. Swapping B+ and B− burns the driver.'));
-      add('info', 'cover', [bat.id].concat(list('contactor').map(function (p) { return p.id; })), [], 'כסו את הקטבים של המצבר ואת ברגי הממסר בכיסויי גומי, וסגרו את הפלטה בקופסה אטומה (IP54 ומעלה).', 'Cover the battery posts and the contactor studs with rubber boots, and close the plate in a sealed box (IP54 or better).', B('כלי מתכת שנופל על שני הקטבים יוצר קצר. גשם ובוץ על הכרטיסים עושים אותו דבר לאט יותר.', 'A metal tool that falls across the two posts makes a short. Rain and mud on the boards do the same more slowly.'));
+      add('info', 'cover', [bat.id].concat(list('contactor').map(function (p) { return p.id; })), [], 'כסו את הקטבים של המצבר ואת ברגי הממסר בכיסויי גומי, וסגרו את הפלטה בקופסת פלסטיק אטומה (IP54 ומעלה), כשהידית של המפסק הראשי נגישה מבחוץ.', 'Cover the battery posts and the contactor studs with rubber boots, and close the plate in a sealed plastic box (IP54 or better), with the handle of the main breaker within reach from outside.', B('כלי מתכת שנופל על שני הקטבים יוצר קצר. גשם ובוץ על הכרטיסים עושים אותו דבר לאט יותר.', 'A metal tool that falls across the two posts makes a short. Rain and mud on the boards do the same more slowly.'));
     }
     return out;
   }
@@ -408,7 +420,7 @@
   function suggest(d, a, b) {
     var by = {}; d.parts.forEach(function (p) { by[p.id] = p; });
     var ta = term(by[a[0]], a[1]), tb = term(by[b[0]], b[1]), W = wiring(d), va = W.on.of(a[0], a[1]), vb = W.on.of(b[0], b[1]), v = va || vb;
-    var heavy = ta.w === 'heavy' && tb.w === 'heavy', logic = ta.w === 'logic' || tb.w === 'logic', g = heavy ? '10' : logic && v !== '24' ? '24' : '18', c;
+    var heavy = ta.w === 'heavy' && tb.w === 'heavy', logic = ta.w === 'logic' || tb.w === 'logic', g = heavy ? (atDriver(by, { a: a, b: b }) ? '14' : '10') : logic && v !== '24' ? '24' : '18', c;
     var ids = [a[1], b[1]], plus = ids.some(function (t) { return /^(P|AP|BP|INP|OUTP|MP|VCC|P39|P40|A1|C|NC)$/.test(t) || /P$/.test(t) && !/^L|^T/.test(t); }), minus = ids.some(function (t) { return /^(N|AM|BM|INM|OUTM|MM|GND|A2)$/.test(t) || /M$/.test(t); });
     if (v === '24') c = 'red'; else if (v === '0') c = 'black'; else if (v === '5') c = 'orange';
     else if (ids.indexOf('RPWM') >= 0) c = 'yellow'; else if (ids.indexOf('LPWM') >= 0) c = 'green'; else if (ids.indexOf('REN') >= 0) c = 'blue'; else if (ids.indexOf('LEN') >= 0) c = 'purple';
@@ -560,10 +572,11 @@
   function notes(by, w, W) {
     var out = [], ends = [w.a, w.b].map(function (e) { return { k: kindOf(by[e[0]]), t: e[1] }; }), v = W.on.V[W.on.root(key(w.a))];
     function any(k, re) { return ends.some(function (e) { return e.k === k && (!re || re.test(e.t)); }); }
-    if (any('driver', /^(BP|BM|MP|MM)$/)) out.push(B('חברו לפי הכיתוב שעל הכרטיס, לא לפי המיקום במודל.', 'Follow the print on the board, not the place in the model.'), B('ארבעה כבלי 10 AWG כנראה לא ייכנסו זה ליד זה להדקים הירוקים. מדדו אותם, ואם צריך לחצו לקצה הכבל סיכת כבל דקה.', 'Four 10 AWG cables probably do not fit side by side in the green terminals. Measure them, and if needed crimp a thin pin terminal on the end of the cable.'));
+    if (any('driver', /^(BP|BM|MP|MM)$/)) out.push(B('חברו לפי הכיתוב שעל הכרטיס, לא לפי המיקום במודל.', 'Follow the print on the board, not the place in the model.'), B('שרוולית על הקצה, להדק חזק, ואז למשוך את הכבל כדי לוודא שהוא לא יוצא.', 'A ferrule on the end, tighten well, then pull the cable to make sure it stays in.'));
     if (any('xt90', /^A/)) out.push(B('הלחימו את ה-XT90 על השולחן, לפני שהכבל נוגע במצבר. לצד המצבר הולך החצי שהמגעים שלו מוסתרים (נקבה).', 'Solder the XT90 on the bench, before the cable touches the battery. The battery side gets the half with hidden contacts (female).'));
     if (any('battery', /^P$/)) out.push(B('הנתיך של 40A נשאר בחוץ. אחרי ההידוק מכסים את הקוטב בכיסוי גומי.', 'Leave the 40 A fuse out. Once tightened, cover the post with a rubber boot.'));
     if (any('battery', /^N$/)) out.push(B('זה הכבל האחרון. כלי שנוגע בו ובפלוס ביחד יוצר קצר, לכן קודם מכסים את הפלוס.', 'This is the last cable. A tool that touches it and the plus together makes a short, so cover the plus first.'));
+    if (any('contactor', /^[12]$/)) out.push(B('שרוול מתכווץ על הצוואר של הנעל, ושתי הנעליים פונות לכיוונים מנוגדים. נעל שמסתובבת ונוגעת בבורג השני עוקפת את לחצן החירום.', 'Heat-shrink on the barrel of the lug, and the two sides point apart. A lug that turns and touches the other stud bypasses the emergency stop.'));
     if (any('contactor', /^A/)) out.push(B('A1 הוא הפלוס ו-A2 המינוס. אם בין ההדקים של הממסר שלכם אין רכיב הגנה קטן, הוסיפו דיודה 1N4007, עם הפס שלה אל A1.', 'A1 is plus and A2 is minus. If your contactor has no small protection part between the tabs, add a 1N4007 diode with its band towards A1.'));
     if (any('fuse', /^A$/) && w.g !== '10') out.push(B('הקטע הזה עוד לא מוגן בנתיך, לכן משאירים אותו קצר ככל האפשר.', 'This piece is not protected by the fuse yet, so keep it as short as you can.'));
     if (any('receiver')) out.push(B('בדקו על המקלט איזו שורת פינים היא האות, איזו + ואיזו −.', 'Check on the receiver which row of pins is signal, which is + and which is −.'));
@@ -575,7 +588,7 @@
     return (d.wires || []).map(function (w, i) {
       var ka = kindOf(by[w.a[0]]), kb = kindOf(by[w.b[0]]), v = W.on.V[W.on.root(key(w.a))], has = function (k) { return ka === k || kb === k; }, st, r = route(d, G, w, i);
       if (has('battery') || has('fuse40')) st = 6; else if (has('motor')) st = 2; else if (v === undefined) st = 0;
-      else if (w.g === '10') st = v === '0' ? 3 : 4; else if (v === '5' || (v === '0' && !has('contactor'))) st = 1; else st = 5;
+      else if (w.g === '10' || atDriver(by, w)) st = v === '0' ? 3 : 4; else if (v === '5' || (v === '0' && !has('contactor'))) st = 1; else st = 5;
       var flip = ka === 'battery', A = flip ? w.b : w.a, Z = flip ? w.a : w.b;      // the battery end is always done last
       return { w: w, no: i + 1, stage: st, last: has('battery') && (w.a[1] === 'N' || w.b[1] === 'N') ? 1 : 0, notes: notes(by, w, W), len: r ? cutLen(r.len) : 0, a: { name: endName(d, A), fit: by[A[0]] && term(by[A[0]], A[1]) ? fitOf(by[A[0]], A[1]).name : null }, b: { name: endName(d, Z), fit: by[Z[0]] && term(by[Z[0]], Z[1]) ? fitOf(by[Z[0]], Z[1]).name : null } };
     }).sort(function (x, y) { return x.stage - y.stage || x.last - y.last || x.no - y.no; });

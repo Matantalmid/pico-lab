@@ -627,7 +627,7 @@
       else acts += (p.type === 'profile' || p.type === 'shape' || p.type === 'label' || (p.type === 'brace' && !p.a) ? '<button type="button" class="btn ghost small" data-act="copy" title="Ctrl+D">' + T(L.copy) + '</button>' : '') + (st.opts[p.type] || D.SLOT[p.type] || p.type === 'wheel' || p.type === 'bracket' ? '<button type="button" class="btn ghost small" data-act="dup">' + T(L.dup) + '</button>' : '') + '<button type="button" class="btn ghost small" data-act="del">' + T(L.del) + '</button>';
       return html + '<div class="rf-acts">' + acts + '</div>';
     }
-    function startButtons() { return '<div class="rf-acts"><button type="button" class="btn ghost small" data-start="empty">' + T(L.startEmpty) + '</button><button type="button" class="btn ghost small" data-start="frame">' + T(L.startFrame) + '</button><button type="button" class="btn ghost small" data-start="robot">' + T(L.startRobot) + '</button><button type="button" class="btn ghost small" data-start="wired">' + T(L.startWired) + '</button></div>'; }
+    function startButtons() { return '<div class="rf-acts">' + [['wired', L.startWired], ['robot', L.startRobot], ['frame', L.startFrame], ['empty', L.startEmpty]].map(function (q, i) { return '<button type="button" class="btn small' + (i ? ' ghost' : '') + '" data-start="' + q[0] + '">' + T(q[1]) + '</button>'; }).join('') + '</div>'; }
     /* the small panel beside the model: the selected part, the options of the part being placed, or the first steps */
     function renderInspector() {
       var cur = store.tool && store.tool.type, html = '';

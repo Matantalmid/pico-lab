@@ -77,7 +77,7 @@
         var r = E.route(d, A.G, w, i);
         if (!r) return;
         routes[w.id] = r;
-        var m = look(w, sim, order), g = new THREE.Group(), me = new THREE.Mesh(tube(r.pts, E.GAUGES[w.g].r, w.g === '10' ? 9 : 6), m), dim = order && order.cur !== w.id && !w.ok;
+        var m = look(w, sim, order), g = new THREE.Group(), me = new THREE.Mesh(tube(r.pts, E.GAUGES[w.g].r, w.g === '10' || w.g === '14' ? 9 : 6), m), dim = order && order.cur !== w.id && !w.ok;
         me.userData.own = true; me.castShadow = !dim; g.userData.wire = w.id; g.add(me);
         if (!dim) { ending(E.term(parts[w.a[0]], w.a[1]).fit, w, r.a, m, g); ending(E.term(parts[w.b[0]], w.b[1]).fit, w, r.b, m, g); }
         if (W.sel === w.id && W.on && W.view === 'join') (w.via || []).forEach(function (q) { var pg = A.G[q.on]; if (pg && pg.c) { var c = new THREE.Mesh(geoDot, mat('#1f6feb', 'glow')); c.scale.setScalar(0.5); c.position.set(pg.c[0] + q.o[0], pg.c[1] + q.o[1], pg.c[2] + q.o[2]); g.add(c); } });
@@ -211,7 +211,7 @@
     function wireCard(w) {
       var no = wireNo(w.id);
       return '<div class="card rw-sel"><b>' + sw(w.c) + T(L.wire) + ' ' + no + '</b><p>' + esc(T(E.endName(store.d, w.a))) + ' <span aria-hidden="true">⇄</span> ' + esc(T(E.endName(store.d, w.b))) + '</p>' +
-        '<div class="rf-f"><span>' + T(L.size) + '</span><span class="chips" style="margin:0">' + ['10', '18', '24'].map(function (g) { return btn('data-wset="g|' + g + '"', '<span class="ltr">' + E.GAUGES[g].name + '</span>', 'chip' + (w.g === g ? ' on' : '')); }).join('') + '</span></div>' +
+        '<div class="rf-f"><span>' + T(L.size) + '</span><span class="chips" style="margin:0">' + ['10', '14', '18', '24'].map(function (g) { return btn('data-wset="g|' + g + '"', '<span class="ltr">' + E.GAUGES[g].name + '</span>', 'chip' + (w.g === g ? ' on' : '')); }).join('') + '</span></div>' +
         '<div class="rf-f"><span>' + T(L.colour) + '</span><span class="rw-cols">' + Object.keys(E.COLORS).map(function (c) { return '<button type="button" class="rw-c' + (w.c === c ? ' on' : '') + '" data-wset="c|' + c + '" style="background:' + E.COLORS[c].hex + '" title="' + esc(T(E.COLORS[c].name)) + '" aria-label="' + esc(T(E.COLORS[c].name)) + '"></button>'; }).join('') + '</span></div>' +
         '<p class="muted">' + T(L.cut) + ' <b class="ltr">' + len(w) + '</b> ' + T(L.cm) + '</p><div class="rf-acts">' + (w.via ? btn('data-wact="unclip"', T(L.unclip)) : '') + btn('data-wact="del"', T(L.del)) + '</div></div>';
     }
