@@ -21,7 +21,7 @@
 
   /* ---------- the parts: names and what each one does ---------- */
   var PARTS = {
-    profile: { name: B('פרופיל אלומיניום 4040', '4040 aluminium profile'), role: B('השלדה: היא נושאת את הרובוט ואת הארגזים, עד 85 ק"ג.', 'The frame: carries the robot and the crates, up to 85 kg.'), to: B('כל שאר החלקים מוברגים אליו.', 'Every other part bolts onto it.'), note: B('8 מטרים, שנחתכים לפי המידות שתבחרו.', '8 metres, cut to the dimensions you choose.') },
+    profile: { name: B('פרופיל אלומיניום 4040', '4040 aluminium profile'), role: B('השלדה: היא נושאת את הרובוט ואת הארגזים, עד 85 ק"ג.', 'The frame: carries the robot and the crates, up to 85 kg.'), to: B('כל שאר החלקים מוברגים אליו.', 'Every other part bolts onto it.'), note: B('נחתך לפי המידות. תוכנית החיתוך: "הרכבה", "חיתוך".', 'Cut to size. The cutting plan: "Build it", "Cutting".') },
     bracket: { name: B('זווית 90 מעלות ל-4040', '4040 corner bracket'), role: B('שומרת על הפינות ישרות, כדי שהשלדה לא תקרוס הצידה.', 'Keeps the corners square, so the frame does not fold sideways.'), to: B('בכל נקודה שבה נפגשות שתי קורות.', 'At every joint between two beams.'), note: B('5 אריזות של 5.', '5 packs of 5.') },
     tnut: { name: B('אומי פטיש M8', 'M8 T-nuts'), role: B('הם מחליקים לתוך החריץ של הפרופיל, ואליהם מבריגים את הברגים. כך מחברים חלקים בלי לקדוח.', 'They slide into the profile slot and take the bolts. This joins parts without drilling.'), to: B('בתוך חריצי הפרופיל.', 'Inside the profile slots.'), note: B('8 אריזות של 10.', '8 packs of 10.') },
     bolt: { name: B('ברגי אלן M8', 'M8 socket bolts'), role: B('מחברים את הזוויות, המיסבים והמנועים לאומי הפטיש.', 'Join brackets, bearings and motors to the T-nuts.'), to: B('לתוך אומי הפטיש.', 'Into the T-nuts.') },

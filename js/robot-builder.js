@@ -27,10 +27,10 @@
     var fill = new THREE.DirectionalLight(0xffffff, 0.2); fill.position.set(-160, 80, -120); scene.add(fill);
 
     /* ---------- the place: a work pad in a field, crop rows, a barn, trees, hills and sky ---------- */
-    var PAD = 220, bed = new THREE.Group();
+    var PAD = 220, bed = new THREE.Group(), fieldG = new THREE.Group(), shopG = null; scene.add(fieldG);
     (function () {
       function S(color) { return new THREE.MeshStandardMaterial({ color: color, roughness: 1 }); }
-      function add(geo, mat, x, y, z, parent) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); (parent || scene).add(m); return m; }
+      function add(geo, mat, x, y, z, parent) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); (parent || fieldG).add(m); return m; }
       function flat(w, d, mat, y) { var m = add(new THREE.PlaneGeometry(w, d), mat, 0, y, 0); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; return m; }
       var rnd = (function (s) { return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; })(7919);
       /* sky: a gradient dome, a sun and a few clouds */
@@ -46,15 +46,15 @@
       for (var ci = 0; ci < 11; ci++) {
         var ca = ci / 11 * Math.PI * 2 + rnd(), cr = 3000 + rnd() * 1800, cg = new THREE.Group();
         for (var cj = 0; cj < 4; cj++) { var pf = add(puff, cloudMat, (cj - 1.5) * 190 + rnd() * 60, rnd() * 40, rnd() * 120, cg); pf.scale.set(200 + rnd() * 120, 70 + rnd() * 50, 150 + rnd() * 80); }
-        cg.position.set(Math.cos(ca) * cr, 1300 + rnd() * 700, Math.sin(ca) * cr); scene.add(cg);
+        cg.position.set(Math.cos(ca) * cr, 1300 + rnd() * 700, Math.sin(ca) * cr); fieldG.add(cg);
       }
       /* ground: meadow, a ploughed field, and the packed-earth pad the robot is built on */
       flat(16000, 16000, S(0x86a85c), -1.2);
       flat(2500, 1900, S(0x8c6a45), -0.8);
       flat(PAD * 2 + 14, PAD * 2 + 14, S(0xa98d5c), -0.4);          // flat sheets, so that looking up from below the floor still shows the robot
       flat(PAD * 2, PAD * 2, S(0xd0b27c), -0.06);
-      var grid = new THREE.GridHelper(PAD * 2, PAD * 2 / 5, 0x8a6f3c, 0xb5935a); grid.position.y = 0.02; grid.material.transparent = true; grid.material.opacity = 0.5; scene.add(grid);
-      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-PAD, 0.06, 0), new THREE.Vector3(PAD, 0.06, 0)]), new THREE.LineBasicMaterial({ color: 0xff4d6d })));
+      var grid = new THREE.GridHelper(PAD * 2, PAD * 2 / 5, 0x8a6f3c, 0xb5935a); grid.position.y = 0.02; grid.material.transparent = true; grid.material.opacity = 0.5; fieldG.add(grid);
+      fieldG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-PAD, 0.06, 0), new THREE.Vector3(PAD, 0.06, 0)]), new THREE.LineBasicMaterial({ color: 0xff4d6d })));
       /* crop rows across the field; the middle row is the bed the robot drives over */
       var soil = S(0x6b4a2c), leafGeo = new THREE.IcosahedronGeometry(1, 0), leafMat = S(0xffffff), moundGeo = new THREE.BoxGeometry(1, 1, 1), zs = [], dm = new THREE.Object3D(), col = new THREE.Color(), n = 0, zi;
       for (zi = 4; zi <= 12; zi++) { zs.push(zi * 70 - 10); zs.push(-(zi * 70 - 10)); }
@@ -67,20 +67,20 @@
           plants.setMatrixAt(n, dm.matrix); plants.setColorAt(n, col.setHSL(0.29 + rnd() * 0.06, 0.5, 0.26 + rnd() * 0.1)); n++;
         }
       });
-      scene.add(plants);
+      fieldG.add(plants);
       var bedMound = add(moundGeo, soil, 0, 3.5, 0, bed); bedMound.scale.set(2400, 7, 22); bedMound.receiveShadow = true;
       var bedPlants = new THREE.InstancedMesh(new THREE.ConeGeometry(5, 13, 7), S(0x2f7d3a), 110);
       for (zi = 0; zi < 110; zi++) { dm.position.set(-1190 + zi * 21.8, 13.5, (zi % 2) * 2 - 1); dm.scale.set(1, 1, 1); dm.rotation.y = 0; dm.updateMatrix(); bedPlants.setMatrixAt(zi, dm.matrix); }
       bedPlants.castShadow = true; bed.add(bedPlants);
       var tunnel = add(new THREE.BoxGeometry(360, D.BED.h, D.BED.w), new THREE.MeshBasicMaterial({ color: 0x3fb950, transparent: true, opacity: 0.13, depthWrite: false }), 0, D.BED.h / 2, 0, bed);
-      tunnel.renderOrder = 5; scene.add(bed);
+      tunnel.renderOrder = 5; fieldG.add(bed);
       /* a fence around the field */
       var wood = S(0x8a6a44), posts = new THREE.InstancedMesh(new THREE.BoxGeometry(7, 70, 7), wood, 120), pn = 0;
       [[-1250, -950, 1, 0, 2500], [-1250, 950, 1, 0, 2500], [-1250, -950, 0, 1, 1900], [1250, -950, 0, 1, 1900]].forEach(function (f) {
         for (var q = 0; q <= f[4]; q += 100) { dm.position.set(f[0] + f[2] * q, 33, f[1] + f[3] * q); dm.scale.set(1, 1, 1); dm.rotation.y = 0; dm.updateMatrix(); if (pn < 120) posts.setMatrixAt(pn++, dm.matrix); }
         [28, 52].forEach(function (h) { var r = add(moundGeo, wood, f[0] + f[2] * f[4] / 2, h, f[1] + f[3] * f[4] / 2); r.scale.set(f[2] ? f[4] : 3, 6, f[3] ? f[4] : 3); });
       });
-      posts.count = pn; scene.add(posts);
+      posts.count = pn; fieldG.add(posts);
       /* a barn with a silo, a greenhouse, trees, far hills */
       var barn = new THREE.Group(), red = S(0xa8402f), roofM = S(0x5a4a44), white = S(0xf1ece2);
       add(new THREE.BoxGeometry(420, 230, 300), red, 0, 115, 0, barn);
@@ -88,7 +88,7 @@
       add(new THREE.BoxGeometry(110, 150, 6), white, 0, 75, 152, barn);
       add(new THREE.CylinderGeometry(70, 70, 380, 20), S(0xb9bfc4), 320, 190, -40, barn);
       add(new THREE.SphereGeometry(70, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), S(0x9aa1a6), 320, 380, -40, barn);
-      barn.position.set(-1500, 0, -1350); barn.rotation.y = 0.5; scene.add(barn);
+      barn.position.set(-1500, 0, -1350); barn.rotation.y = 0.5; fieldG.add(barn);
       var gh = add(new THREE.CylinderGeometry(160, 160, 640, 24, 1, true, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0xe9f3f1, roughness: 0.4, transparent: true, opacity: 0.6, side: THREE.DoubleSide }), 1500, 0, -1300);
       gh.rotation.z = Math.PI / 2; gh.rotation.y = 0.3;
       var trunkGeo = new THREE.CylinderGeometry(9, 13, 130, 7), crownGeo = new THREE.IcosahedronGeometry(1, 1), trunkM = S(0x6a4a2e), crowns = [S(0x3d7a3a), S(0x4c8f45), S(0x2f6b34)];
@@ -97,7 +97,7 @@
         add(trunkGeo, trunkM, 0, 65, 0, g);
         var c1 = add(crownGeo, crowns[Math.floor(rnd() * 3)], 0, 190, 0, g); c1.scale.set(95, 85, 95);
         var c2 = add(crownGeo, crowns[Math.floor(rnd() * 3)], 30, 255, -15, g); c2.scale.set(65, 60, 65);
-        g.position.set(t[0], 0, t[1]); g.scale.setScalar(s); g.rotation.y = rnd() * 6; scene.add(g);
+        g.position.set(t[0], 0, t[1]); g.scale.setScalar(s); g.rotation.y = rnd() * 6; fieldG.add(g);
       });
       var hillGeo = new THREE.SphereGeometry(1, 24, 12), hills = [S(0x7fa37a), S(0x8fb08a), S(0x9dbba0)];
       for (var hi = 0; hi < 14; hi++) {
@@ -106,6 +106,15 @@
       }
     })();
 
+    /* the workshop: a bench in a room, for the "Build it" tab. Made the first time it is needed */
+    var inside = false;
+    function setting() {
+      inside = !!(store.build.on || (play && play.on()) || (store.d.meta && store.d.meta.place === 'bench' && !store.d.parts.some(function (p) { return p.type === 'wheel' || p.type === 'track'; }))) && !!P.robotShop;      // the test stand is a bench thing, so it always stands there
+      if (inside && !shopG) { shopG = P.robotShop(THREE); scene.add(shopG); }
+      if (shopG) shopG.visible = inside;
+      fieldG.visible = !inside; host.classList.toggle('rb-inside', inside);
+      C.limit(inside ? 1.5 : 2.3, inside ? 560 : 1200, inside ? -70 : 0);
+    }
     var partsG = new THREE.Group(), ghostG = new THREE.Group(), marksG = new THREE.Group(), handlesG = new THREE.Group(), measureG = new THREE.Group();
     var wires = P.robotWires(THREE, kit, store); scene.add(wires.group); wires.group.matrixAutoUpdate = false;
     scene.add(partsG); scene.add(ghostG); scene.add(marksG); scene.add(handlesG); scene.add(measureG);
@@ -117,7 +126,7 @@
     var stretchMat = new THREE.MeshBasicMaterial({ color: 0xf2994a, depthTest: false, transparent: true, opacity: 0.95 });
 
     var arcMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false }), rotGeos = [];
-    var dirty = true, theta = 0, focusIds = [], chainFirst = null, measurePts = [], handles = [], byId = {}, touchy = false, hoverId = null;
+    var play = null, api = null, dirty = true, theta = 0, focusIds = [], chainFirst = null, measurePts = [], handles = [], byId = {}, touchy = false, hoverId = null;
     /* marks that come and go without redrawing the design: the part under the pointer, and the part that blocks a move */
     var hoverG = new THREE.Group(), blockG = new THREE.Group();
     scene.add(hoverG); scene.add(blockG);
@@ -131,7 +140,7 @@
         ch.traverse(function (o) {
           if (o.isInstancedMesh && o.dispose) o.dispose();
           else if (o.isSprite) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
-          else if (o.geometry && o.geometry.type === 'SphereGeometry') o.geometry.dispose();
+          else if (o.geometry && (o.userData.own || o.geometry.type === 'SphereGeometry')) o.geometry.dispose();
         });
       }
     }
@@ -179,11 +188,11 @@
     /* the holes and the cable tie slots that the parts need in their plate, on both faces of it */
     var laterMat = new THREE.LineBasicMaterial({ color: 0x5b6b78, transparent: true, opacity: 0.45 });       // the frames of what is not built yet
     var holeGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 14), holeMat = new THREE.MeshBasicMaterial({ color: 0x15181b }), slotGeo = new THREE.BoxGeometry(1, 1, 1);
-    function drawHoles(A, only) {
+    function drawHoles(A, only, drilled) {
       if (!P.robotBuild || P.robotElec.fast) return;
       store.d.parts.forEach(function (p) {
         var g = A.G[p.id];
-        if (p.type !== 'plate' || !g || g.bad || (only && !only[p.id])) return;
+        if (p.type !== 'plate' || !g || g.bad || (only && !only[p.id]) || (drilled && !drilled(p.id))) return;
         var H = P.robotBuild.holes(store.d, A, p.id), n = new THREE.Vector3().setComponent(g.k, 1), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n), o = new THREE.Object3D();
         function lay(geo, list, size) {
           if (!list.length) return;
@@ -197,6 +206,25 @@
         lay(slotGeo, H.slots, function (h) { var s = [0, 0, 0], up = g.a === 1 ? g.a : g.t; s[g.k] = 0.62; s[up] = h.h / 10; s[3 - up - g.k] = h.w / 10; o.scale.set(s[0], s[1], s[2]); });
       });
     }
+    /* every bolt that holds a part on show. `skip` leaves some out (robot-play.js: those that are not tightened yet) */
+    var boltsG = new THREE.Group(); scene.add(boltsG);
+    function drawBolts(A) {
+      clear(boltsG);
+      var v = store.build.vis, hands = play && play.on();
+      if (!A.bolts || P.robotElec.fast) return;
+      var l = A.bolts.filter(function (b) { return byId[b.of] && !b.own && !b.inside && (hands ? play.bolt(b.id) : !v || v[b.of]); });
+      if (l.length) boltsG.add(kit.bolts(l));
+      if (P.robotBuild) P.robotBuild.ties(store.d, A).forEach(function (t) { if (byId[t.of] && (!hands || play.tie(t.of))) boltsG.add(tieMesh(t)); });
+    }
+    /* a cable tie: over the part, and down on both sides of it */
+    var tieMat = new THREE.MeshStandardMaterial({ color: 0x1b1e21, roughness: 0.6 }), tieGeo = new THREE.BoxGeometry(1, 1, 1);
+    function tieMesh(t, W) {
+      var g = new THREE.Group();
+      g.matrixAutoUpdate = false; g.matrix.makeBasis(new THREE.Vector3().fromArray(t.x), new THREE.Vector3().fromArray(t.y), new THREE.Vector3().fromArray(t.z)).setPosition(t.c[0], t.c[1], t.c[2]); if (W) g.matrix.premultiply(W);
+      function bar(w, h, d, x, y, z) { var m = new THREE.Mesh(tieGeo, tieMat); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = true; g.add(m); }
+      bar(0.42, t.len, 0.12, 0, 0, t.h); bar(0.42, 0.12, t.h, 0, t.len / 2, t.h / 2); bar(0.42, 0.12, t.h, 0, -t.len / 2, t.h / 2); bar(0.62, 0.55, 0.4, 0, t.len / 2 - 0.4, t.h + 0.12);
+      return g;
+    }
     /* a red frame on what stands in the way of a move or of a new part */
     function showBlock(ids) {
       if (!blockG.children.length && !(ids && ids.length)) return;
@@ -207,22 +235,25 @@
     function refresh() {
       var A = store.A;
       clear(partsG); byId = {};
-      var stepV = store.build.vis, later = [];
+      var hands = play && play.on(), stepV = hands ? play.vis() : store.build.vis, later = [];
       store.d.parts.forEach(function (p) {
         var g = A.G[p.id];
         if (!g || g.bad) return;
-        if (stepV && !stepV[p.id]) { if (store.build.all && p.type !== 'label') later.push(g); return; }      // building step by step: only what is already in place, and the part of this step
-        if (p.type === 'deck' && store.wire.on) return;            // the deck and crates stand aside while wiring, so the electronics are seen from above too
-        var m = kit.mesh(g);
+        if (stepV && !stepV[p.id]) { if (store.build.all && p.type !== 'label' && !hands) later.push(g); return; }      // building step by step: only what is already in place, and the part of this step
+        if (p.type === 'cover' && p.kind === 'lid' && store.wire.on && !hands) return;      // the box is open while wiring
+        if (p.type === 'deck' && store.wire.on && !hands) return;            // the deck and crates stand aside while wiring, so the electronics are seen from above too
+        var m = kit.mesh(g, hands ? play.opts(p.id) : null);
         m.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         m.updateMatrix(); m.userData.rest = m.matrix.clone();      // where it stands when no joint has moved it
         byId[p.id] = m; partsG.add(m);
       });
       applyJoints();
-      wires.draw(); wires.group.visible = !store.build.on;
+      drawBolts(A);
+      wires.draw(); wires.group.visible = hands || !store.build.on;
       clear(marksG);
-      drawHoles(A, stepV);
+      drawHoles(A, stepV, hands ? play.drilled : null);
       later.forEach(function (g) { outline(g, laterMat); });
+      if (hands) { clear(blockG); clear(hoverG); clear(handlesG); handles = []; hoverId = null; setting(); person.visible = false; bed.visible = false; glassy(); scene.updateMatrixWorld(true); dirty = true; return; }
       if (stepV) Object.keys(stepV).forEach(function (id) { if (stepV[id] === 2 && A.G[id] && !A.G[id].bad) outline(A.G[id], pickMat); });
       /* the number written on every profile */
       if (store.build.nums) Object.keys(store.build.nums).forEach(function (id) {
@@ -262,10 +293,10 @@
         marksG.add(tag);
       });
       clear(blockG); clear(hoverG); hoverId = null;
-      placePerson();
+      setting(); placePerson(); if (inside) person.visible = false;
       buildHandles(sg && !sg.bad ? sg : null);
       hScale();
-      bed.visible = !!store.bed && !store.build.on;
+      bed.visible = !!store.bed && !inside;
       scene.updateMatrixWorld(true);                 // so the very next pointer event hits the new meshes
       if (store.run || rig || store.motorDir) spin();
       dirty = true;
@@ -338,7 +369,7 @@
     function driveStop() {
       if (rig && rig.plan.mode === 'steer') steerAt(0);
       rig = null;
-      wires.group.matrix.identity(); wires.group.matrixWorldNeedsUpdate = true;
+      wires.group.matrix.identity(); wires.group.matrixWorldNeedsUpdate = true; boltsG.matrix.identity(); boltsG.matrixWorldNeedsUpdate = true;
       partsG.matrixAutoUpdate = true; partsG.position.set(0, 0, 0); partsG.rotation.set(0, 0, 0); partsG.updateMatrix();
       dirty = true;
     }
@@ -364,6 +395,7 @@
       partsG.matrix.makeTranslation(rig.c[0] + rig.x, 0, rig.c[1] + rig.z).multiply(tmpB.makeRotationY(rig.yaw)).multiply(tmpA.makeTranslation(-rig.c[0], 0, -rig.c[1]));
       partsG.matrixWorldNeedsUpdate = true;
       wires.group.matrix.copy(partsG.matrix); wires.group.matrixWorldNeedsUpdate = true;
+      boltsG.matrixAutoUpdate = false; boltsG.matrix.copy(partsG.matrix); boltsG.matrixWorldNeedsUpdate = true;
     }
 
     /* ---------- arrows on the selected part: only the ways it can really move ---------- */
@@ -447,10 +479,10 @@
     /* the part of the canvas that no panel covers: its centre and size, as fractions of the canvas */
     function freeArea() {
       var r = el.getBoundingClientRect(), a = { l: r.left, r: r.right, t: r.top, b: r.bottom };
-      document.querySelectorAll('.rf-parts, .rf-drawer, .rf-top').forEach(function (e) {
+      document.querySelectorAll(play && play.on() ? '.rp-card, .rp-head' : '.rf-parts, .rf-drawer, .rf-top').forEach(function (e) {
         var q = e.getBoundingClientRect();
         if (e.hidden || q.width < 4 || q.height < 4 || q.right <= a.l || q.left >= a.r || q.bottom <= a.t || q.top >= a.b) return;
-        var cut = [q.right - a.l, a.r - q.left, q.bottom - a.t, a.b - q.top], m = Math.min.apply(null, cut);      // cut off the side it takes least from
+        var w = a.r - a.l, h = a.b - a.t, cut = [(q.right - a.l) * h, (a.r - q.left) * h, (q.bottom - a.t) * w, (a.b - q.top) * w], m = Math.min.apply(null, cut);      // cut off the side it takes least from
         if (m === cut[0]) a.l = q.right; else if (m === cut[1]) a.r = q.left; else if (m === cut[2]) a.t = q.bottom; else a.b = q.top;
       });
       if (a.r - a.l < r.width * 0.2 || a.b - a.t < r.height * 0.2) return { x: 0, y: 0, w: 1, h: 1 };
@@ -492,12 +524,18 @@
       ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), cam);
     }
     function hitPart() {
-      var hit = ray.intersectObjects(partsG.children, true)[0];
-      if (hit) {
+      var first = null, got = null;
+      ray.intersectObjects(partsG.children, true).some(function (hit) {
         var o = hit.object;
         while (o && !o.userData.id) o = o.parent;
-        if (o) return { id: o.userData.id, pt: [hit.point.x, hit.point.y, hit.point.z] };
-      }
+        if (!o) return false;
+        var g = store.A.G[o.userData.id], h = { id: o.userData.id, pt: [hit.point.x, hit.point.y, hit.point.z] };
+        if (!first) { first = got = h; return !(g && g.type === 'cover' && g.kind === 'lid'); }
+        if (h.id === first.id) return false;
+        if (g && g.type === 'elec') got = h;           // through the clear lid: the component behind it
+        return true;
+      });
+      if (got) return got;
       return ray.ray.intersectPlane(groundPlane, tmp) && Math.max(Math.abs(tmp.x), Math.abs(tmp.z)) < PAD ? { id: null, pt: [tmp.x, 0, tmp.z] } : null;
     }
     function hitHandle() { var h = ray.intersectObjects(handles, false)[0]; return h ? h.object.userData.h : null; }
@@ -657,11 +695,12 @@
       ptrs[e.pointerId] = [e.clientX, e.clientY]; moved = 0; downAt = [e.clientX, e.clientY];
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       if (touchy !== (e.pointerType === 'touch')) { touchy = e.pointerType === 'touch'; hScale(); dirty = true; }
-      if (Object.keys(ptrs).length > 1) { if (drag && drag.live) { flushDrag(); store.dragEnd(); } drag = { mode: 'pinch' }; return; }
+      if (Object.keys(ptrs).length > 1) { if (drag && drag.mode === 'play') play.cancel(); if (drag && drag.live) { flushDrag(); store.dragEnd(); } drag = { mode: 'pinch' }; return; }
       /* the right button turns the view, the pressed wheel (or Shift) moves it. The left button is for parts, and on anything
          else it turns the view too, once the pointer has really moved (`lazy`), so a plain click still selects. One finger on a touch screen turns the view */
       drag = { mode: e.button === 1 || (e.shiftKey && e.button !== 2) ? 'pan' : 'orbit', lazy: e.button === 0 && e.pointerType !== 'touch' };
       if (e.button === 1) e.preventDefault();
+      if (play && play.on()) { if (e.button === 0 && play.down(e)) drag = { mode: 'play' }; return; }
       if (store.tool || e.button !== 0) return;
       aim(e);
       if (store.wire.on && spotAt(e)) return;           // a terminal: the click is handled when the button is released
@@ -674,7 +713,7 @@
     });
     el.addEventListener('pointermove', function (e) {
       var p = ptrs[e.pointerId], at = { clientX: e.clientX, clientY: e.clientY };
-      if (!p) { if (store.tool) ghostPend = at; else hoverPend = at; return; }      // drawn once per frame, however many moves arrive
+      if (!p) { if (play && play.on()) return; if (store.tool) ghostPend = at; else hoverPend = at; return; }      // drawn once per frame, however many moves arrive
       var dx = e.clientX - p[0], dy = e.clientY - p[1], ids = Object.keys(ptrs);
       moved = Math.max(moved, Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]));     // how far from where the press began, so a shaky click still counts as a click
       ptrs[e.pointerId] = [e.clientX, e.clientY];
@@ -684,7 +723,8 @@
         pinch = dist; C.pan(dx / 2, dy / 2); return;
       }
       if (!drag) return;
-      if (drag.mode === 'handle') drag.pend = at;
+      if (drag.mode === 'play') play.move(e);
+      else if (drag.mode === 'handle') drag.pend = at;
       else if (drag.mode === 'plane') { if (moved >= 5) drag.pend = at; }
       else if (drag.mode === 'pan') C.pan(dx, dy);
       else if (drag.mode === 'orbit' && (!drag.lazy || moved >= 5)) C.orbit(dx, dy);
@@ -754,6 +794,7 @@
       var had = ptrs[e.pointerId];
       delete ptrs[e.pointerId]; pinch = 0;
       if (!had) return;
+      if (play && play.on()) { if (drag && drag.mode === 'play') play.up(e); drag = null; return; }
       flushDrag(); showBlock(null);
       if (drag && drag.live) { store.dragEnd(); store.hint(null); }
       else if (drag && drag.mode === 'rot') { if (moved < 10) store.rotate(drag.h.k, e.shiftKey ? -1 : 1); }
@@ -767,7 +808,7 @@
       drag = null;
     }
     el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; pinch = 0; if (drag && drag.live) store.dragEnd(); drag = null; showBlock(null); });
+    el.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; pinch = 0; if (drag && drag.mode === 'play') play.cancel(); if (drag && drag.live) store.dragEnd(); drag = null; showBlock(null); });
     el.addEventListener('pointerleave', function () {
       ghostPend = hoverPend = null;
       if (store.tool) { clear(ghostG); dirty = true; }
@@ -782,7 +823,7 @@
     }, { passive: false });
     /* a double click brings the part to the middle of the view; on the ground it shows the whole robot */
     el.addEventListener('dblclick', function (e) {
-      if (store.tool) return;
+      if (store.tool || (play && play.on())) return;
       aim(e);
       var hit = hitPart();
       if (hit && hit.id) focus([hit.id], true); else C.animateTo(fitView());
@@ -823,17 +864,38 @@
       else if (store.run) { jointT += dt; theta += dt * 3.2; spin(); applyJoints(); dirty = true; }
       C.tick(now);
       flushDrag();
+      if (play && play.tick(now)) dirty = true;
       if (ghostPend) { var ga = ghostPend; ghostPend = null; if (store.tool) showGhost(ga); }
       if (hoverPend) { var ha = hoverPend; hoverPend = null; if (!store.tool && !rig && !Object.keys(ptrs).length) doHover(ha); }
       if (dirty) { renderer.render(scene, cam); dirty = false; }
       requestAnimationFrame(frame);
     }
+    /* ---------- building with the hands (robot-play.js) ---------- */
+    var glassIds = null, glassMat = new THREE.MeshStandardMaterial({ color: 0xc9d6de, transparent: true, opacity: 0.22, depthWrite: false, roughness: 0.4 });
+    function glassy() { if (!glassIds) return; glassIds.forEach(function (id) { var m = byId[id]; if (m) m.traverse(function (o) { if (o.isMesh) { o.material = glassMat; o.castShadow = false; } }); }); }
+    if (P.robotPlay) play = P.robotPlay(THREE, {
+      scene: scene, cam: cam, C: C, kit: kit, store: store, el: el, aim: aim, ray: ray, fitTo: fitTo, free: freeArea, tie: tieMesh, tube: wires.tube, wires: wires.draw,
+      boxFor: function (g) { return boxFor(g, store.A); }, refresh: function () { refresh(); }, dirty: function () { dirty = true; },
+      /* what is on the bench stands somewhere else than in the model */
+      table: function (W) { [partsG, boltsG, marksG, wires.group].forEach(function (g) { g.matrixAutoUpdate = false; if (W) g.matrix.copy(W); else g.matrix.identity(); g.matrixWorldNeedsUpdate = true; if (!W && g !== wires.group) g.matrixAutoUpdate = true; }); },
+      glass: function (ids) { var had = glassIds; glassIds = ids; boltsG.visible = !ids; if (ids) glassy(); else if (had) refresh(); dirty = true; },
+      path: function (id) { var i = -1; store.d.wires.forEach(function (w, q) { if (w.id === id) i = q; }); return P.robotElec.route(store.d, store.A.G, store.d.wires[i], i); },
+      wireBox: function (id) { return wires.box(id); }, focusWire: function (id) { api.focusWire(id); },
+      /* turn one shaft once, and whatever hangs on it through the chains that are already on */
+      spin: function (id, t) {
+        var r = {}, grew = true, ang = (t < 0.5 ? 2 * t * t : 1 - Math.pow(2 - 2 * t, 2) / 2) * 2 * Math.PI, A = store.A; r[id] = 1;
+        while (grew) { grew = false; store.d.parts.forEach(function (p) { var g = p.type === 'chain' && byId[p.id] && A.G[p.id]; if (!g || g.bad) return; if (r[g.A.body] !== undefined && r[g.B.body] === undefined) { r[g.B.body] = r[g.A.body] * g.A.rp / g.B.rp; grew = true; } else if (r[g.B.body] !== undefined && r[g.A.body] === undefined) { r[g.A.body] = r[g.B.body] * g.B.rp / g.A.rp; grew = true; } }); }
+        Object.keys(byId).forEach(function (k) { var m = byId[k]; m.userData.spins.forEach(function (s) { if (s.body && r[s.body]) s.obj.rotation.z = -ang * r[s.body] * s.sgn; }); if (m.userData.chain && r[m.userData.chain.body]) m.userData.chain.lay(ang * r[m.userData.chain.body] * m.userData.chain.rp); });
+        dirty = true;
+      }
+    });
+    store.hands = play;
     size(); refresh();
     if (!C.restore()) C.jump(fitView());
     requestAnimationFrame(frame);
 
-    return {
-      refresh: refresh, setView: setView, focus: function (ids) { focus(ids); }, fit: function () { C.animateTo(fitView()); },
+    api = {
+      refresh: refresh, setView: setView, play: play, focus: function (ids) { focus(ids); }, fit: function () { C.animateTo(fitView()); },
       /* the selected part to the middle of the view, or the whole robot when nothing is selected */
       focusSel: function () { if (store.sel && store.A.G[store.sel]) focus([store.sel], true); else C.animateTo(fitView()); },
       look: function (f) {                             // a face of the view cube
@@ -889,7 +951,8 @@
         c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
         return c.toDataURL('image/jpeg', 0.7);
       },
-      _dbg: { scene: scene, cam: cam, orb: orb, target: target, place: placeCam, el: el, byId: function () { return byId; } }
+      _free: freeArea, _dbg: { scene: scene, cam: cam, orb: orb, target: target, place: placeCam, el: el, byId: function () { return byId; } }
     };
+    return api;
   };
 })(window.PICO);

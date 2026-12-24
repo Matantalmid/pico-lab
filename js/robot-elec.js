@@ -450,7 +450,8 @@
     if (src && drv.length) add('info', 'marks', drv.map(function (q) { return q.id; }), [], 'את הדקי הבקר מחברים לפי הכיתוב על הכרטיס שלכם, לא לפי המיקום במודל.', 'Join the terminals of the driver by the print on your own board, not by their place in the model.', B('סדר ההדקים במודל הוא הערכה. היפוך של B+ ו-B− שורף את הבקר.', 'The order of the terminals in the model is an estimate. Swapping B+ and B− burns the driver.'));
     if (psu) add('info', 'psu', [psu.id], [], 'הספק של 5A מספיק למנוע שמסתובב בלי עומס. אם הוא נכבה לרגע בהתחלה, האיצו לאט יותר.', 'A 5 A supply is enough for a motor turning with no load. If it cuts out for a moment at the start, speed up more slowly.', B('לספק כזה יש הגנת זרם, ולכן בעמדה אין צורך בנתיכים ובמפסק של הרובוט.', 'Such a supply guards its own current, so the stand does not need the fuses and the breaker of the robot.'));
     if (bat && drv.length) {
-      add('info', 'cover', [bat.id].concat(list('contactor').map(function (p) { return p.id; })), [], 'כסו את הקטבים של המצבר ואת ברגי הממסר בכיסויי גומי, וסגרו את הפלטה בקופסת פלסטיק אטומה (IP54 ומעלה), כשהידית של המפסק הראשי נגישה מבחוץ.', 'Cover the battery posts and the contactor studs with rubber boots, and close the plate in a sealed plastic box (IP54 or better), with the handle of the main breaker within reach from outside.', B('כלי מתכת שנופל על שני הקטבים יוצר קצר. גשם ובוץ על הכרטיסים עושים אותו דבר לאט יותר.', 'A metal tool that falls across the two posts makes a short. Rain and mud on the boards do the same more slowly.'));
+      var boxed = ['base', 'lid'].every(function (k) { return d.parts.some(function (p) { return p.type === 'cover' && p.kind === k; }); });
+      add('info', 'cover', [bat.id].concat(list('contactor').map(function (p) { return p.id; })), [], 'כסו את הקטבים של המצבר ואת ברגי הממסר בכיסויי גומי, ' + (boxed ? 'וסגרו את המכסה עם גומיית האיטום לפני נסיעה בשדה.' : 'וסגרו את הפלטה בקופסת פלסטיק אטומה (IP54 ומעלה), כשהידית של המפסק הראשי נגישה מבחוץ.'), 'Cover the battery posts and the contactor studs with rubber boots, ' + (boxed ? 'and close the lid with its seal before driving in the field.' : 'and close the plate in a sealed plastic box (IP54 or better), with the handle of the main breaker within reach from outside.'), B('כלי מתכת שנופל על שני הקטבים יוצר קצר. גשם ובוץ על הכרטיסים עושים אותו דבר לאט יותר.', 'A metal tool that falls across the two posts makes a short. Rain and mud on the boards do the same more slowly.'));
     }
     /* a dual driver has two entries, and the same message must not appear twice */
     var seen = {};
@@ -526,12 +527,13 @@
     if (!A || !Z) return null;
     var gz = GAUGES[w.g], lead = gz.bend + gz.r * 2, a1 = add3(A.p, A.d, lead), z1 = add3(Z.p, Z.d, lead), pts;
     var vias = (w.via || []).map(function (q) { var g = G[q.on]; return g && !g.bad && g.c ? [g.c[0] + q.o[0], g.c[1] + q.o[1], g.c[2] + q.o[2]] : null; }).filter(Boolean);
-    if (vias.length) pts = [A.p, a1].concat(vias, [z1, Z.p]);
+    var gate = (w.via || []).length === 1 && w.via[0].thru && G[w.via[0].on];
+    if (vias.length && !gate) pts = [A.p, a1].concat(vias, [z1, Z.p]);
     else {
       var boxes = [], skip = {}, ck;
       skip[w.a[0]] = skip[w.b[0]] = 1;
-      Object.keys(G).forEach(function (id) { var g = G[id]; if (g.bad || !g.box || ['bracket', 'label', 'shape', 'shaft', 'chain'].indexOf(g.type) >= 0) return; boxes.push([g.box.min, g.box.max, skip[id] ? 0.7 : 1, id]); });
-      ck = JSON.stringify([a1, z1, w.g, i % 5, boxes.length, boxes.reduce(function (s, b) { return s + b[0][0] * 3 + b[0][1] * 7 + b[0][2] * 13 + b[1][0] + b[1][1] + b[1][2]; }, 0)]);
+      Object.keys(G).forEach(function (id) { var g = G[id]; if (g.bad || !g.box || g.soft || ['bracket', 'label', 'shape', 'shaft', 'chain'].indexOf(g.type) >= 0) return; boxes.push([g.box.min, g.box.max, skip[id] ? 0.7 : 1, id]); });
+      ck = JSON.stringify([a1, z1, w.g, i % 5, gate ? vias[0] : 0, boxes.length, boxes.reduce(function (s, b) { return s + b[0][0] * 3 + b[0][1] * 7 + b[0][2] * 13 + b[1][0] + b[1][1] + b[1][2]; }, 0)]);
       var mid = CACHE[ck];
       if (!mid && P.robotElec.fast) {              // while something is dragged: the last path if its ends stand still, or a plain one
         var l = LAST[w.id];
@@ -542,7 +544,8 @@
         /* both parts on one face: the wire is laid on that face, like a loom on a plate */
         var ga = G[w.a[0]], gb = G[w.b[0]], one = ga.part.on && gb.part.on && ga.part.on.id === gb.part.on.id && ga.k === gb.k && ga.sg === gb.sg && ga.part.type !== 'motor' && gb.part.type !== 'motor';
         var host = one && G[ga.part.on.id];
-        mid = CACHE[ck] = one && host && host.box ? lay(a1, z1, { k: ga.k, sg: ga.sg, at: ga.base[ga.k], lo: host.box.min, hi: host.box.max }, boxes.filter(function (b) { return b[3] !== host.id; }), gz.r, i) : tidy(a1, z1, A.d, Z.d, boxes, gz.r, i);
+        if (gate) mid = CACHE[ck] = gated(gate, vias[0], ga, gb, a1, z1, A.d, Z.d, G, boxes, gz.r, i);
+        else mid = CACHE[ck] = one && host && host.box ? lay(a1, z1, { k: ga.k, sg: ga.sg, at: ga.base[ga.k], lo: host.box.min, hi: host.box.max }, boxes.filter(function (b) { return b[3] !== host.id; }), gz.r, i) : tidy(a1, z1, A.d, Z.d, boxes, gz.r, i);
       }
       if (!P.robotElec.fast) LAST[w.id] = mid;
       pts = [A.p].concat(mid, [Z.p]);
@@ -550,6 +553,15 @@
     var sum = 0, sm = smooth(pts, gz.bend);
     for (var k = 1; k < sm.length; k++) sum += len(sub(sm[k], sm[k - 1]));
     return { pts: sm, len: sum, a: A, b: Z };
+  }
+  /* a wire that leaves a closed box: along the plate to its gland, straight through it, and on outside */
+  function gated(gate, p, ga, gb, a1, z1, da, dz, G, boxes, r, i) {
+    var plate = G[gate.host], inA = !!(ga.part.on && ga.part.on.id === gate.host) && !(gb.part.on && gb.part.on.id === gate.host && gb.part.kind !== 'xt90'), n = (gate.glands[0] || {}).n || [0, -1, 0];
+    if (ga.part.kind === 'xt90') inA = false;
+    var into = add3(p, n, -1.4), out = add3(p, n, 1.6), s = inA ? a1 : z1, e = inA ? z1 : a1, de = inA ? dz : da;
+    var x = lay(s, into, { k: plate.k, sg: plate.sg, at: plate.c[plate.k] + plate.sg * 0.3, lo: plate.box.min, hi: plate.box.max }, boxes.filter(function (b) { return b[3] !== gate.host; }), r, i), y = tidy(out, e, n, de, boxes, r, i);
+    var pts = x.concat(y);
+    return inA ? pts : pts.reverse();
   }
   function cost(path, boxes, r) {
     var c = 0;

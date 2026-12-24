@@ -71,12 +71,14 @@
       empty(cables); empty(marks); empty(live); spots = []; routes = {};
       var d = store.d, A = store.A, W = store.wire;
       if (!d.wires && !W.on) return;
-      var sim = W.on && W.view === 'power' ? E.power(d, W.sw) : null, order = W.on && W.view === 'build' ? { cur: W.cur } : null, parts = {};
+      var hands = store.hands && store.hands.on() ? store.hands : null;
+      var sim = !hands && W.on && W.view === 'power' ? E.power(d, W.sw) : null, order = !hands && W.on && W.view === 'build' ? { cur: W.cur } : null, parts = {};
       d.parts.forEach(function (p) { parts[p.id] = p; });
       (d.wires || []).forEach(function (w, i) {
         var r = E.route(d, A.G, w, i);
         if (!r) return;
         routes[w.id] = r;
+        if (hands && !hands.wire(w.id)) return;     // built with the hands: only the wires that are already joined
         var m = look(w, sim, order), g = new THREE.Group(), me = new THREE.Mesh(tube(r.pts, E.GAUGES[w.g].r, w.g === '10' || w.g === '14' ? 9 : 6), m), dim = order && order.cur !== w.id && !w.ok;
         me.userData.own = true; me.castShadow = !dim; g.userData.wire = w.id; g.add(me);
         if (!dim) { ending(E.term(parts[w.a[0]], w.a[1]).fit, w, r.a, m, g); ending(E.term(parts[w.b[0]], w.b[1]).fit, w, r.b, m, g); }
@@ -151,7 +153,7 @@
       }
     }
     return {
-      group: G, draw: draw, pick: pick, hitWire: hitWire, hover: hover, clearHover: function () { empty(live); },
+      group: G, tube: tube, draw: draw, pick: pick, hitWire: hitWire, hover: hover, clearHover: function () { empty(live); },
       box: function (id) { var r = routes[id]; if (!r) return null; var lo = r.pts[0].slice(), hi = r.pts[0].slice(); r.pts.forEach(function (p) { for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }); return { lo: lo, hi: hi }; },
       dispose: function () { empty(cables); empty(marks); empty(live); Object.keys(mats).forEach(function (k) { mats[k].dispose(); }); [geoSleeve, geoBox, geoDot, geoRing].forEach(function (g) { g.dispose(); }); }
     };

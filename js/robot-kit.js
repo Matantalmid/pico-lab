@@ -13,8 +13,9 @@
       alu: M(0xc9ced3, 0.55, 0.42), slot: M(0x3a4247, 0.3, 0.7), steel: M(0xaab2b8, 0.8, 0.3), dark: M(0x2a3136, 0.5, 0.5),
       cast: M(0x2c4a5e, 0.35, 0.6), rubber: M(0x17191b, 0.0, 0.95), rim: M(0xbfc5ca, 0.7, 0.35), chain: M(0x6f777d, 0.8, 0.35),
       motor: M(0x1d2023, 0.4, 0.5), black: M(0x15171a, 0.1, 0.7), red: M(0xd9262c, 0.1, 0.5), yellow: M(0xf2c230, 0.1, 0.6),
-      grey: M(0x7d868c, 0.2, 0.7), wood: M(0x9a7748, 0.0, 0.9), woodD: M(0x6e5332, 0.0, 0.9), green: M(0x3fb950, 0.0, 0.6), plastic: M(0x7f97a8, 0.05, 0.45)
+      grey: M(0x7d868c, 0.2, 0.7), wood: M(0x9a7748, 0.0, 0.9), woodD: M(0x6e5332, 0.0, 0.9), green: M(0x3fb950, 0.0, 0.6), plastic: M(0x7f97a8, 0.05, 0.45), guard: M(0xf0b429, 0.25, 0.5), strap: M(0x23272b, 0.0, 0.95), brass: M(0xc9a24a, 0.7, 0.35)
     };
+    mat.clear = new THREE.MeshStandardMaterial({ color: 0xbfe3f5, metalness: 0.0, roughness: 0.08, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
     /* the detailed models (js/robot-meshes.js, in mm): unpacked the first time each one is needed */
     var models = {}, modelMats = {}, creased = Math.cos(38 * Math.PI / 180);
     function bytes(b64) { var s = atob(b64), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
@@ -169,7 +170,7 @@
         var d1 = vec(g.d1.k, g.d1.sg), d2 = vec(g.d2.k, g.d2.sg), d3 = new THREE.Vector3().crossVectors(d1, d2);
         grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d1, d2, d3)); grp.position.set(c[0], c[1], c[2]);
         if (g.sz && g.sz !== 1) grp.scale.setScalar(g.sz);
-        if (detail('bracket')) { [[1.9, 0.6, 0], [0.6, 1.9, 1]].forEach(function (q) { var bg = new THREE.Group(); bg.position.set(q[0], q[1], 0); if (q[2]) bg.rotation.z = -Math.PI / 2; grp.add(bg); detail('bolt16', bg); }); return grp; }
+        if (detail('bracket')) return grp;          // its bolts are drawn with all the others (robot-builder.js)
         put(triGeo, 'grey');
         cylY(0.55, 0.5, 'steel', 1.9, 0.25, 0, null, hex);
         var b2 = cylY(0.55, 0.5, 'steel', 0.25, 1.9, 0, null, hex); b2.rotation.z = Math.PI / 2;
@@ -210,7 +211,8 @@
       } else if (t === 'wheel') {
         place(c, (g.axis + 2) % 3, 1, g.axis, g.end);
         s = spinner(g.end, g.body);
-        if (detail('wheel', s)) { s.scale.set(g.rad / 18, g.rad / 18, (g.fw || g.f) * RB.TIRE_W / 13.5); return grp; }      // the model is the real 145/70-6 tyre, 360 x 135 mm; other sizes are scaled from it
+        if (opts.bare && model('wheel')) model('wheel').slice(0, 3).forEach(function (b) { s.add(new THREE.Mesh(b.geo, over || b.mat)); });      // without its bolts, for a step where they are tightened one by one
+        if (s.children.length || detail('wheel', s)) { s.scale.set(g.rad / 18, g.rad / 18, (g.fw || g.f) * RB.TIRE_W / 13.5); return grp; }      // the model is the real 145/70-6 tyre, 360 x 135 mm; other sizes are scaled from it
         if (g.f && g.f !== 1) s.scale.setScalar(g.f);         // 8, 10 or 16 inch: the same wheel, scaled
         put(tireGeo, 'rubber', 0, 0, 0, s);
         cylZ(8.8, 11.5, 'rim', 0, 0, 0, s); cylZ(6.2, 11.9, 'dark', 0, 0, 0, s);
@@ -226,7 +228,7 @@
       } else if (t === 'motor') {
         place(c, g.k, g.sg, g.axis, g.out);        // local z is the way the shaft points
         var ms = g.ms || 1, zp = (g.pz - c[g.axis]) * g.out, z0 = Math.min(zp - 2, -7 * ms), z1 = Math.max(zp + 2, -2 * ms);
-        box(13 * ms, 0.6, z1 - z0, 'grey', 0, -5.2 * ms, (z0 + z1) / 2);
+        if (!g.mounted) box(13 * ms, 0.6, z1 - z0, 'grey', 0, -5.2 * ms, (z0 + z1) / 2);       // a plain plate, until the real bracket is put under it
         if (p.lift > 0) box(11 * ms, p.lift, z1 - z0 - 1, 'alu', 0, -5.5 * ms - p.lift / 2, (z0 + z1) / 2);      // spacer plates under the motor
         var mg = new THREE.Group(); mg.scale.setScalar(ms); grp.add(mg);          // the same motor, larger or smaller
         if (ms === 1 && detail('motor', mg)) return grp;          // its lower lugs stand on the plate
@@ -261,7 +263,13 @@
           box(5, 0.4, 3.5, 'black', 4, D[1] / 2 + 0.7, 0); put(new THREE.SphereGeometry(0.6, 10, 8), 'green', -6, D[1] / 2 + 0.6, 2);
           cylY(0.15, 9, 'black', -8, D[1] / 2 + 5, -3);
         }
-      } else if (t === 'estop') {
+      } else if (g.mesh) {                          // the motor bracket and the guard over its sprocket: the left one mirrors the right one
+        grp.matrixAutoUpdate = true;
+        var inn = new THREE.Group(), fx = new THREE.Matrix4().makeBasis(new THREE.Vector3().fromArray(g.ex), new THREE.Vector3().fromArray(g.ey), new THREE.Vector3().fromArray(g.ez)).setPosition(g.base[0], g.base[1], g.base[2]);
+        inn.matrixAutoUpdate = false; inn.matrix.copy(fx); grp.add(inn);
+        if (!detail(g.mesh, inn)) box(12, 0.6, 16, 'grey', 0, -5.2, -3, inn);
+      } else if (g.panels) sheets(g);
+      else if (t === 'estop') {
         place(c, g.k, g.sg, g.a, 1);
         cylY(2.4, 1.2, 'yellow', 0, -1.0, 0); cylY(1.9, 1.8, 'red', 0, 0.5, 0); cylY(2.3, 0.5, 'red', 0, 1.35, 0);
       } else if (t === 'deck') {
@@ -333,6 +341,27 @@
       }
       return grp;
 
+      /* sheet parts: every panel is its outline pushed out to its thickness, with the holes in it */
+      function sheets(g) {
+        g.panels.forEach(function (q) {
+          if (opts.noStrap && (q.mat === 'strap' || q.mat === 'dark')) return;
+          var sh = new THREE.Shape(q.out.map(function (a) { return new THREE.Vector2(a[0], a[1]); }));
+          (q.holes || []).forEach(function (h) { var c = new THREE.Path(); if (h.length > 3) { c.moveTo(h[0] - h[2] / 2, h[1] - h[3] / 2); c.lineTo(h[0] + h[2] / 2, h[1] - h[3] / 2); c.lineTo(h[0] + h[2] / 2, h[1] + h[3] / 2); c.lineTo(h[0] - h[2] / 2, h[1] + h[3] / 2); } else c.absarc(h[0], h[1], h[2] / 2, 0, Math.PI * 2, true); sh.holes.push(c); });
+          if (q.win) { var w = new THREE.Path(); w.moveTo(q.win[0], q.win[1]); w.lineTo(q.win[2], q.win[1]); w.lineTo(q.win[2], q.win[3]); w.lineTo(q.win[0], q.win[3]); sh.holes.push(w); }
+          var ge = new THREE.ExtrudeGeometry(sh, { depth: q.t, bevelEnabled: false, curveSegments: 8 }), me = new THREE.Mesh(ge, m(q.mat));
+          me.userData.own = true; me.matrixAutoUpdate = false;
+          me.matrix.makeBasis(new THREE.Vector3().fromArray(q.u), new THREE.Vector3().fromArray(q.v), new THREE.Vector3().fromArray(q.n)).setPosition(q.o[0], q.o[1], q.o[2]);
+          if (q.mat === 'clear') me.renderOrder = 4;
+          grp.add(me);
+        });
+        if (g.win) { var F = g.F, f = new THREE.Group(), wx = (g.win[0] + g.win[2]) / 2, wy = (g.win[1] + g.win[3]) / 2, ww = g.win[2] - g.win[0], wh = g.win[3] - g.win[1];      // the window over the breaker: a frame and a small clear door
+          f.matrixAutoUpdate = false; f.matrix.makeBasis(new THREE.Vector3().fromArray(F.x), new THREE.Vector3().fromArray(F.y), new THREE.Vector3().fromArray(F.z)).setPosition(F.o[0], F.o[1], F.o[2]); grp.add(f);
+          var zf = g.S.dep + 0.45; [[0, 1], [0, -1]].forEach(function (q) { box(ww + 1.6, 0.8, 0.6, 'grey', wx, wy + q[1] * (wh / 2 + 0.4), zf, f); }); [1, -1].forEach(function (q) { box(0.8, wh, 0.6, 'grey', wx + q * (ww / 2 + 0.4), wy, zf, f); }); }
+        (g.glands || []).forEach(function (q) {     // a cable gland: a nut inside, and a round cap outside
+          var gg = new THREE.Group(), y = new THREE.Vector3().fromArray(q.n); gg.position.fromArray(q.p); gg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), y); grp.add(gg);
+          cylY(q.d * 0.72, 0.4, 'dark', 0, -0.2, 0, gg, hex); cylY(q.d * 0.72, 0.5, 'dark', 0, 0.55, 0, gg, hex); cylY(q.d * 0.6, 1.1, 'dark', 0, 1.2, 0, gg);
+        });
+      }
       /* a real roller chain: roller links and pin links in turn, one instanced mesh for each kind */
       function links(g) {
         var kinds = [model('chain_inner')[0], model('chain_outer')[0]], half = g.n / 2, ims = kinds.map(function (k) { var q = new THREE.InstancedMesh(k.geo, over || k.mat, Math.ceil(half)); grp.add(q); return q; });
@@ -347,11 +376,38 @@
           ims.forEach(function (q) { q.instanceMatrix.needsUpdate = true; });
         }
         lay(0);
-        grp.userData.chain = { lay: lay, body: g.A.body, rp: g.A.rp };
+        /* show(m): only the first m links, while the chain is being put on */
+        grp.userData.chain = { lay: lay, body: g.A.body, rp: g.A.rp, show: function (m) { ims[0].count = Math.ceil(m / 2); ims[1].count = Math.floor(m / 2); } };
         return grp;
       }
     }
+    /* one bolt with the place under its head at the origin and its head up. A nut turns with it when it has one */
+    var boltGeos = {};
+    function boltGeo(mm, l) {
+      var k = mm + l;
+      if (boltGeos[k]) return boltGeos[k];
+      var d = +mm.slice(1) / 10, src = model(l > 20 ? 'bolt25' : 'bolt16'), g;
+      if (src && d === 0.8 && (l === 16 || l === 25)) g = src[0].geo;
+      else {                                       // the same socket head bolt, in another size
+        var pts = [[0, -l / 10], [d * 0.42, -l / 10], [d * 0.5, -l / 10 + d * 0.1], [d * 0.5, 0], [d * 0.75, 0], [d * 0.75, d * 0.9], [d * 0.66, d], [d * 0.43, d], [d * 0.43, d * 0.45], [0, d * 0.45]].map(function (q) { return new THREE.Vector2(Math.max(q[0], 0.0001), q[1]); });
+        g = new THREE.LatheGeometry(pts, 14);
+      }
+      return (boltGeos[k] = g);
+    }
+    var boltMat = new THREE.MeshStandardMaterial({ color: 0x3b4046, metalness: 0.75, roughness: 0.35, side: THREE.DoubleSide });
+    /* many bolts at once: one instanced mesh for each size. `off` lifts them out of their holes (cm) */
+    function bolts(list, off) {
+      var by = {}, out = new THREE.Group(), o = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0);
+      list.forEach(function (b) { var k = b.m + '|' + b.l; (by[k] = by[k] || []).push(b); });
+      Object.keys(by).forEach(function (k) {
+        var q = k.split('|'), im = new THREE.InstancedMesh(boltGeo(q[0], +q[1]), boltMat, by[k].length);
+        by[k].forEach(function (b, i) { var n = new THREE.Vector3().fromArray(b.n); o.position.set(b.p[0] + b.n[0] * (off || 0), b.p[1] + b.n[1] * (off || 0), b.p[2] + b.n[2] * (off || 0)); o.quaternion.setFromUnitVectors(up, n); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+        im.castShadow = true; out.add(im);
+      });
+      return out;
+    }
     function dispose() {
+      Object.keys(boltGeos).forEach(function (k) { boltGeos[k].dispose(); }); boltMat.dispose();
       Object.keys(models).forEach(function (k) { models[k].forEach(function (b) { b.geo.dispose(); }); });
       Object.keys(modelMats).forEach(function (k) { modelMats[k].dispose(); });
       Object.keys(mat).forEach(function (k) { mat[k].dispose(); });
@@ -359,6 +415,6 @@
       Object.keys(sprGeo).forEach(function (k) { sprGeo[k].dispose(); });
       Object.keys(tints).forEach(function (k) { tints[k].dispose(); });
     }
-    return { mesh: mesh, dispose: dispose, mat: mat, textSprite: textSprite };
+    return { mesh: mesh, dispose: dispose, mat: mat, textSprite: textSprite, bolts: bolts, boltGeo: boltGeo, boltMat: boltMat, model: model };
   };
 })(window.PICO);

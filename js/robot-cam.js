@@ -12,7 +12,7 @@
   /* opts: target [x,y,z], th, ph, r, phMin, phMax, rMin, rMax, key (sessionStorage), onPlace(orb) */
   P.robotCam = function (THREE, cam, opts) {
     var o = opts || {};
-    var lim = { phMin: o.phMin === undefined ? 0.02 : o.phMin, phMax: o.phMax === undefined ? 2.3 : o.phMax, rMin: o.rMin || 60, rMax: o.rMax || 1200 };
+    var lim = { yMin: 0, phMin: o.phMin === undefined ? 0.02 : o.phMin, phMax: o.phMax === undefined ? 2.3 : o.phMax, rMin: o.rMin || 60, rMax: o.rMax || 1200 };
     var t0 = o.target || [0, 36, 0];
     var target = new THREE.Vector3(t0[0], t0[1], t0[2]), orb = { th: o.th === undefined ? 0.9 : o.th, ph: o.ph === undefined ? 1.18 : o.ph, r: o.r || 300 };
     var anim = null, saveT = 0;
@@ -22,7 +22,7 @@
     function clampPh(ph) { return Math.max(lim.phMin, Math.min(lim.phMax, ph)); }
     function state() { return { t: [target.x, target.y, target.z], th: orb.th, ph: orb.ph, r: orb.r }; }
     function set(s) {
-      if (s.t) target.set(s.t[0], Math.max(0, s.t[1]), s.t[2]);
+      if (s.t) target.set(s.t[0], Math.max(lim.yMin, s.t[1]), s.t[2]);
       if (s.th !== undefined) orb.th = s.th;
       if (s.ph !== undefined) orb.ph = clampPh(s.ph);
       if (s.r !== undefined) orb.r = clampR(s.r);
@@ -57,13 +57,15 @@
       place();
       return true;
     }
+    /* other limits for another place: inside the workshop the camera stays above the bench and inside the room */
+    function limit(phMax, rMax, yMin) { if (lim.phMax === phMax && lim.rMax === rMax) return; lim.phMax = phMax; lim.rMax = rMax; lim.yMin = yMin || 0; if (target.y < lim.yMin) target.y = lim.yMin; if (orb.ph > phMax || orb.r > rMax) jump({ ph: orb.ph, r: orb.r }); }
     function moved(kind) { if (o.onMove) o.onMove(kind); }      // the student moved the view: for the workshop tour
     function orbit(dx, dy) { anim = null; orb.th -= dx * 0.008; orb.ph = clampPh(orb.ph - dy * 0.006); place(); moved('orbit'); }
     function pan(dx, dy) {
       anim = null;
       var k = orb.r * 0.0012, right = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 0), up = new THREE.Vector3().setFromMatrixColumn(cam.matrix, 1);
       target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
-      target.y = Math.max(0, target.y);
+      target.y = Math.max(lim.yMin, target.y);
       place();
       moved('pan');
     }
@@ -71,7 +73,7 @@
     function zoomAt(pt, f) {
       anim = null;
       var r1 = clampR(orb.r * f), k = r1 / orb.r;
-      if (pt && k !== 1) { target.set(pt.x + (target.x - pt.x) * k, Math.max(0, pt.y + (target.y - pt.y) * k), pt.z + (target.z - pt.z) * k); }
+      if (pt && k !== 1) { target.set(pt.x + (target.x - pt.x) * k, Math.max(lim.yMin, pt.y + (target.y - pt.y) * k), pt.z + (target.z - pt.z) * k); }
       orb.r = r1; place();
       moved('zoom');
     }
@@ -99,7 +101,7 @@
     }
 
     return { target: target, orb: orb, place: place, jump: jump, animateTo: animateTo, tick: tick, moving: function () { return !!anim; },
-      orbit: orbit, pan: pan, zoomAt: zoomAt, zoomBy: zoomBy, boxView: boxView, screenAxes: screenAxes, restore: restore, state: state };
+      orbit: orbit, pan: pan, zoomAt: zoomAt, zoomBy: zoomBy, boxView: boxView, screenAxes: screenAxes, restore: restore, state: state, limit: limit };
   };
 
   /* the fixed views, shared by the view cube, the buttons and the keys */

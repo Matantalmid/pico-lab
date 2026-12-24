@@ -9,7 +9,7 @@
 (function (P) {
   'use strict';
   var B = function (he, en) { return { he: he, en: en }; };
-  var E = P.robotElec, D = P.robotDesign;
+  var E = P.robotElec, D = P.robotDesign, RS = P.robotSheet;
   function f1(v) { return (Math.round(v * 10) / 10).toString(); }
   function up(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function near(a, b) { return Math.abs(a - b) < 0.06; }
@@ -66,7 +66,13 @@
     if (sets.length === 1) {
       prof.forEach(function (g) { if (g.ax === 2 && g.len > 20) cross[g.id] = 1; });
       var parts2 = groups(cross);
+      if (!(parts2.length === 2 && parts2.every(function (q) { return q.length >= 3; }))) {       // no two sides: perhaps a front and a rear frame, joined by long beams
+        cross = {}; prof.forEach(function (g) { if (g.ax === 0 && g.len > 20) cross[g.id] = 1; });
+        parts2 = groups(cross);
+      }
       if (parts2.length === 2 && parts2.every(function (q) { return q.length >= 3; })) sets = parts2; else { cross = {}; sets = groups(cross); }
+      /* a piece that nothing in its own frame can hold (a spacer between two uprights) waits for the long beams */
+      if (sets.length === 2) sets = sets.map(function (q) { return q.filter(function (id) { var held = link[id].some(function (x) { return q.indexOf(x.q) >= 0 && x.j.type !== 'edge'; }); if (!held) cross[id] = 1; return held; }); });
     }
     var placed = {}, order = [], frames = [];
     function grow(list, frame) {
@@ -82,8 +88,26 @@
         var id0 = left.shift(); placed[id0] = 1; if (level === null) level = G[id0].c[1]; order.push(id0); frames.push({ id: id0, f: frame });
       }
     }
-    sets.sort(function (a, b) { return G[b[0]].c[2] - G[a[0]].c[2]; }).forEach(function (q, i) { grow(q, i); });
+    var split = 2; if (sets.length === 2 && Math.abs(G[sets[0][0]].c[2] - G[sets[1][0]].c[2]) < 1) split = 0;
+    sets.sort(function (a, b) { return G[b[0]].c[split] - G[a[0]].c[split]; }).forEach(function (q, i) { grow(q, i); });
     grow(Object.keys(cross), -1);
+    /* what each profile is, in plain words: "upright, front right" */
+    var FEM = [['אחורית', 'קדמית'], ['תחתונה', 'עליונה'], ['שמאלית', 'ימנית']], what = {};
+    prof.forEach(function (g) {
+      var same = prof.filter(function (q) { return q.ax === g.ax && (q.len > 15) === (g.len > 15); }), f = g.ax === 0 || (g.ax === 2 && g.len > 15), he = [], en = [];
+      [1, 0, 2].forEach(function (k) {
+        if (k === g.ax) return;
+        var v = same.map(function (o) { return o.c[k]; }), a = Math.min.apply(null, v), b = Math.max.apply(null, v), sd = side(g.c[k] - (a + b) / 2);
+        if (b - a < 8) return;
+        he.push(f ? FEM[k][sd] : ADJ[k][sd].he); en.push(ADJ[k][sd].en);
+      });
+      if (same.some(function (q) { return q !== g && near(q.c[1], g.c[1]) && near(q.c[0], g.c[0]) && q.c[2] * g.c[2] > 0 && Math.abs(q.c[2]) !== Math.abs(g.c[2]) && Math.abs(Math.abs(q.c[2]) - Math.abs(g.c[2])) > 1; })) {
+        var outer = same.every(function (q) { return !(near(q.c[1], g.c[1]) && near(q.c[0], g.c[0]) && q.c[2] * g.c[2] > 0) || Math.abs(q.c[2]) <= Math.abs(g.c[2]) + 0.01; });
+        he.push(outer ? (f ? 'חיצונית' : 'חיצוני') : f ? 'פנימית' : 'פנימי'); en.push(outer ? 'outer' : 'inner');
+      }
+      var n = by[g.id].cube ? B('קוביית פינה', 'corner cube') : g.ax === 1 ? B('עמוד', 'upright') : g.ax === 0 ? B('קורת אורך', 'long beam') : g.len > 15 ? B('קורת רוחב', 'cross beam') : B('מרווח', 'spacer');
+      what[g.id] = B(n.he + (he.length ? ' ' + he.join(' ') : ''), (en.length ? en.join(' ') + ' ' : '') + n.en);
+    });
     order.forEach(function (id, i) { label[id] = by[id].name ? B(by[id].name, by[id].name) : B('פרופיל ' + (i + 1), 'profile ' + (i + 1)); });
 
     /* ---------- preparation: everything that has to be cut ---------- */
@@ -117,15 +141,15 @@
     var br = all('bracket'), usedBr = {}, DIR = [B('מאחור לפנים', 'from back to front'), B('עומד', 'upright'), B('משמאל לימין', 'from left to right')];
     frames.forEach(function (fr, i) {
       var id = fr.id, g = G[id], first = !link[id].some(function (x) { return isIn[x.q]; }), lines = [], ids = [id];
-      var kind = by[id].cube ? B('קוביית פינה', 'Corner cube') : B(f1(g.len) + ' ס"מ, ' + DIR[g.ax].he, f1(g.len) + ' cm, ' + DIR[g.ax].en);
+      var kind = by[id].cube ? B('קוביית פינה', 'Corner cube') : B(what[id].he + ', ' + f1(g.len) + ' ס"מ', up(what[id].en) + ', ' + f1(g.len) + ' cm');
       lines.push(kind);
       link[id].filter(function (x) { return isIn[x.q] && x.j.type !== 'edge'; }).slice(0, 4).forEach(function (x) { var r = relation(id, x); if (r) lines.push(r); });
-      if (first && fr.f >= 0) lines.push(B('הניחו אותו על השולחן. עליו בונים את ' + (sets.length > 1 ? 'הצד ה' + ADJ[2][side(g.c[2])].he : 'השלדה') + '.', 'Lay it on the table. ' + (sets.length > 1 ? 'The ' + ADJ[2][side(g.c[2])].en + ' side' : 'The frame') + ' is built on it.'));
+      if (first && fr.f >= 0) lines.push(B('הניחו אותו על השולחן. עליו בונים את ' + (sets.length > 1 ? (split ? 'הצד ה' : 'החלק ה') + ADJ[split][side(g.c[split])].he : 'השלדה') + '.', 'Lay it on the table. ' + (sets.length > 1 ? 'The ' + ADJ[split][side(g.c[split])].en + ' side' : 'The frame') + ' is built on it.'));
       isIn[id] = 1;
       var mine = br.filter(function (b) { return !usedBr[b.id] && (b.a === id || b.b === id) && isIn[b.a] && isIn[b.b]; });
       mine.forEach(function (b) { usedBr[b.id] = 1; ids.push(b.id); });
-      var s = step('p' + id, 1, B(L(id).he, L(id).en.charAt(0).toUpperCase() + L(id).en.slice(1)), lines, ids), last = !frames[i + 1] || frames[i + 1].f !== fr.f;
-      if (mine.length) s.bolts.push(B(mine.length + (mine.length === 1 ? ' זווית' : ' זוויות') + ': ' + mine.length * 2 + ' ברגי M8×16 ו-' + mine.length * 2 + ' אומי T', mine.length + (mine.length === 1 ? ' bracket' : ' brackets') + ': ' + mine.length * 2 + ' M8×16 bolts and ' + mine.length * 2 + ' T-nuts'));
+      var s = step('p' + id, 1, B(L(id).he, L(id).en.charAt(0).toUpperCase() + L(id).en.slice(1)), lines, ids, { what: what[id] }), last = !frames[i + 1] || frames[i + 1].f !== fr.f;
+      if (mine.length) s.bolts.push(mine.length === 1 ? B('זווית אחת', '1 bracket') : B(mine.length + ' זוויות', mine.length + ' brackets'));
       if (fr.f < 0 && i && frames[i - 1].f >= 0) s.notes.push(B('העמידו את שני הצדדים זה מול זה. צריך שני אנשים.', 'Stand the two sides facing each other. This takes two people.'));
       if (last && i) s.notes.push(B('לפני ההידוק הסופי מדדו את שני האלכסונים של המסגרת. כשהם שווים, הפינות ישרות.', 'Before the final tightening measure the two diagonals of the frame. When they are equal, the corners are square.'));
       if (!mine.length && link[id].some(function (x) { return isIn[x.q]; }) && !by[id].cube) s.notes.push(B('במודל אין כאן זווית.', 'There is no bracket here in the model.'));
@@ -155,20 +179,27 @@
         solo: true, bolts: sp.length ? [B(some(sp.length, 'שגם אחד 6×6', 'שגמים 6×6') + ', ובורגי ההידוק של גלגלי השיניים והמיסבים', sp.length + ' keys 6×6, and the set screws of the sprockets and the bearings')] : [B('בורגי ההידוק של המיסבים', 'The set screws of the bearings')],
         notes: [B('משחילים לפי הסדר, ומהדקים רק קלות. את המקום הסופי קובעים אחרי שהשרשראות ישרות.', 'Thread them on in this order, and tighten only lightly. The final place is set once the chains run straight.')] });
       step('b' + p.id, 2, B(name.he + ': אל השלדה', name.en.charAt(0).toUpperCase() + name.en.slice(1) + ': onto the frame'), bs.map(function (b) { return onto(b.part, b); }), bs.map(function (b) { return b.id; }), {
-        bolts: [B(bs.length * 2 + ' ברגי M8×25 ו-' + bs.length * 2 + ' אומי T', bs.length * 2 + ' M8×25 bolts and ' + bs.length * 2 + ' T-nuts')], notes: [B('סובבו את הציר ביד. אם הוא כבד, שחררו מיסב אחד, תנו לו להתיישר והדקו שוב.', 'Turn the shaft by hand. If it is stiff, loosen one bearing, let it settle and tighten again.')] });
+        shaft: p.id, notes: [B('סובבו את הציר ביד. אם הוא כבד, שחררו מיסב אחד, תנו לו להתיישר והדקו שוב.', 'Turn the shaft by hand. If it is stiff, loosen one bearing, let it settle and tighten again.')] });
     });
-    all('bearing').forEach(function (p) { if (!G[p.id].shafts) step('b' + p.id, 2, B('מיסב בלי ציר', 'A bearing with no shaft'), [onto(p, G[p.id])], [p.id], { bolts: [B('2 ברגי M8×25 ו-2 אומי T', '2 M8×25 bolts and 2 T-nuts')] }); });
+    all('bearing').forEach(function (p) { if (!G[p.id].shafts) step('b' + p.id, 2, B('מיסב בלי ציר', 'A bearing with no shaft'), [onto(p, G[p.id])], [p.id]); });
 
     /* ---------- motors and chains ---------- */
     all('motor').sort(function (a, b) { return G[b.id].c[2] - G[a.id].c[2]; }).forEach(function (p) {
       var g = G[p.id], sp = all('sprocket').filter(function (s) { return s.on.id === p.id; }), w0 = where(g.c, mids(all('motor')), [2]), nm = p.name ? B(p.name, p.name) : B('מנוע' + w0.he, (w0.en + 'motor').replace(/^./, function (c) { return c.toUpperCase(); })), pos = fromEnd(G[p.on.id], g.c[G[p.on.id].ax]);
-      var f = 'xyz'.indexOf(p.on.f.charAt(1)), sg = p.on.f.charAt(0) === '+' ? 1 : -1;
-      step('m' + p.id, 3, nm, [
+      var f = 'xyz'.indexOf(p.on.f.charAt(1)), sg = p.on.f.charAt(0) === '+' ? 1 : -1, mt = all('mount').filter(function (q) { return q.on.id === p.id; })[0];
+      if (mt) {
+        var mg = G[mt.id], hx = G[p.on.id], ends = fromEnd(hx, (mg.box.min[hx.ax] + mg.box.max[hx.ax]) / 2, (mg.box.max[hx.ax] - mg.box.min[hx.ax]) / 2);
+        step('t' + mt.id, 3, B('תושבת ל' + nm.he, 'Bracket of the ' + nm.en.toLowerCase()), [
+          B('מונחת על שתי המסילות, על הפאה ' + FACE[f][side(sg)].he + ' שלהן', 'Lies on the two rails, on their ' + FACE[f][side(sg)].en + ' face'),
+          B('הקצה שלה ' + f1(ends.cm) + ' ס"מ מהקצה ' + ends.end.he + ' של ' + L(p.on.id).he, 'Its edge is ' + f1(ends.cm) + ' cm from the ' + ends.end.en + ' end of ' + L(p.on.id).en),
+          B('החריץ בתושבת עומד מעל השרשרת', 'The slot in the bracket stands over the chain')], [mt.id], {
+          notes: [B('אל תהדקו עד הסוף: הזזת התושבת לאורך המסילות היא מה שמותח את השרשרת הקצרה.', 'Do not tighten fully: sliding the bracket along the rails is what tightens the short chain.')] });
+      }
+      step('m' + p.id, 3, nm, mt ? [B('נכנס לתושבת מלמעלה. ארבע האוזניים שלו צמודות לדופן, והציר פונה ' + WAY[g.axis][side(g.out)].he, 'Goes into the bracket from above. Its four lugs lie against the wall, and the shaft points ' + WAY[g.axis][side(g.out)].en)].concat(sp.map(function (s) { return B('גלגל ' + s.n + ' שיניים על הציר, עם שגם', 'A ' + s.n + '-tooth sprocket on the shaft, with a key'); })) : [
         B('על התושבת שלו, בפאה ' + FACE[f][side(sg)].he + ' של ' + L(p.on.id).he + '. הציר פונה ' + WAY[g.axis][side(g.out)].he, 'On its bracket, on the ' + FACE[f][side(sg)].en + ' face of ' + L(p.on.id).en + '. The shaft points ' + WAY[g.axis][side(g.out)].en),
         B('מרכז הציר ' + f1(pos.cm) + ' ס"מ מהקצה ' + pos.end.he + ' של הפרופיל', 'The middle of the shaft is ' + f1(pos.cm) + ' cm from the ' + pos.end.en + ' end of the profile')
       ].concat(sp.map(function (s) { return B('גלגל ' + s.n + ' שיניים על הציר, עם שגם', 'A ' + s.n + '-tooth sprocket on the shaft, with a key'); })), [p.id].concat(sp.map(function (s) { return s.id; })), {
-        bolts: [B('4 ברגי M6 עם אומים מהמנוע לתושבת', '4 M6 bolts with nuts, motor to bracket'), B('4 ברגי M8×16 ו-4 אומי T מהתושבת לפרופילים', '4 M8×16 bolts and 4 T-nuts, bracket to profiles')],
-        notes: [B('אל תהדקו עד הסוף: הזזת המנוע לאורך החריץ היא מה שמותח את השרשרת הקצרה.', 'Do not tighten fully: sliding the motor along the slot is what tightens the short chain.')] });
+        notes: mt ? [] : [B('אל תהדקו עד הסוף: הזזת המנוע לאורך החריץ היא מה שמותח את השרשרת הקצרה.', 'Do not tighten fully: sliding the motor along the slot is what tightens the short chain.')] });
     });
     all('coupling').forEach(function (p) { step('m' + p.id, 3, B('מצמד', 'Coupling'), [B('חצי אחד על ציר המנוע והחצי השני על הציר, עם הגומי ביניהם', 'One half on the motor shaft and the other on the shaft, with the rubber between')], [p.id], { bolts: [B('בורגי ההידוק של המצמד', 'The set screws of the coupling')] }); });
     all('chain').concat(all('track')).forEach(function (p) {
@@ -183,10 +214,19 @@
           notes: g.isBelt ? [] : [B('הצד הסגור של קליפס החוליה פונה לכיוון הנסיעה. אצבעות מחוץ לשרשרת כשמסובבים.', 'The closed end of the master link clip faces the way the chain runs. Keep fingers out of the chain while turning it.')] });
     });
 
+    /* ---------- the guards of the chains ---------- */
+    all('guard').sort(function (a, b) { return Math.sign(Math.round(G[b.id].c[2])) - Math.sign(Math.round(G[a.id].c[2])) || ['top', 'low', 'lid'].indexOf(a.kind) - ['top', 'low', 'lid'].indexOf(b.kind); }).forEach(function (p) {
+      var g = G[p.id], w0 = where(g.c, mids(all('guard').filter(function (q) { return q.kind === p.kind; })), [2], true), n = D.nameOf(g);
+      step('g' + p.id, 3, B(n.he + w0.he, up(w0.en + n.en)), p.kind === 'top' ? [B('עומד על התושבת ומכסה את גלגל 12 השיניים. שני העמודים שלו נוגעים בדופן של התושבת', 'Stands on the bracket and covers the 12-tooth sprocket. Its two posts touch the wall of the bracket'), B('הברגים נכנסים מהצד השני של הדופן', 'The bolts go in from the other side of the wall')]
+        : p.kind === 'low' ? [B('מחליקים אותו מלמטה אל בין שתי המסילות', 'Slide it up from below, between the two rails'), B('הצירים נכנסים לחריצים שלו, והלשוניות נצמדות לפאות הפנימיות של המסילות', 'The shafts go into its slots, and its tabs lie on the inner faces of the rails')]
+        : [B('מונח על שתי המסילות, צמוד לתושבת המנוע', 'Lies on the two rails, right by the motor bracket')], [p.id], {
+        notes: p.kind === 'low' ? [B('סובבו את הציר ביד: השרשרת לא נוגעת במגן.', 'Turn the shaft by hand: the chain does not touch the guard.')] : [] });
+    });
+
     /* ---------- wheels ---------- */
     var wheels = all('wheel');
-    if (wheels.length) step('wheels', 4, B(wheels.length + ' גלגלים', wheels.length + ' wheels'), [B('רכזת על קצה הציר, עם שגם. הגלגל מוברג אליה', 'The hub goes on the end of the shaft, with a key. The wheel bolts to it'), B('מרחק הגלגל מהפרופיל לפחות 1 ס"מ', 'Keep the wheel at least 1 cm from the profile')], wheels.map(function (p) { return p.id; }), { bolts: [B('לכל גלגל 3 ברגי M8, ובורג הידוק ברכזת', '3 M8 bolts for each wheel, and a set screw in the hub')], notes: [B('הרימו את השלדה על קוביות עץ, כך שהגלגלים לא נוגעים ברצפה.', 'Raise the frame on wood blocks, so the wheels do not touch the floor.')] });
-    all('caster').concat(all('steer')).forEach(function (p) { step('w' + p.id, 4, p.type === 'steer' ? B('גלגל היגוי', 'Steered wheel') : B('גלגל מסתובב', 'Caster'), [onto(p, G[p.id])], [p.id], { bolts: [B('4 ברגי M8×16 ו-4 אומי T', '4 M8×16 bolts and 4 T-nuts')] }); });
+    if (wheels.length) step('wheels', 4, B(wheels.length + ' גלגלים', wheels.length + ' wheels'), [B('רכזת על קצה הציר, עם שגם. הגלגל מוברג אליה', 'The hub goes on the end of the shaft, with a key. The wheel bolts to it'), B('מרחק הגלגל מהפרופיל לפחות 1 ס"מ', 'Keep the wheel at least 1 cm from the profile')], wheels.map(function (p) { return p.id; }), { bolts: [B('שגם 6×6 ובורג הידוק לכל רכזת', 'A 6×6 key and a set screw for each hub')], notes: [B('הרימו את השלדה על קוביות עץ, כך שהגלגלים לא נוגעים ברצפה.', 'Raise the frame on wood blocks, so the wheels do not touch the floor.')] });
+    all('caster').concat(all('steer')).forEach(function (p) { step('w' + p.id, 4, p.type === 'steer' ? B('גלגל היגוי', 'Steered wheel') : B('גלגל מסתובב', 'Caster'), [onto(p, G[p.id])], [p.id]); });
 
     /* ---------- plates, with the parts that stand on them, then the battery and the buttons ---------- */
     function elecName(p) { return E.kindOf(p) ? E.nameOf(d, p) : B('', ''); }
@@ -202,20 +242,51 @@
         step('e' + q.id, 5, cap(elecName(q)), [B('המרכז ' + f1(u[0] / 10) + ' ס"מ מהקצה השמאלי ו-' + f1(u[1] / 10) + ' ס"מ מהקצה התחתון, במבט מול הפלטה', 'Its middle is ' + f1(u[0] / 10) + ' cm from the left edge and ' + f1(u[1] / 10) + ' cm from the bottom edge, facing the plate')], [q.id], { solo: sofar.slice(), face: p.id, bolts: M.how ? [M.how] : [] });
         sofar.push(q.id);
       });
+      all('cover').forEach(function (q) {
+        if (q.on.id !== p.id || q.kind !== 'base') return;
+        var cg = G[q.id], cu = V.at(cg.F.at(cg.S.u0, cg.S.v0 - 0.3, 0));
+        step('k' + q.id, 5, cap(D.nameOf(cg)), [B('הקצה התחתון שלו ' + f1(cu[1] / 10) + ' ס"מ מתחתית הפלטה, והקצה השמאלי ' + f1(cu[0] / 10) + ' ס"מ משמאל', 'Its lower edge is ' + f1(cu[1] / 10) + ' cm from the bottom of the plate, and its left end ' + f1(cu[0] / 10) + ' cm from the left'), B(cg.glands.length + ' מעברי כבל אטומים בחורים שלו. כל כבל שיוצא מהקופסה עובר באחד מהם', cg.glands.length + ' cable glands in its holes. Every wire that leaves the box goes through one of them')], [q.id], { solo: sofar.slice(), face: p.id });
+        sofar.push(q.id); mine.push(q);
+      });
       var ln = [];
       prof.forEach(function (q) { if (q.ax !== g.k && near(q.box[g.sg > 0 ? 'max' : 'min'][g.k], g.c[g.k] - g.sg * 0.3) && q.box.max[g.a] > g.box.min[g.a] && q.box.min[g.a] < g.box.max[g.a] && q.box.max[g.t] > g.box.min[g.t] && q.box.min[g.t] < g.box.max[g.t]) ln.push(q); });
       var host = G[p.on.id], pos = fromEnd(host, g.c[host.ax], (g.box.max[host.ax] - g.box.min[host.ax]) / 2), f = g.k;
-      step('l' + p.id, 5, B('הפלטה אל השלדה', 'The plate onto the frame'), [B('על הפאה ' + FACE[f][side(g.sg)].he + ' של ' + ln.map(function (q) { return L(q.id).he; }).join(' ושל '), 'On the ' + FACE[f][side(g.sg)].en + ' face of ' + ln.map(function (q) { return L(q.id).en; }).join(' and of ')), B('שולי הפלטה ' + (pos.flush ? 'בקו אחד עם הקצה ' + pos.end.he : f1(Math.abs(pos.cm)) + ' ס"מ מהקצה ' + pos.end.he) + ' של ' + L(host.id).he, 'The edge of the plate is ' + (pos.flush ? 'level with the ' + pos.end.en + ' end' : f1(Math.abs(pos.cm)) + ' cm from the ' + pos.end.en + ' end') + ' of ' + L(host.id).en)], [p.id].concat(mine.map(function (q) { return q.id; })), { bolts: [B('4 ברגי M8×20 ו-4 אומי T', '4 M8×20 bolts and 4 T-nuts')], notes: ln.length === 1 && V.h > 150 ? [B('הפלטה תלויה על פרופיל אחד. כדי שלא תרעד, חברו גם את השוליים התחתונים שלה לשלדה, למשל עם פרופיל נוסף בין הרגליים.', 'The plate hangs on one profile. To keep it from shaking, join its lower edge to the frame too, for example with one more profile between the legs.')] : [] });
+      step('l' + p.id, 5, B('הפלטה אל השלדה', 'The plate onto the frame'), [B('על הפאה ' + FACE[f][side(g.sg)].he + ' של ' + ln.map(function (q) { return L(q.id).he; }).join(' ושל '), 'On the ' + FACE[f][side(g.sg)].en + ' face of ' + ln.map(function (q) { return L(q.id).en; }).join(' and of ')), B('שולי הפלטה ' + (pos.flush ? 'בקו אחד עם הקצה ' + pos.end.he : f1(Math.abs(pos.cm)) + ' ס"מ מהקצה ' + pos.end.he) + ' של ' + L(host.id).he, 'The edge of the plate is ' + (pos.flush ? 'level with the ' + pos.end.en + ' end' : f1(Math.abs(pos.cm)) + ' cm from the ' + pos.end.en + ' end') + ' of ' + L(host.id).en)], [p.id].concat(mine.map(function (q) { return q.id; })), { plate: p.id, notes: ln.length === 1 && V.h > 150 ? [B('הפלטה תלויה על פרופיל אחד. כדי שלא תרעד, חברו גם את השוליים התחתונים שלה לשלדה, למשל עם פרופיל נוסף בין הרגליים.', 'The plate hangs on one profile. To keep it from shaking, join its lower edge to the frame too, for example with one more profile between the legs.')] : [] });
       rest = rest.filter(function (q) { return q.on.id !== p.id; });
     });
-    rest.forEach(function (p) {
-      var k = E.kindOf(p), nm = p.type === 'control' ? B('קופסת בקרה', 'Control box') : cap(elecName(p)), M = MOUNT[k] || {};
+    all('tray').forEach(function (p) {
+      var g = G[p.id], host = G[by[p.on.id].on.id], pos = fromEnd(host, g.c[host.ax]);
+      step('y' + p.id, 5, B('מגש המצבר', 'The battery tray'), [B('הגב שלו נצמד ל' + L(host.id).he + (g.low ? ' למעלה ול' + L(g.low).he + ' למטה' : ''), 'Its back lies on ' + L(host.id).en + (g.low ? ' at the top and on ' + L(g.low).en + ' at the bottom' : '')), B('האמצע שלו ' + f1(pos.cm) + ' ס"מ מהקצה ' + pos.end.he + ' של ' + L(host.id).he, 'Its middle is ' + f1(pos.cm) + ' cm from the ' + pos.end.en + ' end of ' + L(host.id).en)], [p.id]);
+    });
+    rest.sort(function (a, b) { return (b.type === 'battery') - (a.type === 'battery'); }).forEach(function (p) {
+      var k = E.kindOf(p), onTray = k === 'battery' && all('tray').some(function (q) { return q.on.id === p.id; });
+      if (onTray) return step('e' + p.id, 5, cap(elecName(p)), [B('מכניסים אותו למגש מלמעלה, צמוד לגב', 'Lower it into the tray, right against the back'), B('הרצועה עוברת מאחורי הגב, דרך שני החריצים, ונסגרת באבזם מלפנים', 'The strap runs behind the back, through the two slots, and closes with the buckle in front')], [p.id], { strap: true, bolts: [B('בלי ברגים: רצועת אבזם 25 מ"מ', 'No bolts: a 25 mm buckle strap')], notes: [B('המצבר שוקל כ-7 ק"ג. מכניסים אותו בשתי ידיים.', 'The battery weighs about 7 kg. Use both hands.'), B('הכבלים של המצבר נשארים מנותקים עד סוף החיווט.', 'The cables of the battery stay off until the end of the wiring.')] });
+      var nm = p.type === 'control' ? B('קופסת בקרה', 'Control box') : cap(elecName(p)), M = MOUNT[k] || {};
       step('e' + p.id, 5, nm, [onto(p, G[p.id])], [p.id], { bolts: M.how ? [M.how] : [B('4 ברגי M8 ו-4 אומי T', '4 M8 bolts and 4 T-nuts')], notes: k === 'battery' ? [B('הכבלים של המצבר נשארים מנותקים עד סוף החיווט.', 'The cables of the battery stay off until the end of the wiring.')] : [] });
     });
     all('shape').forEach(function (p) { step('x' + p.id, 5, p.name ? B(p.name, p.name) : B('חלק חופשי', 'Free part'), [B('לפי המודל', 'By the model')], [p.id]); });
-    all('deck').forEach(function (p) { step('d' + p.id, 6, B('משטח ' + f1(p.lx) + '×' + f1(p.lz) + ' ס"מ', 'Deck, ' + f1(p.lx) + '×' + f1(p.lz) + ' cm'), [B('מונח על הפרופילים העליונים, ממורכז', 'Lies on the top profiles, centred')], [p.id], { bolts: [B('8 ברגי M8×20 ו-8 אומי T', '8 M8×20 bolts and 8 T-nuts')], notes: [B('הרכיבו אותו אחרי החיווט, כדי שתהיה גישה לאלקטרוניקה.', 'Fit it after the wiring, so the electronics stay within reach.')] }); });
-    out.forEach(function (s, i) { s.no = i + 1; });
-    return { list: out, label: label };
+    all('cover').forEach(function (p) {
+      if (p.kind !== 'lid') return;
+      step('k' + p.id, 6, cap(D.nameOf(G[p.id])), [B('סוגר על כל האלקטרוניקה. השוליים שלו שוכבים על הפלטה, עם רצועת איטום מתחתיהם', 'Closes over all the electronics. Its flanges lie on the plate, with a sealing strip under them')], [p.id], { face: by[p.on.id].id, notes: [B('סגרו אותו רק אחרי שכל בדיקות החיווט עברו.', 'Close it only after every wiring test has passed.')] });
+    });
+    all('deck').forEach(function (p) { step('d' + p.id, 6, B('משטח ' + f1(p.lx) + '×' + f1(p.lz) + ' ס"מ', 'Deck, ' + f1(p.lx) + '×' + f1(p.lz) + ' cm'), [B('מונח על הפרופילים העליונים, ממורכז', 'Lies on the top profiles, centred')], [p.id], { notes: [B('הרכיבו אותו אחרי החיווט, כדי שתהיה גישה לאלקטרוניקה.', 'Fit it after the wiring, so the electronics stay within reach.')] }); });
+    /* the bolts of every step, from the one list of all the bolts */
+    var F = A.bolts || fasteners(d, A), plateSteps = {};
+    out.forEach(function (s) { if (s.plate) plateSteps[s.plate] = 1; });
+    out.forEach(function (s, i) {
+      s.no = i + 1; s.fast = [];
+      if (s.all || /^[sh]/.test(s.key)) return;             // on the table: the bolts to the frame come in the next step
+      s.fast = F.filter(function (b) { return s.plate ? b.of === s.plate : s.ids.indexOf(b.of) >= 0; });
+      var n = {}, t = 0, hx = {}, auto = [];
+      if (by[s.ids[0]] && by[s.ids[0]].type === 'elec' && !s.plate && s.bolts.length) return;       // an electrical part says how it is fixed in its own words
+      if (by[s.ids[0]] && by[s.ids[0]].type === 'estop' && s.bolts.length) return;
+      s.fast.forEach(function (b) { n[b.m + '×' + b.l] = (n[b.m + '×' + b.l] || 0) + 1; if (b.nut === 't') t++; else if (b.nut === 'hex') hx[b.m] = (hx[b.m] || 0) + 1; });
+      Object.keys(n).forEach(function (k) { auto.push(n[k] === 1 ? B('בורג ' + k, '1 ' + k + ' bolt') : B(n[k] + ' ברגי ' + k, n[k] + ' ' + k + ' bolts')); });
+      if (t) auto.push(t === 1 ? B('אום T אחד', '1 T-nut') : B(t + ' אומי T', t + ' T-nuts'));
+      Object.keys(hx).forEach(function (k) { auto.push(B(hx[k] + ' אומים ' + k, hx[k] + ' ' + k + ' nuts')); });
+      s.bolts = s.bolts.concat(auto);
+    });
+    return { list: out, label: label, what: what };
   }
 
   /* ================= the drilling template ================= */
@@ -232,21 +303,21 @@
   var TIE = B('אזיקון דרך שני החריצים', 'A cable tie through the two slots');
   /* the holes of each part, in mm from its middle, along its own axes. sure: the distance comes from a drawing; without it, measure first */
   var MOUNT = {
-    contactor: { holes: [[-22.25, 0], [22.25, 0]], d: 5.5, sure: true, sp: 1, how: B('2 ברגי M5×16 עם אומים', '2 M5×16 bolts with nuts') },
-    driver: { holes: [[-20.25, -20.25], [20.25, -20.25], [-20.25, 20.25], [20.25, 20.25]], d: 3.2, how: B('4 ברגי M3×16 עם מרווחי פלסטיק של 6 מ"מ', '4 M3×16 bolts with 6 mm plastic spacers') },
-    duo: { holes: [[-46, -36], [46, -36], [-46, 36], [46, 36]], d: 3.2, how: B('4 ברגי M3×16 עם מרווחי פלסטיק של 6 מ"מ', '4 M3×16 bolts with 6 mm plastic spacers') },
-    pico: { holes: [[-5.7, -23.5], [5.7, -23.5], [-5.7, 23.5], [5.7, 23.5]], d: 2.2, sure: true, how: B('4 ברגי M2 עם מרווחי פלסטיק, או בסיס עם הדקי בורג', '4 M2 bolts with plastic spacers, or a socket with screw terminals') },
-    busbar: { holes: [[-38.5, 0], [38.5, 0]], d: 4.3, how: B('2 ברגי M4×16 עם אומים', '2 M4×16 bolts with nuts') },
-    buck: { holes: [[-27.5, 0], [27.5, 0]], d: 4.3, how: B('2 ברגי M4×12 עם אומים', '2 M4×12 bolts with nuts') },
-    breaker: { holes: [[-18, 0], [18, 0]], d: 5.5, rail: true, how: B('פס DIN באורך 5 ס"מ עם 2 ברגי M5. המפסק נתפס עליו בלחיצה', 'A 5 cm piece of DIN rail with 2 M5 bolts. The breaker clips onto it') },
-    relay: { holes: [[0, -30], [0, 30]], d: 4.3, how: B('2 ברגי M4×20 דרך הבסיס, או פס DIN', '2 M4×20 bolts through the socket, or a DIN rail') },
-    fuse20: { holes: [[-25, 0], [25, 0]], d: 4.3, how: B('2 ברגי M4×16 עם אומים', '2 M4×16 bolts with nuts') },
+    contactor: { m: 'M5', l: 16, nut: 'hex', holes: [[-22.25, 0], [22.25, 0]], d: 5.5, sure: true, sp: 1, how: B('2 ברגי M5×16 עם אומים', '2 M5×16 bolts with nuts') },
+    driver: { m: 'M3', l: 16, nut: 'hex', holes: [[-20.25, -20.25], [20.25, -20.25], [-20.25, 20.25], [20.25, 20.25]], d: 3.2, how: B('4 ברגי M3×16 עם מרווחי פלסטיק של 6 מ"מ', '4 M3×16 bolts with 6 mm plastic spacers') },
+    duo: { m: 'M3', l: 16, nut: 'hex', holes: [[-46, -36], [46, -36], [-46, 36], [46, 36]], d: 3.2, how: B('4 ברגי M3×16 עם מרווחי פלסטיק של 6 מ"מ', '4 M3×16 bolts with 6 mm plastic spacers') },
+    pico: { m: 'M2', l: 12, nut: 'hex', holes: [[-5.7, -23.5], [5.7, -23.5], [-5.7, 23.5], [5.7, 23.5]], d: 2.2, sure: true, how: B('4 ברגי M2 עם מרווחי פלסטיק, או בסיס עם הדקי בורג', '4 M2 bolts with plastic spacers, or a socket with screw terminals') },
+    busbar: { m: 'M4', l: 16, nut: 'hex', holes: [[-38.5, 0], [38.5, 0]], d: 4.3, how: B('2 ברגי M4×16 עם אומים', '2 M4×16 bolts with nuts') },
+    buck: { m: 'M4', l: 12, nut: 'hex', holes: [[-27.5, 0], [27.5, 0]], d: 4.3, how: B('2 ברגי M4×12 עם אומים', '2 M4×12 bolts with nuts') },
+    breaker: { m: 'M5', l: 12, nut: 'hex', holes: [[-18, 0], [18, 0]], d: 5.5, rail: true, how: B('פס DIN באורך 5 ס"מ עם 2 ברגי M5. המפסק נתפס עליו בלחיצה', 'A 5 cm piece of DIN rail with 2 M5 bolts. The breaker clips onto it') },
+    relay: { m: 'M4', l: 20, nut: 'hex', holes: [[0, -30], [0, 30]], d: 4.3, how: B('2 ברגי M4×20 דרך הבסיס, או פס DIN', '2 M4×20 bolts through the socket, or a DIN rail') },
+    fuse20: { m: 'M4', l: 16, nut: 'hex', holes: [[-25, 0], [25, 0]], d: 4.3, how: B('2 ברגי M4×16 עם אומים', '2 M4×16 bolts with nuts') },
     fuse40: { how: B('אזיקון אל הפרופיל, צמוד למצבר', 'A cable tie to the profile, right by the battery') },
     fuse: { ties: [[0, 0]], how: TIE }, receiver: { ties: [[0, 0]], how: B('סרט הדבקה דו-צדדי ואזיקון. האנטנות פונות לכיוונים שונים, רחוק מהכבלים העבים', 'Double-sided tape and a cable tie. The antennas point different ways, away from the thick cables') },
     lever: { ties: [[0, 0]], how: TIE }, xt90: { ties: [[0, 0]], how: TIE }, psu: { ties: [[-50, 0], [50, 0]], how: B('2 אזיקונים רחבים', '2 wide cable ties') },
     battery: { how: B('מגש או זוויות משני הצדדים, ורצועה מעל. 4 ברגי M8 ו-4 אומי T', 'A tray or angles on both sides, and a strap over it. 4 M8 bolts and 4 T-nuts') },
-    estop: { holes: [[0, 0]], d: 22.5, how: B('קופסת לחצן עם חור 22 מ"מ. 2 ברגי M8 ו-2 אומי T, או 2 ברגי M4 לפלטה', 'A button box with a 22 mm hole. 2 M8 bolts and 2 T-nuts, or 2 M4 bolts on a plate'), box: [[-18, -18], [18, 18]] },
-    start: { how: B('קופסת לחצן עם חור 22 מ"מ. 2 ברגי M8 ו-2 אומי T', 'A button box with a 22 mm hole. 2 M8 bolts and 2 T-nuts'), box: [[-18, -18], [18, 18]] }
+    estop: { m: 'M4', l: 16, nut: 'hex', holes: [[0, 0]], d: 22.5, how: B('קופסת לחצן עם חור 22 מ"מ. 2 ברגי M8 ו-2 אומי T, או 2 ברגי M4 לפלטה', 'A button box with a 22 mm hole. 2 M8 bolts and 2 T-nuts, or 2 M4 bolts on a plate'), box: [[-18, -18], [18, 18]] },
+    start: { m: 'M4', l: 16, nut: 'hex', how: B('קופסת לחצן עם חור 22 מ"מ. 2 ברגי M8 ו-2 אומי T', 'A button box with a 22 mm hole. 2 M8 bolts and 2 T-nuts'), box: [[-18, -18], [18, 18]] }
   };
   function holes(d, A, plateId) {
     var g = A.G[plateId], V = plateView(g), hs = [], ss = [], parts = [], meas = d.meas || {}, n = 0;
@@ -264,6 +335,8 @@
       (M.ties || []).forEach(function (q) { [-1, 1].forEach(function (s) { var a = put([q[0], q[1] + s * (E.KINDS[k].size[1] * 5 + 3)]), al = Math.abs(X[0]) > 0.5; ss.push({ x: a[0], y: a[1], w: al ? 6 : 3, h: al ? 3 : 6, part: p.id, no: n }); }); });
       parts.push({ no: n, id: p.id, name: E.nameOf(d, p), x: c[0], y: c[1], w: Math.abs(X[0]) > 0.5 ? o.h[idx(o.ex)] * 20 : o.h[idx(o.ey)] * 20, h: Math.abs(X[0]) > 0.5 ? o.h[idx(o.ey)] * 20 : o.h[idx(o.ex)] * 20, sure: sure });
     });
+    /* the strip and the lid of the box over the electronics: holes with an M4 thread in the plate itself */
+    d.parts.forEach(function (p) { var o = p.type === 'cover' && p.on.id === plateId && A.G[p.id]; if (!o || o.bad) return; o.bolts.forEach(function (b) { if (b.front) return; var a = V.at(b.p); hs.push({ x: a[0], y: a[1], d: 3.3, part: p.id, tap: true, sure: true }); }); });
     /* four M8 bolts to the profiles behind the plate */
     var host = [], q;
     d.parts.forEach(function (p) {
@@ -289,6 +362,85 @@
       }
     });
     return { w: V.w, h: V.h, holes: hs, slots: ss, parts: parts, view: V, clash: clash(hs, parts) };
+  }
+  /* ================= every bolt, where it goes ================= */
+  /* one entry for each bolt: the part it holds, the place under its head (cm), the way its head points, size, length in mm, and what it is
+     screwed into: 't' a T-nut in the slot, 'hex' a nut, 'tap' a thread in the part, '' its own hole. own: the model of the part shows it already */
+  var KEYS = { M8: 6, M6: 5, M5: 4, M4: 3, M3: 2.5, M2: 1.5 };
+  function fasteners(d, A) {
+    var G = A.G, out = [], by = {}, top = [];
+    d.parts.forEach(function (p) { by[p.id] = p; });
+    function put(of, p, n, m, l, nut, o) { var b = { id: of + ':' + out.length, of: of, p: p, n: n, m: m, l: l, nut: nut, key: KEYS[m] }; if (o) Object.keys(o).forEach(function (k) { b[k] = o[k]; }); out.push(b); return b; }
+    function dir(k, sg) { var v = [0, 0, 0]; v[k] = sg; return v; }
+    function face(p) { return { k: 'xyz'.indexOf(p.on.f.charAt(1)), sg: p.on.f.charAt(0) === '+' ? 1 : -1 }; }
+    d.parts.forEach(function (p) {
+      var g = G[p.id], q, k, i;
+      if (!g || g.bad) return;
+      if (p.type === 'bracket') {
+        var z = g.sz || 1, d1 = dir(g.d1.k, g.d1.sg), d2 = dir(g.d2.k, g.d2.sg), m = z < 1 ? 'M5' : 'M8', l = z < 1 ? 10 : 16;
+        put(p.id, add(add(g.c, d1, 2.05 * z), d2, 0.5 * z), d2, m, l, 't'); put(p.id, add(add(g.c, d2, 2.05 * z), d1, 0.5 * z), d1, m, l, 't');
+      } else if (p.type === 'bearing') {
+        var f = g.bH / 3.33, n = dir(g.k, g.sg), base = add(g.c, n, -(g.bH - 1.4 * f));
+        [-1, 1].forEach(function (s) { put(p.id, add(base, dir(g.a, 1), s * 4.75 * f), n, 'M8', 25 + Math.round((p.lift || 0) * 10), 't'); });
+      } else if (p.type === 'motor') {
+        if (g.ms === 1) RS.lugs(g).forEach(function (b) { put(p.id, b.p, b.n, b.m, b.l, b.nut); });
+        if (!g.mounted && g.ms === 1) [[-5.4, 3.4], [5.4, 3.4], [-5.4, -9.6], [5.4, -9.6]].forEach(function (s) { put(p.id, [0, 1, 2].map(function (c) { return g.base[c] + g.ex[c] * s[0] - g.ey[c] * 4.9 + g.ez[c] * s[1]; }), g.ey, 'M8', 16 + Math.round((p.lift || 0) * 10), 't'); });
+      } else if (g.soft) g.bolts.forEach(function (b) { put(p.id, b.p, b.n, b.m, b.l, b.nut); });
+      else if (p.type === 'plate') {
+        var H = holes(d, A, p.id), no = dir(g.k, g.sg);
+        H.holes.forEach(function (h) {
+          var at = H.view.back(h.x, h.y), M; at[g.k] = g.c[g.k] + g.sg * 0.3;
+          if (h.frame) return put(p.id, at, no, 'M8', 20, 't');
+          if (h.tap) return;
+          M = MOUNT[E.kindOf(by[h.part])]; put(h.part, add(at, no, M.box ? 0.4 : h.d < 3.5 && M.m === 'M3' ? 0.8 : 0.35), no, M.m, M.l, M.nut);
+        });
+      } else if (p.type === 'wheel') {
+        var ax = dir(g.axis, g.end), e1 = dir((g.axis + 1) % 3, 1), e2 = dir((g.axis + 2) % 3, 1);
+        for (i = 0; i < 3; i++) { var a = Math.PI / 2 + i * 2 * Math.PI / 3; put(p.id, add(add(add(g.c, ax, 2.2), e1, 4.5 * Math.cos(a)), e2, 4.5 * Math.sin(a)), ax, 'M8', 16, '', { own: true }); }
+      } else if (p.type === 'deck') {
+        var under = d.parts.map(function (x) { return x.type === 'profile' ? G[x.id] : null; }).filter(function (x) { return x && !x.bad && near(x.box.max[1], p.p[1]) && x.ax !== 1 && x.len > 30; }).sort(function (x, y) { return y.len - x.len; });
+        under = under.filter(function (x) { return x.ax === (under[0] || {}).ax; }).sort(function (x, y) { return x.c[0] + x.c[2] - y.c[0] - y.c[2]; }); under = under.length > 2 ? [under[0], under[under.length - 1]] : under;
+        under.forEach(function (x) { for (i = 0; i < 4; i++) { q = x.c.slice(); q[1] = g.box.max[1]; q[x.ax] += (i - 1.5) / 1.5 * (x.len / 2 - 6); put(p.id, q, [0, 1, 0], 'M8', 20, 't'); } });
+      } else if (p.type === 'caster' || p.type === 'steer') {
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) { put(p.id, [g.c[0] + s[0] * (g.a === 0 ? 3 : 0.01), g.c[1] - 0.4 - (p.lift || 0), g.c[2] + s[1] * (g.a === 0 ? 0.01 : 3)], [0, -1, 0], 'M8', 16, 't'); });
+      } else if ((p.type === 'estop' || (p.type === 'elec' && p.kind === 'start')) && by[p.on.id].type === 'profile' && g.base) {
+        var fc = face(p), hg = G[p.on.id]; k = hg.ax;
+        [-1, 1].forEach(function (s) { put(p.id, add(add(g.base, dir(k, 1), s * 1.5), dir(fc.k, fc.sg), 0.4), dir(fc.k, fc.sg), 'M8', 16, 't', { inside: true }); });
+      }
+    });
+    return out;
+  }
+  /* the cable ties: a band over the part, and down through two slots in the plate (or round the profile, for the main fuse) */
+  function ties(d, A) {
+    var out = [];
+    d.parts.forEach(function (p) {
+      var g = A.G[p.id], k = E.kindOf(p), T = MOUNT[k], sz = E.KINDS[k] && E.KINDS[k].size;
+      if (!g || g.bad || !g.base || !T || !sz || !(T.ties || k === 'fuse40')) return;
+      (T.ties || [[0, 0]]).forEach(function (q) {
+        var X = unit(g.ex), Y = unit(g.ey), Z = unit(g.ez), len = p.type === 'elec' ? sz[1] : 1, h = sz[2], c = add(add(g.base, X, q[0] / 10), Y, q[1] / 10);
+        out.push({ of: p.id, c: c, x: X, y: Y, z: Z, len: len + 0.5, h: h + 0.06, top: add(c, Z, h + 0.1), n: Z });
+      });
+    });
+    return out;
+  }
+  /* bolts that have no place of their own in the model, only a number */
+  function loose(d, A) {
+    var n = 0;
+    d.parts.forEach(function (p) {
+      var g = A.G[p.id];
+      if (!g || g.bad) return;
+      if (p.type === 'brace') n += 4; else if (p.type === 'profile' && p.cube) n += 3; else if (p.type === 'control' || (p.type === 'motor' && g.ms !== 1)) n += 4;
+      else if (p.type === 'battery' && !d.parts.some(function (q) { return q.type === 'tray' && q.on.id === p.id; })) n += 4; else if (p.type === 'idler') n += 1;
+    });
+    return n;
+  }
+  /* the list to buy: bolts by size, then the nuts */
+  function boltList(d, A) {
+    var n = {}, nuts = {}, t = 0, x = loose(d, A), F = fasteners(d, A);
+    F.forEach(function (b) { var k = b.m + '×' + b.l; n[k] = (n[k] || 0) + 1; if (b.nut === 't') t++; else if (b.nut === 'hex') nuts[b.m] = (nuts[b.m] || 0) + 1; });
+    if (x) { n['M8×16'] = (n['M8×16'] || 0) + x; t += x; }
+    function big(k) { var q = k.slice(1).split('×'); return +q[0] * 1000 + +(q[1] || 0); }
+    return { bolts: Object.keys(n).sort(function (a, b) { return big(b) - big(a); }).map(function (k) { return { size: k, n: n[k], key: KEYS[k.split('×')[0]] }; }), t: t, nuts: Object.keys(nuts).sort(function (a, b) { return big(b) - big(a); }).map(function (k) { return { size: k, n: nuts[k] }; }), list: F };
   }
   /* an M8 hole to the frame that ends up under a part cannot be reached with a key */
   function clash(hs, parts) { return hs.filter(function (h) { return h.frame && parts.some(function (p) { return Math.abs(h.x - p.x) < p.w / 2 + 7 && Math.abs(h.y - p.y) < p.h / 2 + 7; }); }); }
@@ -415,8 +567,8 @@
     var m = obj(d.meas), out = {};
     if (m) Object.keys(m).forEach(function (k) { if (!/^[a-z0-9]{1,12}$/.test(k) || !obj(m[k])) return; var q = {}; Object.keys(m[k]).forEach(function (f) { var v = +m[k][f]; if (/^[a-z]{1,5}$/.test(f) && isFinite(v) && v >= 0 && v < 2000) q[f] = v; }); if (Object.keys(q).length) out[k] = q; });
     if (Object.keys(out).length) d.meas = out; else delete d.meas;
-    ['done', 'tests'].forEach(function (t) { var s = obj(d[t]), r = {}; if (s) Object.keys(s).forEach(function (k) { if (/^[\w.-]{1,40}$/.test(k) && (s[k] === 1 || s[k] === -1)) r[k] = s[k]; }); if (Object.keys(r).length) d[t] = r; else delete d[t]; });
+    ['done', 'tests', 'play'].forEach(function (t) { var s = obj(d[t]), r = {}; if (s) Object.keys(s).forEach(function (k) { if (/^[\w.-]{1,40}$/.test(k) && (s[k] === 1 || s[k] === -1)) r[k] = s[k]; }); if (Object.keys(r).length) d[t] = r; else delete d[t]; });
   }
 
-  P.robotBuild = { STAGES: STAGES, steps: steps, plateView: plateView, holes: holes, svg: svg, pages: pages, dxf: dxf, sizes: sizes, fit: fit, clean: clean, MOUNT: MOUNT, f1: f1, esc: esc };
+  P.robotBuild = { STAGES: STAGES, steps: steps, fasteners: fasteners, ties: ties, boltList: boltList, KEYS: KEYS, plateView: plateView, holes: holes, svg: svg, pages: pages, dxf: dxf, sizes: sizes, fit: fit, clean: clean, MOUNT: MOUNT, f1: f1, esc: esc };
 })(window.PICO);

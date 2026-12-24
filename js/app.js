@@ -741,7 +741,7 @@
     var section = parts[0] || '';
     var keepScroll = false;
     hideTerm();
-    document.body.classList.remove('rf-full');
+    document.body.classList.remove('rf-full', 'rp-on');
     renderChrome(section);
     rememberPlace(section, parts);
     if (section === '') viewHome();
