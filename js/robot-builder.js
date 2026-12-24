@@ -107,6 +107,7 @@
     })();
 
     var partsG = new THREE.Group(), ghostG = new THREE.Group(), marksG = new THREE.Group(), handlesG = new THREE.Group(), measureG = new THREE.Group();
+    var wires = P.robotWires(THREE, kit, store); scene.add(wires.group); wires.group.matrixAutoUpdate = false;
     scene.add(partsG); scene.add(ghostG); scene.add(marksG); scene.add(handlesG); scene.add(measureG);
     var ghostOk = new THREE.MeshBasicMaterial({ color: 0x2ecc71, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
     var ghostBad = new THREE.MeshBasicMaterial({ color: 0xe5484d, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
@@ -188,12 +189,14 @@
       store.d.parts.forEach(function (p) {
         var g = A.G[p.id];
         if (!g || g.bad) return;
+        if (p.type === 'deck' && store.wire.on) return;            // the deck and crates stand aside while wiring, so the electronics are seen from above too
         var m = kit.mesh(g);
         m.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         m.updateMatrix(); m.userData.rest = m.matrix.clone();      // where it stands when no joint has moved it
         byId[p.id] = m; partsG.add(m);
       });
       applyJoints();
+      wires.draw();
       clear(marksG);
       focusIds.forEach(function (id) { if (A.G[id] && !A.G[id].bad && id !== store.sel) outline(A.G[id], badMat); });
       if (chainFirst && A.G[chainFirst] && !A.G[chainFirst].bad) outline(A.G[chainFirst], pickMat);
@@ -210,8 +213,16 @@
         jline.renderOrder = 33; marksG.add(jline);
       }
       /* the names the students gave their parts, written above them */
-      if (store.names) store.d.parts.forEach(function (p) {
-        var g = A.G[p.id], b = p.name && g && !g.bad && boxFor(g, A);
+      store.d.parts.forEach(function (p) {       // a small name above every electrical part; outside the wiring tab, only for the ones on a plate that were given a name
+        if (!store.wire.on && (p.type !== 'elec' || !p.name)) return;
+        var g = A.G[p.id], b = store.names && P.robotElec.kindOf(p) && p.type !== 'motor' && g && !g.bad && boxFor(g, A);
+        if (!b) return;
+        var tag = kit.textSprite(String(store.shortName(p)).slice(0, 40), 0.86);
+        tag.scale.multiplyScalar(0.21); tag.position.set((b.min[0] + b.max[0]) / 2, b.max[1] + 0.9, (b.min[2] + b.max[2]) / 2); if (g.k !== 1 && g.sg) tag.position.setComponent(g.k, g.sg > 0 ? b.max[g.k] : b.min[g.k]);
+        marksG.add(tag);
+      });
+      if (store.names && !store.wire.on) store.d.parts.forEach(function (p) {
+        var g = A.G[p.id], b = p.name && p.type !== 'elec' && g && !g.bad && boxFor(g, A);
         if (!b) return;
         var tag = kit.textSprite(String(p.name).slice(0, 40));
         tag.position.set((b.min[0] + b.max[0]) / 2, b.max[1] + 6, (b.min[2] + b.max[2]) / 2);
@@ -223,7 +234,7 @@
       hScale();
       bed.visible = !!store.bed;
       scene.updateMatrixWorld(true);                 // so the very next pointer event hits the new meshes
-      if (store.run || rig) spin();
+      if (store.run || rig || store.motorDir) spin();
       dirty = true;
     }
 
@@ -294,6 +305,7 @@
     function driveStop() {
       if (rig && rig.plan.mode === 'steer') steerAt(0);
       rig = null;
+      wires.group.matrix.identity(); wires.group.matrixWorldNeedsUpdate = true;
       partsG.matrixAutoUpdate = true; partsG.position.set(0, 0, 0); partsG.rotation.set(0, 0, 0); partsG.updateMatrix();
       dirty = true;
     }
@@ -318,13 +330,14 @@
       sideT['-1'] += dt * 7.854 * cl; sideT['1'] += dt * 7.854 * cr;       // the motor shaft at its real speed, so the wheels roll and do not slide
       partsG.matrix.makeTranslation(rig.c[0] + rig.x, 0, rig.c[1] + rig.z).multiply(tmpB.makeRotationY(rig.yaw)).multiply(tmpA.makeTranslation(-rig.c[0], 0, -rig.c[1]));
       partsG.matrixWorldNeedsUpdate = true;
+      wires.group.matrix.copy(partsG.matrix); wires.group.matrixWorldNeedsUpdate = true;
     }
 
     /* ---------- arrows on the selected part: only the ways it can really move ---------- */
     function buildHandles(g) {
       clear(handlesG); handles = [];
       rotGeos.forEach(function (q) { q.dispose(); }); rotGeos = [];
-      if (!g || store.tool) return;
+      if (!g || store.tool || (store.wire.on && (store.wire.view !== 'join' || store.wire.from))) return;
       var p = g.part, b = boxFor(g, store.A), c = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
       /* a curved double arrow: click it for a quarter turn about axis k */
       function turner(k) {
@@ -366,7 +379,7 @@
       else if (D.SLOT[g.type]) {
         arrows(g.a, 's');
         if (g.type === 'motor') arrows(g.axis, 'prop', 'u');
-        if (g.type === 'battery' || g.type === 'control' || g.type === 'plate') arrows(g.t, 'prop', 'v');
+        if (g.type === 'battery' || g.type === 'control' || g.type === 'plate' || g.type === 'elec' || (g.type === 'estop' && p.real)) arrows(g.t, 'prop', 'v');
       } else if ((g.type === 'shaft' && !g.coup) || (g.type === 'sprocket' && store.A.G[g.body].type === 'shaft')) arrows(g.axis, 's');
     }
     function applyHandle(h, delta) {                 // one step of a drag, tried on a copy of the design as it was when the drag began
@@ -398,6 +411,27 @@
     var C = P.robotCam(THREE, cam, { target: [0, 36, 0], th: 0.9, ph: 1.18, r: 300, key: 'pico.robot.cam.free', onMove: function (k) { if (store.note) store.note(k); }, onPlace: function () { dirty = true; hScale(); if (store.camMoved) store.camMoved(orb.th, orb.ph); } });
     var target = C.target, orb = C.orb, VIEWS = P.robotCam.VIEWS;
     function placeCam() { C.place(); }
+    /* the part of the canvas that no panel covers: its centre and size, as fractions of the canvas */
+    function freeArea() {
+      var r = el.getBoundingClientRect(), a = { l: r.left, r: r.right, t: r.top, b: r.bottom };
+      document.querySelectorAll('.rf-parts, .rf-drawer, .rf-top').forEach(function (e) {
+        var q = e.getBoundingClientRect();
+        if (e.hidden || q.width < 4 || q.height < 4 || q.right <= a.l || q.left >= a.r || q.bottom <= a.t || q.top >= a.b) return;
+        var cut = [q.right - a.l, a.r - q.left, q.bottom - a.t, a.b - q.top], m = Math.min.apply(null, cut);      // cut off the side it takes least from
+        if (m === cut[0]) a.l = q.right; else if (m === cut[1]) a.r = q.left; else if (m === cut[2]) a.t = q.bottom; else a.b = q.top;
+      });
+      if (a.r - a.l < r.width * 0.2 || a.b - a.t < r.height * 0.2) return { x: 0, y: 0, w: 1, h: 1 };
+      return { x: ((a.l + a.r) / 2 - r.left) / r.width * 2 - 1, y: 1 - ((a.t + a.b) / 2 - r.top) / r.height * 2, w: (a.r - a.l) / r.width, h: (a.b - a.t) / r.height };
+    }
+    /* the view that shows a box inside that free part, from the given side */
+    function fitTo(lo, hi, th, ph, rMin) {
+      var f = freeArea(), out = [Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)], right = [Math.cos(th), 0, -Math.sin(th)];
+      var up = [out[1] * right[2] - out[2] * right[1], out[2] * right[0] - out[0] * right[2], out[0] * right[1] - out[1] * right[0]], half = [0, 1, 2].map(function (k) { return (hi[k] - lo[k]) / 2; });
+      function ext(v) { return Math.abs(v[0]) * half[0] + Math.abs(v[1]) * half[1] + Math.abs(v[2]) * half[2]; }
+      var tan = Math.tan(cam.fov * Math.PI / 360), r = Math.max(rMin, ext(right) / (0.84 * f.w * tan * cam.aspect) + ext(out), ext(up) / (0.8 * f.h * tan) + ext(out));
+      return { t: [0, 1, 2].map(function (k) { return (lo[k] + hi[k]) / 2 - right[k] * f.x * r * tan * cam.aspect - up[k] * f.y * r * tan; }), th: th, ph: ph, r: r };
+    }
+    function FACEV(g) { return g.k !== undefined && g.k !== 1 && VIEWS[g.k === 0 ? (g.sg > 0 ? 'front' : 'back') : g.sg > 0 ? 'right' : 'left']; }
     function fitView() {
       var b = designBox();
       if (b && store.person) {                        // the person is part of the picture when shown
@@ -597,11 +631,13 @@
       if (e.button === 1) e.preventDefault();
       if (store.tool || e.button !== 0) return;
       aim(e);
+      if (store.wire.on && spotAt(e)) return;           // a terminal: the click is handled when the button is released
       var h = hitHandle();
       if (h && h.kind === 'rot') { drag = { mode: 'rot', h: h }; return; }
       if (h) { var t0 = alongAxis(h); if (t0 !== null) { drag = { mode: 'handle', h: h, t0: t0 }; store.dragStart(); drag.live = true; } return; }
       var hit = hitPart(), g = hit && hit.id && store.A.G[hit.id];
       if (g && hit.id === store.sel && (g.type === 'profile' || g.type === 'deck' || g.type === 'shape' || g.type === 'label' || (g.type === 'brace' && !g.joined))) drag = { mode: 'plane', y: hit.pt[1], p0: hit.pt, plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.pt[1]) };
+      else if (g && hit.id === store.sel && g.type === 'elec') { tmp.set(0, 0, 0).setComponent(g.k, 1); drag = { mode: 'plane', face: g, p0: hit.pt, plane: new THREE.Plane(tmp.clone(), -hit.pt[g.k]) }; }      // an electrical part slides on the face that holds it
     });
     el.addEventListener('pointermove', function (e) {
       var p = ptrs[e.pointerId], at = { clientX: e.clientX, clientY: e.clientY };
@@ -633,14 +669,47 @@
         if (!drag.live) { store.dragStart(); drag.live = true; }
         if (ray.ray.intersectPlane(drag.plane, tmp)) {
           var id = store.sel, v = [tmp.x - drag.p0[0], 0, tmp.z - drag.p0[2]];
+          if (drag.face) {
+            var fa = drag.face, da = tmp.getComponent(fa.a) - drag.p0[fa.a], dt = tmp.getComponent(fa.t) - drag.p0[fa.t];
+            told(store.dragTo(function (n) { var q = D.find(n, id); q.on.s = Math.round((q.on.s + da) * 2) / 2; q.v = Math.round(((q.v || 0) + dt) * 2) / 2; }));
+            return;
+          }
           told(store.dragTo(function (n, A0) { var set = D.carried(n, A0, id); D.moveProfiles(n, set, D.snapDelta(A0, set, v)); }));
         }
       }
     }
     /* a light frame on the part under the pointer, and a cursor that says what a press will do */
-    var ghostPend = null, hoverPend = null;
+    var ghostPend = null, hoverPend = null, spotLast = false;
+    /* the terminal under the pointer, in the wiring tab */
+    function spotAt(e) {
+      if (!store.wire.on || store.wire.view !== 'join') return null;
+      var hit = ray.intersectObjects(partsG.children, true)[0];
+      return wires.pick(e, el, cam, hit ? hit.distance : Infinity, touchy);
+    }
+    /* a click in the wiring tab: a terminal, a clip on the frame while a wire is being pulled, or a wire */
+    function wireClick(e) {
+      var W = store.wire, s = spotAt(e), hit, g, hw;
+      if (s) { wires.clearHover(); store.wireTerminal(s.e); return true; }
+      if (W.from) {
+        hit = hitPart(); g = hit && hit.id && store.A.G[hit.id];
+        if (g && (g.type === 'profile' || g.type === 'plate')) {
+          var f = D.faceAt(g, hit.pt), q = hit.pt.slice(); q[f.k] += f.sg * 0.5;
+          store.wireClip(hit.id, q);
+        }
+        return true;
+      }
+      hw = wires.hitWire(ray); hit = ray.intersectObjects(partsG.children, true)[0];
+      if (hw && (!hit || hw.dist < hit.distance)) { store.wirePick(hw.id); return true; }
+      return false;
+    }
     function doHover(at) {
       aim(at);
+      if (store.wire.on) {
+        var sp = spotAt(at), ph = sp ? null : hitPart();
+        if (sp || store.wire.from || spotLast) { wires.hover(sp, ph && ph.pt, orb.r); dirty = true; }
+        spotLast = !!sp || !!store.wire.from;
+        if (sp) { el.style.cursor = 'crosshair'; if (hoverId) { hoverId = null; clear(hoverG); } return; }
+      }
       var h = hitHandle(), hit = h ? null : hitPart(), id = (hit && hit.id) || null;
       el.style.cursor = h ? 'grab' : id ? 'pointer' : '';
       if (id === hoverId) return;
@@ -659,6 +728,7 @@
         if (rig) { /* nothing is picked while the robot drives */ }
         else if (store.picking) { aim(e); var ph = hitPart(); store.pickDone(ph && ph.id ? ph.id : null); }      // choosing the part another part is attached to
         else if (store.tool) clickTool(e);
+        else if (store.wire.on && (aim(e), wireClick(e))) { /* done in the wiring tab */ }
         else { aim(e); var hit = hitPart(); focusIds = []; store.select(hit && hit.id ? hit.id : null); }
       }
       drag = null;
@@ -690,7 +760,8 @@
     /* ---------- turning ---------- */
     function spin() {
       var A = store.A, bodies = A.drive.bodies;
-      function ratio(body) { var b = bodies[body]; return b && b.rpm ? b.rpm / RB.MOTOR_RPM : 0; }
+      /* switched on in the wiring tab: every train turns the way its own motor is wired */
+      function ratio(body) { var b = bodies[body], r = b && b.rpm ? b.rpm / RB.MOTOR_RPM : 0; return store.motorDir ? r * (b && b.motor && A.G[b.motor] ? (store.motorDir[b.motor] || 0) * (A.G[b.motor].out || 1) : 0) : r; }
       Object.keys(byId).forEach(function (id) {
         var m = byId[id], gg = A.G[id], zc = gg && gg.c ? gg.c[2] : gg && gg.A && gg.A.c ? gg.A.c[2] : 0;
         var th = rig ? sideT[zc >= 0 ? '1' : '-1'] : theta;       // on a drive each side of the robot turns at its own pace
@@ -712,9 +783,10 @@
 
     var last = performance.now();
     function frame(now) {
-      if (!host.isConnected) { kit.dispose(); renderer.dispose(); return; }       // the page was left
+      if (!host.isConnected) { wires.dispose(); kit.dispose(); renderer.dispose(); return; }       // the page was left
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
       if (rig) { jointT += dt; driveStep(dt); spin(); applyJoints(); if (rig.dl !== undefined) steerAt(rig.dl); dirty = true; }
+      else if (store.motorDir) { theta += dt * 3.2; spin(); dirty = true; }
       else if (store.run) { jointT += dt; theta += dt * 3.2; spin(); applyJoints(); dirty = true; }
       C.tick(now);
       flushDrag();
@@ -735,6 +807,20 @@
         if (f === 'py') C.animateTo({ ph: VIEWS.top[1] }); else if (f === 'ny') C.animateTo({ ph: VIEWS.under[1] });
         else { var v = VIEWS[{ px: 'front', nx: 'back', pz: 'right', nz: 'left' }[f]]; C.animateTo({ th: v[0], ph: v[1] }); }
       },
+      /* bring a wire to the middle of the view, seen from the side its terminals face */
+      focusWire: function (id) {
+        var b = wires.box(id), w = (store.d.wires || []).filter(function (x) { return x.id === id; })[0];
+        if (!b || !w) return;
+        var g = [w.a, w.b].map(function (e) { return store.A.G[e[0]]; }), on = g.filter(function (x) { return x && x.part.type === 'elec' && x.k !== 1; })[0], v = on && FACEV(on), both = g[0].part.on && g[1].part.on && g[0].part.on.id === g[1].part.on.id;
+        C.animateTo(fitTo(b.lo, b.hi, v ? v[0] + (both ? 0.18 : 0.55) : orb.th, v ? v[1] - (both ? 0.08 : 0.4) : orb.ph, 44));
+      },
+      /* look at the electronics plate square on */
+      facePart: function (id) {
+        var g = store.A.G[id], b = g && !g.bad && g.box, v = g && FACEV(g);
+        if (!b) return;
+        return C.animateTo(fitTo(b.min, b.max, v ? v[0] + 0.22 : orb.th, v ? v[1] - 0.1 : orb.ph, 50));
+      },
+      focusPart: function (id) { focus([id], true); },
       zoom: function (f) { C.zoomBy(f); },
       /* where a part is on the screen (page pixels), for the tour's "show me"; null when it is not in front of the camera */
       toScreen: function (id) {

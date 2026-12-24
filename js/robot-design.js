@@ -9,19 +9,19 @@
    Everything is axis-aligned and in centimetres. x = forward, y = up, z = across. */
 (function (P) {
   'use strict';
-  var RB = P.robot, B = function (he, en) { return { he: he, en: en }; };
+  var RB = P.robot, RE = P.robotElec, B = function (he, en) { return { he: he, en: en }; };
   var R = RB.R, PITCH = RB.PITCH, BEAR_H = RB.BEAR_H, pd = RB.pd;
   var AXI = { x: 0, y: 1, z: 2 }, AXN = ['x', 'y', 'z'], EPS = 0.06, LEG = 3.6;
   var BOXES = { battery: [25, 17, 20], control: [24, 15, 12] };     // along the profile, out from the face, across
-  var MARGIN = { bearing: 6.35, motor: 5, battery: 2, control: 2, estop: 2.4, caster: 4, plate: 0, steer: 5 };
-  var SLOT = { bearing: 1, motor: 1, battery: 1, control: 1, estop: 1, caster: 1, plate: 1, steer: 1 };
+  var MARGIN = { bearing: 6.35, motor: 5, battery: 2, control: 2, estop: 2.4, caster: 4, plate: 0, steer: 5, elec: 0.5 };
+  var SLOT = { bearing: 1, motor: 1, battery: 1, control: 1, estop: 1, caster: 1, plate: 1, steer: 1, elec: 1 };      // elec: the electrical parts of robot-elec.js, each with its `kind`
   var KG = { profile: 0.016, bracket: 0.06, bearing: 0.7, shaft: 0.0247, wheel: 3.6, motor: 2.3, battery: 6.5, control: 1.5, estop: 0.1, coupling: 0.3, chain: 0.007, idler: 0.2, deck: 0.0006 };
 
   /* ---------- the choices a part can come in ---------- */
   /* profile sections: half the narrow side, half the wide side (cm), and kg per cm */
   var SECS = { '2020': { h: [1, 1], kg: 0.005 }, '2040': { h: [1, 2], kg: 0.009 }, '4040': { h: [2, 2], kg: 0.016 }, '4080': { h: [2, 4], kg: 0.029 } };
   /* wheels by rim size in inches: the radius follows the 12 inch wheel of the example robot */
-  var WHEELS = [8, 10, 12, 16];
+  var WHEELS = [8, 10, 12, 14, 16];         // 14: the outside of a real 145/70-6 tyre
   /* swivel casters: wheel diameter in mm -> mounting height in cm */
   var CASTERS = { 75: { h: 10.5, kg: 0.35 }, 100: { h: 13, kg: 0.5 }, 125: { h: 16, kg: 0.75 }, 200: { h: 24.5, kg: 1.6 } };
   /* motors: speed at the output shaft, power, weight, and size compared with the MY1016Z */
@@ -42,6 +42,7 @@
   function secOf(p) { return SECS[p.sec] ? p.sec : '4040'; }
   function motorOf(p) { return MOTORS[p.model] || MOTORS.my1016; }
   function wheelR(p) { return R * (WHEELS.indexOf(p.d) >= 0 ? p.d : 12) / 12; }
+  function wheelW(p) { return p.d === 14 ? 13.5 : RB.TIRE_W * wheelR(p) / R; }      // the real 145/70-6 tyre is 135 mm wide
   /* the half sizes of a profile's box. A rectangular section stands with its wide side along `wide`
      (by default upright, or along x when the profile itself is upright). A corner cube is a cube. */
   function profH(p) {
@@ -52,12 +53,36 @@
     return h;
   }
 
+  /* the size of a battery bought for the robot: the data sheet and the shop page of the same battery disagree, so both are here */
+  var BATS = { data: [21.3, 13.8, 22.9], page: [19.2, 16.2, 17.1] };
+  function unit(k, s) { var v = [0, 0, 0]; v[k] = s; return v; }
+  function cross3(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+  /* an electrical part on a face: `size` is its model's x, y, z (z out of the face), turned by quarter turns.
+     Returns its box, and the frame its terminals and its drawing are placed in */
+  function elecGeo(s, size, turn, v) {
+    var q = ((turn || 0) % 4 + 4) % 4, ez = unit(s.k, s.sg), ey = unit(s.t, 1), ex = cross3(ey, ez), b = s.b.slice(), h = [0, 0, 0], c;
+    for (var i = 0; i < q; i++) { var ox = ex; ex = ey; ey = [-ox[0], -ox[1], -ox[2]]; }
+    b[s.t] += v || 0;
+    h[s.a] = size[q % 2 ? 1 : 0] / 2; h[s.t] = size[q % 2 ? 0 : 1] / 2; h[s.k] = size[2] / 2;
+    c = b.slice(); c[s.k] += s.sg * size[2] / 2;
+    return { c: c, a: s.a, k: s.k, sg: s.sg, t: s.t, base: b, ex: ex, ey: ey, ez: ez, h: h, box: boxOf(c, h) };
+  }
+  /* a battery always stands upright, whatever face holds it */
+  function uprightGeo(s, size, turn, v) {
+    var b = s.b.slice(), h = [0, 0, 0], lat = s.k === 1 ? (s.a === 1 ? 0 : s.a) : 2 - s.k, dep = 2 - lat, c;
+    b[s.t] += v || 0;
+    h[1] = size[2] / 2; h[lat] = size[turn % 2 ? 1 : 0] / 2; h[dep] = size[turn % 2 ? 0 : 1] / 2;
+    c = b.slice(); c[s.k] += s.sg * h[s.k];
+    var ez = [0, 1, 0], ex = unit(turn % 2 ? dep : lat, 1), ey = cross3(ez, ex), base = c.slice(); base[1] -= h[1];
+    return { c: c, a: s.a, k: s.k, sg: s.sg, t: s.t, base: base, ex: ex, ey: ey, ez: ez, h: h, box: boxOf(c, h) };
+  }
+
   var NAMES = {
     profile: B('פרופיל', 'profile'), bracket: B('זווית', 'bracket'), bearing: B('מיסב', 'bearing'), shaft: B('ציר', 'shaft'),
     sprocket: B('גלגל שיניים', 'sprocket'), wheel: B('גלגל', 'wheel'), motor: B('מנוע', 'motor'), chain: B('שרשרת', 'chain'),
     idler: B('גלגל מתיחה', 'idler'), battery: B('מצבר', 'battery'), control: B('קופסת בקרה', 'control box'), estop: B('לחצן חירום', 'emergency stop'), deck: B('משטח', 'deck'), coupling: B('מצמד', 'coupling'),
     plate: B('פלטה', 'plate'), caster: B('גלגל מסתובב', 'caster'), shape: B('חלק חופשי', 'free part'), label: B('תווית', 'label'), brace: B('פרופיל אלכסוני', 'diagonal profile'),
-    track: B('זחל', 'track'), steer: B('גלגל היגוי', 'steered wheel')
+    track: B('זחל', 'track'), steer: B('גלגל היגוי', 'steered wheel'), elec: B('רכיב חשמלי', 'electrical part')
   };
   /* a free part ("shape") is a box or a cylinder of any size, colour, name and weight, for whatever the parts box
      does not have: a tool, a tank, a cover, a sensor. It stands where it is put and does not block other parts.
@@ -201,6 +226,8 @@
     cubeLen: B('לקובייה יש מידה קבועה. כדי לשנות אותה, בחרו חתך אחר.', 'A corner cube has a fixed size. Choose another section to change it.')
   };
 
+  /* what a part is called in a message: an electrical part by its own name */
+  function nameOf(g) { var p = g.part; return p && p.type === 'elec' && RE.KINDS[p.kind] ? RE.KINDS[p.kind].name : NAMES[g.type]; }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function snap(v, g) { g = g || 0.5; return Math.round(v / g) * g; }
   function face(f) { return { k: AXI[f.charAt(1)], sg: f.charAt(0) === '-' ? -1 : 1 }; }
@@ -443,18 +470,34 @@
           c[s.k] += s.sg * (5.5 * ms + lift); c[s.t] += u;
           mn = c.slice(); mx = c.slice();
           mn[s.a] -= 5 * ms; mx[s.a] += 5 * ms; mn[s.k] -= 4.9 * ms; mx[s.k] += 4.9 * ms;
+          if (ms === 1) { if (s.sg > 0) mx[s.k] = c[s.k] + 9.1; else mn[s.k] = c[s.k] - 9.1; }      // on the real MY1016Z the round can stands higher than the output shaft
           if (lift > 0) { if (s.sg > 0) mn[s.k] -= lift; else mx[s.k] += lift; }     // the spacer plates under the motor
           mn[s.t] = Math.min(c[s.t] - out * 19 * ms, c[s.t] - out * 2 * ms); mx[s.t] = Math.max(c[s.t] - out * 19 * ms, c[s.t] - out * 2 * ms);
-          return { c: c, axis: s.t, a: s.a, k: s.k, sg: s.sg, out: out, pz: s.pg.c[s.t], ms: ms, rpm: mo.rpm, w: mo.w, box: { min: mn, max: mx } };
+          var my = unit(s.k, s.sg), mz = unit(s.t, out), mxv = cross3(my, mz), big = function (u) { return u.map(function (z) { return z * ms; }); };
+          return { c: c, axis: s.t, a: s.a, k: s.k, sg: s.sg, out: out, pz: s.pg.c[s.t], ms: ms, rpm: mo.rpm, w: mo.w, base: c.slice(), ex: big(mxv), ey: big(my), ez: big(mz), box: { min: mn, max: mx } };
+        }
+        if (p.type === 'elec') {
+          var kd = RE.KINDS[p.kind];
+          if (!kd || !kd.size) return { bad: 'size' };
+          if (Math.abs(p.v || 0) > s.pg.h[s.t] + 1e-6) return { bad: 'offProfile' };
+          return elecGeo(s, kd.size, p.turn, p.v);
+        }
+        if (p.type === 'estop' && p.real) return elecGeo(s, RE.KINDS.estop.size, p.turn, p.v);
+        if (p.type === 'battery' && p.real) {
+          var bg = uprightGeo(s, BATS[p.real] || BATS.page, p.turn || 0, p.v);
+          if (Math.abs(p.v || 0) > bg.h[s.t] + s.pg.h[s.t] + 1e-6) return { bad: 'offProfile' };
+          return bg;
         }
         if (p.type === 'estop') {
+          var eg = elecGeo(s, [4.8, 4.8, 3.2], 0, 0);
           c[s.k] += s.sg * 1.6; h = [0, 0, 0]; h[s.a] = 2.4; h[s.t] = 2.4; h[s.k] = 1.6;
-          return { c: c, a: s.a, k: s.k, sg: s.sg, box: boxOf(c, h) };
+          return { c: c, a: s.a, k: s.k, sg: s.sg, base: eg.base, ex: eg.ex, ey: eg.ey, ez: eg.ez, box: boxOf(c, h) };
         }
         var dm = BOXES[p.type], A = p.turn ? dm[2] : dm[0], T = p.turn ? dm[0] : dm[2], v = p.v || 0;
         if (Math.abs(v) > T / 2 + s.pg.h[s.t] + 1e-6) return { bad: 'offProfile' };
         c[s.k] += s.sg * dm[1] / 2; c[s.t] += v; h = [0, 0, 0]; h[s.a] = A / 2; h[s.k] = dm[1] / 2; h[s.t] = T / 2;
-        return { c: c, a: s.a, k: s.k, sg: s.sg, t: s.t, dims: [A, dm[1], T], box: boxOf(c, h) };
+        var og = p.type === 'battery' ? { base: [c[0], c[1] - h[1], c[2]], ex: unit(h[0] >= h[2] ? 0 : 2, 1), ez: [0, 1, 0] } : null;      // the old battery box: its poles are on its top
+          return { c: c, a: s.a, k: s.k, sg: s.sg, t: s.t, dims: [A, dm[1], T], base: og && og.base, ex: og && og.ex, ey: og && cross3(og.ez, og.ex), ez: og && og.ez, box: boxOf(c, h) };
       }
       if (p.type === 'shaft') {
         pg = good(p.on.id, ['bearing', 'coupling']);
@@ -501,8 +544,8 @@
         pg = good(p.on.id, ['shaft']);
         if (!pg) return null;
         var end = p.end < 0 ? -1 : 1, wr = wheelR(p), wf = wr / R;
-        c = pg.c.slice(); c[pg.axis] += end * (pg.len / 2 - 2); h = [wr, wr, wr]; h[pg.axis] = 7.25 * wf;
-        return { c: c, axis: pg.axis, end: end, rad: wr, f: wf, body: pg.id, box: boxOf(c, h) };
+        c = pg.c.slice(); c[pg.axis] += end * (pg.len / 2 - 2); h = [wr, wr, wr]; h[pg.axis] = wheelW(p) / 2;
+        return { c: c, axis: pg.axis, end: end, rad: wr, f: wf, fw: wheelW(p) / RB.TIRE_W, body: pg.id, box: boxOf(c, h) };
       }
       if (p.type === 'chain') {
         var a = good(p.a, ['sprocket']), b = good(p.b, ['sprocket']);
@@ -654,7 +697,7 @@
     }
     for (var i = 0; i < solids.length; i++) for (var j = i + 1; j < solids.length; j++) {
       var a = solids[i], b = solids[j];
-      if (hits(a, b, EPS) && !exempt(a, b)) block('hit', [a.id, b.id], B('אין מקום: ' + NAMES[a.type].he + ' ו' + NAMES[b.type].he + ' נמצאים באותו מקום.', 'No room: a ' + NAMES[a.type].en + ' and a ' + NAMES[b.type].en + ' in the same place.'));
+      if (hits(a, b, EPS) && !exempt(a, b)) block('hit', [a.id, b.id], B('אין מקום: ' + nameOf(a).he + ' ו' + nameOf(b).he + ' נמצאים באותו מקום.', 'No room: a ' + nameOf(a).en + ' and a ' + nameOf(b).en + ' in the same place.'));
     }
 
     /* chains: one per sprocket, and a clear path */
@@ -668,7 +711,7 @@
         var bx = { box: boxOf(p, h) };
         solids.forEach(function (o) { if (!skip[o.id] && !hitIds[o.id] && hits(bx, o, 0.02)) hitIds[o.id] = 1; });
       }
-      Object.keys(hitIds).forEach(function (id) { block('chainHit', [c.id, id], c.isBelt ? B('הרצועה עוברת דרך ' + NAMES[G[id].type].he + '.', 'The belt passes through a ' + NAMES[G[id].type].en + '.') : B('השרשרת עוברת דרך ' + NAMES[G[id].type].he + '.', 'The chain passes through a ' + NAMES[G[id].type].en + '.')); });
+      Object.keys(hitIds).forEach(function (id) { block('chainHit', [c.id, id], c.isBelt ? B('הרצועה עוברת דרך ' + nameOf(G[id]).he + '.', 'The belt passes through a ' + nameOf(G[id]).en + '.') : B('השרשרת עוברת דרך ' + nameOf(G[id]).he + '.', 'The chain passes through a ' + nameOf(G[id]).en + '.')); });
     });
 
     /* profile joints, brackets, and whether the frame is one piece */
@@ -745,7 +788,7 @@
         var bpt = [0, 1, 2].map(function (q) { return g.ends[0][q] + g.dir[q] * sv; }), bb = { box: boxOf(bpt, [rr, rr, rr]) };
         solids.forEach(function (o) { if (!skipB[o.id] && !hitB[o.id] && o.part.par !== p.id && hits(bb, o, 0.05)) hitB[o.id] = 1; });
       }
-      Object.keys(hitB).forEach(function (id) { block('braceHit', [p.id, id], B('הפרופיל האלכסוני עובר דרך ' + NAMES[G[id].type].he + '.', 'The diagonal profile passes through a ' + NAMES[G[id].type].en + '.')); });
+      Object.keys(hitB).forEach(function (id) { block('braceHit', [p.id, id], B('הפרופיל האלכסוני עובר דרך ' + nameOf(G[id]).he + '.', 'The diagonal profile passes through a ' + nameOf(G[id]).en + '.')); });
     });
     /* a brace only stiffens the frame when both its ends reach a profile */
     d.parts.forEach(function (p) {
@@ -774,6 +817,7 @@
       else if (p.type === 'sprocket') m = p.pulley ? 0.006 * p.n : 0.02 * p.n; else if (p.type === 'chain') m = g.isBelt ? 0.0012 * g.n * BELT_PITCH : KG.chain * g.n * PITCH;
       else if (p.type === 'track') m = 0.012 * g.width * g.belt.len / 10; else if (p.type === 'bearing') m = BEARS[boreOf(p)].kg;
       else if (p.type === 'steer') m = (CASTERS[p.d] || CASTERS[100]).kg + 0.4;
+      else if (p.type === 'elec') m = RE.KINDS[p.kind].kg; else if (p.type === 'battery' && p.real) m = RE.KINDS.battery.kg;
       else if (p.type === 'deck') m = KG.deck * p.lx * p.lz; else if (p.type === 'shape') m = p.kg > 0 ? +p.kg : 0; else if (p.type === 'brace') m = SECS[p.sec === '2020' ? '2020' : '4040'].kg * g.len; else m = KG[p.type] || 0;
       var c = g.box ? centre(g.box) : g.c;
       kg += m; for (var k = 0; k < 3; k++) com[k] += m * c[k];
@@ -807,9 +851,11 @@
       if (n < 2) issue('warn', 'deckAir', [p.id], 'המשטח נשען על פחות משני פרופילים.', 'The deck rests on fewer than two profiles.');
     });
 
-    var A = { G: G, blocks: blocks, issues: issues, joints: joints, drive: drive, stand: stand };
+    var elec = RE.check(d), open = elec.filter(function (c) { return c.lvl !== 'info'; });
+    if (open.length) issue(open.some(function (c) { return c.lvl === 'err'; }) ? 'err' : 'warn', 'wiring', [], 'החיווט עוד לא מוכן: ' + open.length + ' דברים לטפל בהם. הפירוט בלשונית "חיווט".', 'The wiring is not ready: ' + open.length + ' things to see to, listed in the "Wiring" tab.');
+    var A = { G: G, blocks: blocks, issues: issues, joints: joints, drive: drive, stand: stand, elec: elec };
     A.bom = bom(d, A);
-    A.missions = MISSIONS.map(function (m) { return { t: m.t, ok: !!m.test(d, A), farm: !!m.farm }; });
+    A.missions = MISSIONS.filter(function (m) { return !m.wire || RE.hasElec(d); }).map(function (m) { return { t: m.t, ok: !!m.test(d, A), farm: !!m.farm }; });
     return A;
   }
 
@@ -817,6 +863,7 @@
   function bom(d, A) {
     var G = A.G, n = { profile: 0, bracket: 0, bearing: 0, shaft: 0, wheel: 0, motor: 0, battery: 0, estop: 0, control: 0, idler: 0, coupling: 0, chain: 0, chains: 0, bolts: 0, spr: {}, plate: 0, caster: 0 }, cuts = {}, longShaft = 0;
     var bySec = {}, cubes = {}, wheels = {}, motors = {}, casters = {}, plates = [], smallBr = 0, shapes = {}, shapeKeys = [], braces = 0, bears = {}, shafts = {}, pulleys = {}, belts = {}, trackLens = [], steers = {};
+    n.elec = {};
     d.parts.forEach(function (p) {
       if (G[p.id].bad) return;
       if (p.type === 'shape') {                      // the student's own parts, by name and size
@@ -830,6 +877,7 @@
         n.profile += blen; bySec[bs] = (bySec[bs] || 0) + blen; cuts[bk] = (cuts[bk] || 0) + 1; braces++; n.bolts += 4;
         return;
       }
+      if (p.type === 'elec') { n.elec[p.kind] = (n.elec[p.kind] || 0) + 1; n.bolts += 2; return; }
       if (p.type === 'bearing') { var bb = boreOf(p); bears[bb] = (bears[bb] || 0) + 1; n.bolts += 2; return; }
       if (p.type === 'shaft') { var sb = G[p.id].bore || 20; shafts[sb] = (shafts[sb] || 0) + 1; if (p.len > 30.001) longShaft++; return; }
       if (p.type === 'sprocket' && p.pulley) { pulleys[p.n] = (pulleys[p.n] || 0) + 1; return; }
@@ -863,7 +911,7 @@
     [12, 25].forEach(function (bd) { if (bears[bd]) row('bearing' + bd, bears[bd], '', B('מיסב בלוק ' + BEARS[bd].name + ' (' + bd + ' מ"מ)', BEARS[bd].name + ' pillow block bearing (' + bd + ' mm)')); });
     [12, 20, 25].forEach(function (bd) { if (bd === 20 || shafts[bd]) row(bd === 20 ? 'shaft' : 'shaft' + bd, shafts[bd] || 0, '', B('ציר פלדה ' + bd + ' מ"מ', bd + ' mm steel shaft')); });
     row('wheel', wheels[12] || 0, '');
-    [8, 10, 16].forEach(function (wd) { if (wheels[wd]) row('wheel' + wd, wheels[wd], '', B('גלגל ' + wd + ' אינץ\'', wd + ' inch wheel')); });
+    [8, 10, 14, 16].forEach(function (wd) { if (wheels[wd]) row('wheel' + wd, wheels[wd], '', wd === 14 ? B('גלגל שטח 145/70-6 (קוטר חיצוני כ-355 מ"מ)', 'Off-road wheel 145/70-6 (about 355 mm outside)') : B('גלגל ' + wd + ' אינץ\'', wd + ' inch wheel')); });
     row('hub', n.wheel, '');
     [75, 100, 125, 200].forEach(function (cd) { if (casters[cd]) row('caster' + cd, casters[cd], '', B('גלגל מסתובב ' + cd + ' מ"מ', cd + ' mm swivel caster')); });
     if (plates.length) row('plate', plates.length, '', B('פלטת אלומיניום 6 מ"מ', '6 mm aluminium plate'), B('מידות בס"מ: ' + plates.join(', '), 'Sizes in cm: ' + plates.join(', ')));
@@ -885,6 +933,7 @@
     ['fast', 'strong', 'small'].forEach(function (mk) { if (motors[mk]) row('motor' + mk, motors[mk], '', MOTORS[mk].name); });
     row('battery', n.battery, '');
     row('estop', n.estop, '');
+    Object.keys(RE.KINDS).forEach(function (k) { if (n.elec[k]) row('elec-' + k, n.elec[k], '', RE.KINDS[k].name, RE.KINDS[k].extra ? B('לא נמצא בטבלת הרכש, וצריך להוסיף אותו.', 'Not in the purchase table: add it.') : undefined); });
     row('control', n.control, '', B('קופסת בקרה (כל האלקטרוניקה)', 'Control box (all the electronics)'));
     shapeKeys.forEach(function (sk, i) {
       var s = shapes[sk], kindName = { cyl: B('גליל', 'Cylinder'), arm: B('מקטע זרוע', 'Arm segment'), grip: B('תפסנית', 'Gripper') }[s.kind] || B('קופסה', 'Box');
@@ -908,7 +957,11 @@
     { farm: true, t: B('ארבעה גלגלים נוגעים בקרקע, וכולם מונעים', 'Four wheels on the ground, all of them driven'), test: function (d, A) { return A.stand.contact >= 4 && A.drive.wheels.length >= 4 && A.drive.wheels.every(function (w) { return w.kmh; }); } },
     { farm: true, t: B('מהירות נסיעה בין 2 ל-4 קמ"ש', 'A driving speed between 2 and 4 km/h'), test: function (d, A) { var w = A.drive.wheels.filter(function (x) { return x.kmh; }); return w.length > 0 && w.every(function (x) { return x.kmh >= 2 && x.kmh <= 4; }); } },
     { t: B('הרובוט יציב: מרכז הכובד נמצא בין הגלגלים', 'The robot is stable: the centre of gravity is between the wheels'), test: function (d, A) { return A.stand.stable; } },
-    { farm: true, t: B('יש מצבר, קופסת בקרה ולחצן חירום', 'There is a battery, a control box and an emergency stop'), test: function (d, A) { var c = A.bom.count; return c.battery > 0 && c.control > 0 && c.estop > 0; } },
+    { farm: true, t: B('יש מצבר, קופסת בקרה ולחצן חירום', 'There is a battery, a control box and an emergency stop'), test: function (d, A) { var c = A.bom.count; return c.battery > 0 && (c.control > 0 || (c.elec.pico > 0 && c.elec.driver > 0)) && c.estop > 0; } },
+    { wire: true, t: B('החיווט שלם: בהפעלה כל מנוע מקבל פקודות, ולחצן החירום עוצר אותם', 'The wiring is complete: with power on every motor takes commands, and the emergency stop halts them'), test: function (d, A) {
+      var run = RE.power(d, { breaker: true, estop: false, go: 1 }), stop = RE.power(d, { breaker: true, estop: true, go: 1 }), ms = Object.keys(run.motors);
+      return ms.length > 0 && ms.every(function (m) { return run.motors[m] && !stop.motors[m]; }) && !A.elec.some(function (c) { return c.lvl === 'err'; });
+    } },
     { t: B('לא נשארה אף בעיה ברשימת "מה חסר"', 'Nothing is left in the "What is missing" list'), test: function (d, A) { return d.parts.length > 0 && !A.blocks.length && !A.issues.length; } }
   ];
 
@@ -916,6 +969,7 @@
   /* try a change on a copy; refuse it if it creates something impossible */
   function attempt(d, A0, fn) {
     var n = clone(d), stop = fn(n);
+    RE.prune(n);
     if (stop && stop.he) return { ok: false, t: stop, design: n, A: A0 };
     var A = analyse(n), old = {};
     (A0 ? A0.blocks : []).forEach(function (b) { old[b.sig] = 1; });
@@ -932,7 +986,7 @@
     delete out[id];
     return Object.keys(out);
   }
-  function remove(d, id) { var gone = {}; gone[id] = 1; dependents(d, id).forEach(function (q) { gone[q] = 1; }); d.parts = d.parts.filter(function (p) { return !gone[p.id]; }); }
+  function remove(d, id) { var gone = {}; gone[id] = 1; dependents(d, id).forEach(function (q) { gone[q] = 1; }); d.parts = d.parts.filter(function (p) { return !gone[p.id]; }); RE.prune(d); }
   function component(d, id) {                       // profiles bolted together through brackets, or through a corner cube, move as one
     var set = {}, grew = true, links = [];
     d.parts.forEach(function (p) { if (p.type === 'bracket') links.push([p.a, p.b]); });
@@ -1172,6 +1226,7 @@
       if (f.k !== 1 || f.sg < 0) return fail('deckTop');
       return { part: { type: 'deck', p: [g.c[0] + snap(pt[0] - g.c[0]), g.box.max[1], g.c[2] + snap(pt[2] - g.c[2])], lx: o.lx || 60, lz: o.lz || 80, crates: o.crates === undefined ? 2 : o.crates } };
     }
+    if (RE.KINDS[type] && !SLOT[type]) { o = { kind: type }; type = 'elec'; }      // every electrical part has its own tile in the parts box
     if (SLOT[type]) {
       if (!g || !(g.type === 'profile' || (g.type === 'plate' && type !== 'plate'))) return fail(type === 'plate' ? 'plateOn' : 'needProfile');
       f = faceAt(g, pt);
@@ -1192,6 +1247,12 @@
       }
       if (type === 'motor') { var t = 3 - g.ax - f.k; part.out = g.c[t] < 0 ? -1 : 1; part.u = 0; }
       if (type === 'battery' || type === 'control') { part.v = 0; part.turn = 0; }
+      if (type === 'battery') part.real = BATS[o.real] ? o.real : 'page';
+      if (type === 'estop') part.real = 1;
+      if (type === 'elec') {                         // on a plate it goes where the pointer is, not only along the middle
+        var et = 3 - g.ax - f.k;
+        part.kind = o.kind; part.turn = 0; part.v = g.type === 'plate' ? Math.max(-g.h[et], Math.min(g.h[et], snap(pt[et] - g.c[et]))) : 0;
+      }
       if (type === 'motor' && o.model && MOTORS[o.model] && o.model !== 'my1016') part.model = o.model;
       if (type === 'caster' || type === 'steer') part.d = CASTERS[o.d] ? o.d : 100;
       if (type === 'steer') part.max = o.max >= 5 && o.max <= 60 ? +o.max : 30;
@@ -1525,12 +1586,57 @@
     return d;
   }
 
+  /* ---------- the same robot with its real electronics, wired ----------
+     Everything sits on one plate behind the robot. `say` picks the language of the names.
+     Right is z > 0, seen from behind. The left motor looks the other way, so its two leads are swapped: the same
+     command then drives both sides forward. */
+  function wired(dims, say) {
+    var d = template(dims), T = say || function (t) { return t.he; }, id = {}, back, leg, ms = {};
+    ['battery', 'control', 'estop'].forEach(function (t) { d.parts.filter(function (p) { return p.type === t; }).forEach(function (p) { remove(d, p.id); }); });
+    d.parts.forEach(function (p) {
+      if (p.type === 'wheel') p.d = 14;
+      if (p.type === 'motor') { ms[p.out] = p.id; p.name = p.out > 0 ? T(B('מנוע ימין', 'Right motor')) : T(B('מנוע שמאל', 'Left motor')); }
+      if (p.type === 'profile' && p.ax === 'z' && p.len > 40 && p.p[0] < 0) back = p.id;
+      if (p.type === 'profile' && p.ax === 'y' && p.p[0] < 0 && p.p[2] > 0) leg = p.id;
+    });
+    id.bat = push(d, { type: 'battery', real: 'page', on: { id: back, f: '+x', s: 0 }, v: -10.5, turn: 0 });
+    id.f40 = push(d, { type: 'elec', kind: 'fuse40', on: { id: back, f: '+x', s: -14.5 }, v: 0, turn: 0 });
+    id.plate = push(d, { type: 'plate', on: { id: back, f: '-x', s: 0 }, la: 62, lt: 34, v: -15.5 });
+    id.stop = push(d, { type: 'estop', real: 1, on: { id: leg, f: '-x', s: 12 } });
+    function put(key, kind, s, v, turn, name) { var q = { type: 'elec', kind: kind, on: { id: id.plate, f: '-x', s: s }, v: v, turn: turn || 0 }; if (name) q.name = T(name); id[key] = push(d, q); }
+    put('xt', 'xt90', -26.5, 13); put('brk', 'breaker', -18.5, 10.5); put('con', 'contactor', -8, 10);
+    put('fuse', 'fuse', 0.5, 14.2); put('l24', 'lever', 1, 10); put('buck', 'buck', 12.5, 13.5); put('rx', 'receiver', 25, 13);
+    put('l5', 'lever', 12, 7, 0, B('פיצול 5V', '5 V splitter')); put('l0', 'lever', 18.5, 7, 0, B('פיצול מינוס', 'Minus splitter')); put('pico', 'pico', 3, 1);
+    put('fl', 'fuse20', -13, -3, 0, B('נתיך 20A שמאל', 'Left 20 A fuse')); put('fr', 'fuse20', 13, -3, 0, B('נתיך 20A ימין', 'Right 20 A fuse'));
+    put('dl', 'driver', -22, -6, 0, B('בקר שמאל', 'Left driver')); put('dr', 'driver', 22, -6, 0, B('בקר ימין', 'Right driver')); put('bus', 'busbar', 0, -9);
+    find(d, id.l24).name = T(B('פיצול 24V', '24 V splitter'));
+    dropToGround(d, analyse(d));
+    function w(a, ta, b, tb, g, c) { RE.addWire(d, [id[a] || a, ta], [id[b] || b, tb], { g: g, c: c }); }
+    /* signals */
+    w('pico', 'P4', 'dl', 'RPWM', '24', 'yellow'); w('pico', 'P5', 'dl', 'LPWM', '24', 'green'); w('pico', 'P6', 'dl', 'REN', '24', 'blue'); w('pico', 'P7', 'dl', 'LEN', '24', 'purple');
+    w('pico', 'P9', 'dr', 'RPWM', '24', 'yellow'); w('pico', 'P10', 'dr', 'LPWM', '24', 'green'); w('pico', 'P11', 'dr', 'REN', '24', 'blue'); w('pico', 'P12', 'dr', 'LEN', '24', 'purple');
+    w('rx', 'IBUSS', 'pico', 'P2', '24', 'white');
+    /* 5 V and the minus of the electronics */
+    w('buck', 'OUTP', 'l5', 'L1', '18', 'orange'); w('l5', 'L2', 'pico', 'P39', '24', 'orange'); w('l5', 'L3', 'dl', 'VCC', '24', 'orange'); w('l5', 'L4', 'dr', 'VCC', '24', 'orange'); w('l5', 'L5', 'rx', 'IBUSP', '24', 'orange');
+    w('buck', 'OUTM', 'l0', 'L1', '18', 'black'); w('l0', 'L2', 'pico', 'P38', '24', 'black'); w('l0', 'L3', 'dl', 'GND', '24', 'black'); w('l0', 'L4', 'dr', 'GND', '24', 'black'); w('l0', 'L5', 'rx', 'IBUSM', '24', 'black');
+    /* motors */
+    w('dr', 'MP', ms[1], 'MP', '10', 'red'); w('dr', 'MM', ms[1], 'MM', '10', 'black'); w('dl', 'MP', ms[-1], 'MM', '10', 'red'); w('dl', 'MM', ms[-1], 'MP', '10', 'black');
+    /* the minus line, then the plus line */
+    w('xt', 'BM', 'bus', 'T1', '10', 'black'); w('bus', 'T2', 'dl', 'BM', '10', 'black'); w('bus', 'T3', 'dr', 'BM', '10', 'black'); w('bus', 'T4', 'buck', 'INM', '18', 'black'); w('bus', 'T5', 'con', 'A2', '18', 'black');
+    w('xt', 'BP', 'brk', '1', '10', 'red'); w('brk', '2', 'con', '1', '10', 'red'); w('con', '2', 'fl', 'B', '10', 'red'); w('fl', 'A', 'dl', 'BP', '10', 'red'); w('con', '2', 'fr', 'A', '10', 'red'); w('fr', 'B', 'dr', 'BP', '10', 'red');
+    /* the thin 24 V feed, through its own fuse: the converter, and the stop circuit */
+    w('con', '1', 'fuse', 'A', '18', 'red'); w('fuse', 'B', 'l24', 'L1', '18', 'red'); w('l24', 'L2', 'buck', 'INP', '18', 'red'); w('l24', 'L3', 'stop', 'C', '18', 'red'); w('stop', 'NC', 'con', 'A1', '18', 'red');
+    w('xt', 'AP', 'f40', 'B', '10', 'red'); w('f40', 'A', 'bat', 'P', '10', 'red'); w('xt', 'AM', 'bat', 'N', '10', 'black');
+    d.wires = RE.steps(d, analyse(d).G).map(function (s) { return s.w; });      // numbered in the order they are fitted
+    return d;
+  }
+
   P.robotDesign = {
     NAMES: NAMES, MSG: MSG, BOXES: BOXES, MARGIN: MARGIN, SLOT: SLOT, BED: BED, AXN: AXN, AXI: AXI, MISSIONS: MISSIONS,
-    SECS: SECS, WHEELS: WHEELS, CASTERS: CASTERS, MOTORS: MOTORS, secOf: secOf,
+    SECS: SECS, WHEELS: WHEELS, BATS: BATS, nameOf: nameOf, CASTERS: CASTERS, MOTORS: MOTORS, secOf: secOf,
     newDesign: newDesign, clone: clone, push: push, find: find, parents: parents, face: face, faceStr: faceStr, snap: snap,
-    resolve: resolve, analyse: analyse, attempt: attempt, dependents: dependents, remove: remove, component: component,
+    faceAt: faceAt, resolve: resolve, analyse: analyse, attempt: attempt, dependents: dependents, remove: remove, component: component,
     snapDelta: snapDelta, moveProfiles: moveProfiles, carried: carried, motorOf: motorOf, wheelR: wheelR, turn: turn, setAngle: setAngle, braceDir: braceDir, attach: attach, jointFrame: jointFrame, toBrace: toBrace, braceSpot: braceSpot, BEARS: BEARS, pulleyR: pulleyR, BELT_PITCH: BELT_PITCH, stretch: stretch, dropToGround: dropToGround, tension: tension,
-    propose: propose, alignPlane: alignPlane, mirror: mirror, rotate: rotate, couple: couple, slideSnap: slideSnap, template: template, joint: joint
+    propose: propose, alignPlane: alignPlane, mirror: mirror, rotate: rotate, couple: couple, slideSnap: slideSnap, template: template, wired: wired, joint: joint
   };
 })(window.PICO);

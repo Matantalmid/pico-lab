@@ -21,10 +21,21 @@
     })();
   }
 
+  /* the detailed models of the parts: a larger file, so it is loaded only here. Without it the simple shapes are drawn */
+  function loadAll(cb) {
+    loadThree(function (ok) {
+      if (!ok || P.robotMeshes) return cb(ok);
+      var s = document.createElement('script');
+      s.src = 'js/robot-meshes.js';
+      s.onload = s.onerror = function () { cb(ok); };
+      document.head.appendChild(s);
+    });
+  }
+
   P.viewRobot = function (app) {
     app.className = 'page';
     document.body.classList.add('rf-full');          // the workshop takes the whole screen, with no page scrolling
     app.innerHTML = '<div id="rb-root" class="rf-root"></div>';
-    P.viewRobotFree(document.getElementById('rb-root'), loadThree);
+    P.viewRobotFree(document.getElementById('rb-root'), loadAll);
   };
 })(window.PICO);

@@ -15,6 +15,40 @@
       motor: M(0x1d2023, 0.4, 0.5), black: M(0x15171a, 0.1, 0.7), red: M(0xd9262c, 0.1, 0.5), yellow: M(0xf2c230, 0.1, 0.6),
       grey: M(0x7d868c, 0.2, 0.7), wood: M(0x9a7748, 0.0, 0.9), woodD: M(0x6e5332, 0.0, 0.9), green: M(0x3fb950, 0.0, 0.6)
     };
+    /* the detailed models (js/robot-meshes.js, in mm): unpacked the first time each one is needed */
+    var models = {}, modelMats = {}, creased = Math.cos(38 * Math.PI / 180);
+    function bytes(b64) { var s = atob(b64), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
+    /* every corner gets the average direction of the faces around it, but only of those that meet at a soft angle: edges stay sharp */
+    function unpack(b) {
+      var p = new Int16Array(bytes(b.p)), ix = new Uint16Array(bytes(b.i)), nf = ix.length / 3, fn = new Float32Array(nf * 3), at = {}, i, k, f;
+      function v(q, c) { return p[ix[q] * 3 + c] * b.s; }
+      for (f = 0; f < nf; f++) {
+        var a = f * 3, ux = v(a + 1, 0) - v(a, 0), uy = v(a + 1, 1) - v(a, 1), uz = v(a + 1, 2) - v(a, 2), wx = v(a + 2, 0) - v(a, 0), wy = v(a + 2, 1) - v(a, 1), wz = v(a + 2, 2) - v(a, 2);
+        fn[a] = uy * wz - uz * wy; fn[a + 1] = uz * wx - ux * wz; fn[a + 2] = ux * wy - uy * wx;
+        for (k = 0; k < 3; k++) (at[ix[a + k]] = at[ix[a + k]] || []).push(f);
+      }
+      var pos = new Float32Array(nf * 9), nor = new Float32Array(nf * 9);
+      for (i = 0; i < nf * 3; i++) {
+        f = Math.floor(i / 3) * 3; var l0 = Math.hypot(fn[f], fn[f + 1], fn[f + 2]) || 1, n = [0, 0, 0], list = at[ix[i]];
+        for (k = 0; k < list.length; k++) { var g = list[k] * 3, l1 = Math.hypot(fn[g], fn[g + 1], fn[g + 2]) || 1; if ((fn[f] * fn[g] + fn[f + 1] * fn[g + 1] + fn[f + 2] * fn[g + 2]) / l0 / l1 >= creased) { n[0] += fn[g]; n[1] += fn[g + 1]; n[2] += fn[g + 2]; } }
+        var ln = Math.hypot(n[0], n[1], n[2]) || 1;
+        for (k = 0; k < 3; k++) { pos[i * 3 + k] = v(i, k) / 10; nor[i * 3 + k] = n[k] / ln; }      // mm to cm
+      }
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      return geo;
+    }
+    function modelMat(b) {
+      var k = [b.c, b.m, b.r, b.o].join('|');
+      if (!modelMats[k]) { modelMats[k] = new THREE.MeshStandardMaterial({ color: new THREE.Color(b.c), metalness: b.m, roughness: b.r, side: THREE.DoubleSide }); if (THREE.sRGBEncoding) modelMats[k].color.convertSRGBToLinear(); if (b.o) { modelMats[k].transparent = true; modelMats[k].opacity = b.o; } }
+      return modelMats[k];
+    }
+    function model(id) {
+      var src = P.robotMeshes && P.robotMeshes[id];
+      if (!src) return null;
+      return models[id] || (models[id] = src.map(function (b) { return { geo: unpack(b), mat: modelMat(b) }; }));
+    }
+
     var unitBox = new THREE.BoxGeometry(1, 1, 1), unitCyl = new THREE.CylinderGeometry(1, 1, 1, 24), hex = new THREE.CylinderGeometry(1, 1, 1, 6);
     var tri = new THREE.Shape(); tri.moveTo(0, 0); tri.lineTo(3.6, 0); tri.lineTo(0, 3.6); tri.lineTo(0, 0);
     var triGeo = new THREE.ExtrudeGeometry(tri, { depth: 3.4, bevelEnabled: false }); triGeo.translate(0, 0, -1.7);
@@ -42,16 +76,18 @@
       return tints[key] || (tints[key] = M(parseInt(key.slice(1), 16), 0.1, 0.7));
     }
     /* a line of text that always faces the camera: a label, or the name of a part */
-    function textSprite(text, opacity) {
+    function textSprite(text, opacity, back) {
       var cv = document.createElement('canvas'), cx = cv.getContext('2d'), font = '700 44px system-ui, sans-serif';
       cx.font = font;
       var w = Math.min(1024, Math.ceil(cx.measureText(text).width) + 44);
       cv.width = w; cv.height = 76;
-      cx.fillStyle = 'rgba(20,24,27,.88)'; cx.beginPath();
+      if (/[\u0590-\u05ff]/.test(text)) cx.direction = 'rtl';        // so that a number or a Latin letter inside a Hebrew name stays in its place
+      cx.fillStyle = back || 'rgba(20,24,27,.88)'; cx.beginPath();
       if (cx.roundRect) cx.roundRect(2, 4, w - 4, 68, 16); else cx.rect(2, 4, w - 4, 68);
       cx.fill();
       cx.fillStyle = '#fff'; cx.font = font; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(text, w / 2, 40, w - 24);
-      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true, opacity: opacity || 1 }));
+      var tx = new THREE.CanvasTexture(cv); if (THREE.sRGBEncoding) tx.encoding = THREE.sRGBEncoding;
+      var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthTest: false, transparent: true, opacity: opacity || 1 }));
       sp.scale.set(w / 76 * 6.5, 6.5, 1); sp.renderOrder = 12;
       return sp;
     }
@@ -74,8 +110,22 @@
         grp.position.set(o[0], o[1], o[2]);
         return zs;
       }
+      /* put a detailed model into `parent`; false when there is none, and the simple shape is drawn instead */
+      function detail(id, parent) {
+        var md = model(id);
+        if (!md) return false;
+        md.forEach(function (b) { (parent || grp).add(new THREE.Mesh(b.geo, over || b.mat)); });
+        return true;
+      }
+      /* stand an electrical part in the frame that robot-design.js worked out for it */
+      function stand(sx, sy, sz) {
+        grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().fromArray(g.ex), new THREE.Vector3().fromArray(g.ey), new THREE.Vector3().fromArray(g.ez)));
+        grp.position.fromArray(g.base);
+        if (sx) grp.scale.set(sx, sy, sz);
+      }
       function spinner(sgn, body, ratio) { var s = new THREE.Group(); grp.add(s); spins.push({ obj: s, sgn: sgn, body: body, chain: ratio }); return s; }
-      function sprocket(n, parent) { put(sprocketGeo(n), 'dark', 0, 0, 0, parent); cylZ(1.9, 2.0, 'dark', 0, 0, 0, parent); }
+      function sprocket(n, parent) {
+        if (detail('sprocket' + n, parent)) return; put(sprocketGeo(n), 'dark', 0, 0, 0, parent); cylZ(1.9, 2.0, 'dark', 0, 0, 0, parent); }
 
       var t = g.type, c = g.c, s, i;
       if (t === 'profile') {
@@ -118,14 +168,16 @@
         var d1 = vec(g.d1.k, g.d1.sg), d2 = vec(g.d2.k, g.d2.sg), d3 = new THREE.Vector3().crossVectors(d1, d2);
         grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d1, d2, d3)); grp.position.set(c[0], c[1], c[2]);
         if (g.sz && g.sz !== 1) grp.scale.setScalar(g.sz);
+        if (detail('bracket')) { [[1.9, 0.6, 0], [0.6, 1.9, 1]].forEach(function (q) { var bg = new THREE.Group(); bg.position.set(q[0], q[1], 0); if (q[2]) bg.rotation.z = -Math.PI / 2; grp.add(bg); detail('bolt16', bg); }); return grp; }
         put(triGeo, 'grey');
         cylY(0.55, 0.5, 'steel', 1.9, 0.25, 0, null, hex);
         var b2 = cylY(0.55, 0.5, 'steel', 0.25, 1.9, 0, null, hex); b2.rotation.z = Math.PI / 2;
       } else if (t === 'bearing') {
         place(c, g.k, g.sg, g.axis, 1);            // local y points away from the profile, so the base is at -y
         if (g.bH && Math.abs(g.bH - BEAR_H) > 0.01) { grp.scale.setScalar(g.bH / BEAR_H); }      // UCP201 or UCP205: the same block, scaled
-        box(12.7, 1.4, 3.8, 'cast', 0, -BEAR_H + 0.7, 0);
         if (p.lift > 0) box(12.7, p.lift, 3.8, 'alu', 0, -BEAR_H - p.lift / 2, 0);      // spacer plates
+        if (detail('bearing')) return grp;
+        box(12.7, 1.4, 3.8, 'cast', 0, -BEAR_H + 0.7, 0);
         box(6.4, BEAR_H, 3.4, 'cast', 0, -BEAR_H / 2, 0);
         cylZ(3.3, 3.2, 'cast'); cylZ(2.0, 3.5, 'steel');
         cylY(0.6, 0.8, 'steel', -4.8, -BEAR_H + 1.7, 0, null, hex); cylY(0.6, 0.8, 'steel', 4.8, -BEAR_H + 1.7, 0, null, hex);
@@ -157,6 +209,7 @@
       } else if (t === 'wheel') {
         place(c, (g.axis + 2) % 3, 1, g.axis, g.end);
         s = spinner(g.end, g.body);
+        if (detail('wheel', s)) { s.scale.set(g.rad / 18, g.rad / 18, (g.fw || g.f) * RB.TIRE_W / 13.5); return grp; }      // the model is the real 145/70-6 tyre, 360 x 135 mm; other sizes are scaled from it
         if (g.f && g.f !== 1) s.scale.setScalar(g.f);         // 8, 10 or 16 inch: the same wheel, scaled
         put(tireGeo, 'rubber', 0, 0, 0, s);
         cylZ(8.8, 11.5, 'rim', 0, 0, 0, s); cylZ(6.2, 11.9, 'dark', 0, 0, 0, s);
@@ -175,9 +228,15 @@
         box(13 * ms, 0.6, z1 - z0, 'grey', 0, -5.2 * ms, (z0 + z1) / 2);
         if (p.lift > 0) box(11 * ms, p.lift, z1 - z0 - 1, 'alu', 0, -5.5 * ms - p.lift / 2, (z0 + z1) / 2);      // spacer plates under the motor
         var mg = new THREE.Group(); mg.scale.setScalar(ms); grp.add(mg);          // the same motor, larger or smaller
+        if (ms === 1 && detail('motor', mg)) return grp;          // its lower lugs stand on the plate
         box(9.5, 9.5, 5, ms < 0.6 ? 'yellow' : 'motor', 0, 0, -4.5, mg);
         cylZ(4.9, 11, ms > 1.1 ? 'red' : 'motor', 0, 0, -12.5, mg); cylZ(5.05, 1.2, 'steel', 0, 0, -18.4, mg);
         cylZ(0.85, 4, 'steel', 0, 0, -0.5, mg);
+      } else if (t === 'elec' || ((t === 'battery' || t === 'estop') && p.real)) {      // an electrical part: its model, or a plain box until there is one
+        var ek = t === 'elec' ? p.kind : t, es = P.robotElec.KINDS[ek].size, own = null;
+        if (p.real === 'data') { var pg = P.robotDesign.BATS.data; own = [pg[0] / es[0], pg[1] / es[1], pg[2] / es[2]]; }
+        stand(own && own[0], own && own[1], own && own[2]);
+        if (!detail(ek)) box(es[0], es[1], es[2], ek === 'battery' ? 'black' : 'grey', 0, 0, es[2] / 2);
       } else if (t === 'battery' || t === 'control') {
         place(c, g.k, g.sg, g.t, 1);
         var D = g.dims;
@@ -241,6 +300,8 @@
         grp.position.set(c[0], c[1], c[2]);
         grp.add(textSprite(String(p.text || '').slice(0, 60) || '…', opts.mat ? 0.6 : 1));
       } else if (t === 'chain' || t === 'track') {       // a chain, a timing belt or a rubber track: one small piece per link, tooth or pad, laid along its path
+        var fine = t === 'chain' && !g.isBelt && model('chain_inner') && model('chain_outer');
+        if (fine) return links(g);
         var lk = t === 'track' ? padGeo : g.isBelt ? toothGeo : linkGeo, im = new THREE.InstancedMesh(lk, m(t === 'chain' && !g.isBelt ? 'chain' : 'rubber'), g.n), wide = t === 'track' ? g.width : 1, dummy = new THREE.Object3D(), mx = new THREE.Matrix4();
         var zv = vec(g.axis, 1), xv = new THREE.Vector3(), yv = new THREE.Vector3();
         var lay = function (off) {
@@ -259,8 +320,28 @@
         grp.userData.chain = { lay: lay, body: g.A.body, rp: g.A.rp };
       }
       return grp;
+
+      /* a real roller chain: roller links and pin links in turn, one instanced mesh for each kind */
+      function links(g) {
+        var kinds = [model('chain_inner')[0], model('chain_outer')[0]], half = g.n / 2, ims = kinds.map(function (k) { var q = new THREE.InstancedMesh(k.geo, over || k.mat, Math.ceil(half)); grp.add(q); return q; });
+        var o = new THREE.Object3D(), mx = new THREE.Matrix4(), zv = vec(g.axis, 1), xv = new THREE.Vector3(), yv = new THREE.Vector3(), step = g.belt.len / g.n;
+        function lay(off) {
+          for (var q = 0; q < g.n; q++) {          // a link lies between two pins, so it is set from the places of both
+            var a = g.pt(off + q * step).p, b = g.pt(off + (q + 1) * step).p;
+            xv.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); yv.crossVectors(zv, xv);
+            o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); o.quaternion.setFromRotationMatrix(mx.makeBasis(xv, yv, zv)); o.updateMatrix();
+            ims[q % 2].setMatrixAt(q >> 1, o.matrix);
+          }
+          ims.forEach(function (q) { q.instanceMatrix.needsUpdate = true; });
+        }
+        lay(0);
+        grp.userData.chain = { lay: lay, body: g.A.body, rp: g.A.rp };
+        return grp;
+      }
     }
     function dispose() {
+      Object.keys(models).forEach(function (k) { models[k].forEach(function (b) { b.geo.dispose(); }); });
+      Object.keys(modelMats).forEach(function (k) { modelMats[k].dispose(); });
       Object.keys(mat).forEach(function (k) { mat[k].dispose(); });
       [unitBox, unitCyl, hex, triGeo, tireGeo, knobGeo, linkGeo, toothGeo, padGeo].forEach(function (g) { g.dispose(); });
       Object.keys(sprGeo).forEach(function (k) { sprGeo[k].dispose(); });

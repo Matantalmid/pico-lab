@@ -9,7 +9,7 @@
   var L = {
     lead: B('קחו חלקים מהארגז, הניחו אותם על המודל וחברו אותם. כל חלק מתחבר רק למקום שבו הוא באמת מתאים: מיסב לחריץ של פרופיל, ציר למיסב, גלגל שיניים לציר. זה מודל להמחשה: הוא בודק שהחלקים מתחברים ונכנסים למקומם, אבל לא שהם חזקים מספיק.',
       'Take parts from the box, put them on the model and join them. Each part only goes where it really fits: a bearing on a profile slot, a shaft in a bearing, a sprocket on a shaft. This is a concept model: it checks that parts fit and connect, not that they are strong enough.'),
-    tabs: { checks: B('מה חסר', 'What is missing'), drive: B('תמסורת', 'Drive train'), lists: B('רשימות', 'Lists'), save: B('תכנונים', 'Designs') },
+    tabs: { checks: B('מה חסר', 'What is missing'), drive: B('תמסורת', 'Drive train'), wiring: B('חיווט', 'Wiring'), lists: B('רשימות', 'Lists'), save: B('תכנונים', 'Designs') },
     box: B('ארגז חלקים', 'Parts box'), boxTip: B('גררו חלק אל המודל', 'Drag a part onto the model'),
     home: B('מבט כללי', 'Overview'), zin: B('קירוב', 'Zoom in'), zout: B('הרחקה', 'Zoom out'),
     cube: { px: B('חזית', 'Front'), nx: B('גב', 'Back'), pz: B('ימין', 'Right'), nz: B('שמאל', 'Left'), py: B('מעל', 'Top'), ny: B('מתחת', 'Under') },
@@ -42,7 +42,7 @@
     rot: B('סיבוב ב-90°', 'Turn 90°'), rotAx: [B('סביב X', 'about X'), B('סביב Y (אנכי)', 'about Y (upright)'), B('סביב Z', 'about Z')], rotProf: B('סביב הפרופיל', 'around the profile'),
     mirrorS: B('שיקוף', 'Mirror'), dropS: B('לקרקע', 'To ground'), runS: B('מנועים', 'Motors'),
     dragTip: B('שחררו את החלק על נקודה ירוקה.', 'Let go of the part on a green spot.'),
-    groups: { frame: B('שלדה', 'Frame'), drive: B('הנעה', 'Drive'), power: B('כוח ובקרה', 'Power and control'), load: B('מטען', 'Load'), free: B('חלקים חופשיים', 'Free parts') },
+    groups: { frame: B('שלדה', 'Frame'), drive: B('הנעה', 'Drive'), power: B('כוח ובקרה', 'Power and control'), elec: B('אלקטרוניקה', 'Electronics'), load: B('מטען', 'Load'), free: B('חלקים חופשיים', 'Free parts') },
     rot15: B('סיבוב ב-15°', 'Turn 15°'), swing: B('סביב הציר האנכי', 'round the upright axis'), tilt: B('הטיה למעלה', 'tilt up'),
     ang: { rx: B('סיבוב סביב X', 'Turn about X'), ry: B('סיבוב סביב Y (אנכי)', 'Turn about Y (upright)'), rz: B('סיבוב סביב Z', 'Turn about Z'), yaw: B('כיוון (במבט מלמעלה)', 'Direction (seen from above)'), pitch: B('שיפוע מהאופק', 'Slope from level') },
     deg: B('°', '°'), rise: B('עולה', 'Rises'), over: B('לאורך', 'over'),
@@ -81,8 +81,12 @@
     drop: B('הנמיכו לקרקע', 'Drop to ground'), mirror: B('שיקוף לצד השני', 'Mirror to the other side'),
     views: { iso: B('מבט כללי', 'Overview'), front: B('חזית', 'Front'), side: B('צד', 'Side'), top: B('מעל', 'Top') },
     idle: B('גררו חלק מהארגז אל המודל, או לחצו על חלק כדי לבחור אותו. גררו על מקום ריק כדי לסובב את המבט, וגללו כדי לקרב אל הסמן. הכפתור ? מציג את כל הקיצורים.', 'Drag a part from the box onto the model, or click a part to select it. Drag on an empty spot to turn the view, and scroll to zoom towards the pointer. The ? button lists all the shortcuts.'),
+    wireTip: B('לחצו על הדק ואז על ההדק השני, ונוצר כבל ביניהם. לחצו על כבל כדי לבחור אותו.', 'Click a terminal and then the other one, and a wire joins them. Click a wire to select it.'),
+    powerTip: B('הפעילו את המפסק, שחררו את לחצן החירום ולחצו על "קדימה".', 'Switch on the breaker, release the emergency stop and press "Forward".'),
+    buildTip: B('הכבל המודגש הוא הבא בתור. סובבו את המודל כדי לראות לאן הוא מגיע.', 'The highlighted wire is the next one. Turn the model to see where it goes.'),
     selTip: B('החצים הישרים מזיזים את החלק, והחצים המעוגלים מסובבים אותו ב-90°. גם מקשי החצים מזיזים אותו, ואפשר להקליד ערך מדויק בלוח.', 'Straight arrows move the part, curved arrows turn it 90°. The arrow keys move it too, and you can type an exact value in the panel.'),
     tool: {
+      elec: B('לחצו על פלטה, או על פאה של פרופיל. את הכבלים מחברים אחר כך בלשונית "חיווט".', 'Click a plate, or a face of a profile. The wires are joined afterwards in the "Wiring" tab.'),
       profile: B('לחצו על הקרקע, או על פאה של פרופיל אחר. המקש R מחליף את הכיוון.', 'Click the ground, or a face of another profile. The R key changes direction.'),
       bracket: B('לחצו על פרופיל, ליד פינה שבה הוא נוגע בפרופיל אחר.', 'Click a profile near a corner where it touches another profile.'),
       bearing: B('לחצו על פאה של פרופיל. הקדח של המיסב יהיה ניצב לפרופיל.', 'Click a face of a profile. The bearing bore lies across the profile.'),
@@ -139,7 +143,7 @@
     dirs: { x: B('לאורך', 'Along'), z: B('לרוחב', 'Across'), y: B('אנכי', 'Upright') },
     wides: { x: B('קדימה', 'Forward'), y: B('למעלה', 'Up'), z: B('הצידה', 'Sideways') }, inch: B('אינץ\x27', 'in'),
     used: B('בשימוש', 'used'), ofTable: B('בטבלה', 'in the table'),
-    startH: B('נקודת התחלה', 'Where to start'), startEmpty: B('במה ריקה', 'Empty stage'), startFrame: B('שלדה בסיסית', 'Basic frame'), startRobot: B('הרובוט לדוגמה', 'The example robot'),
+    startH: B('נקודת התחלה', 'Where to start'), startEmpty: B('במה ריקה', 'Empty stage'), startFrame: B('שלדה בסיסית', 'Basic frame'), startWired: B('הרובוט עם החיווט', 'The wired robot'), startRobot: B('הרובוט לדוגמה', 'The example robot'),
     tipsH: B('איך מתחילים', 'How to start'),
     tourS: B('מדריך', 'Tour'), tourH: B('חדשים בסדנה?', 'New to the workshop?'), tourGo: B('התחילו את המדריך', 'Start the tour'),
     tourLead: B('מדריך קצר עם משימות פשוטות: איך מסתכלים על המודל, איך מחברים חלקים, ואיך בונים רובוט שנוסע.', 'A short tour with simple tasks: how to look at the model, how parts join, and how to build a robot that drives.'),
@@ -147,6 +151,7 @@
       B('לחצו על הפרופיל, והרימו אותו בעזרת החץ הירוק. הגלגלים צריכים מקום מתחתיו.', 'Click the profile and lift it with the green arrow. The wheels need room under it.'),
       B('הוסיפו מיסבים, צירים, גלגלי שיניים, גלגלים ומנוע. כדי להגיע לצד התחתון של פרופיל, סובבו את המבט אל מתחת לרצפה.', 'Add bearings, shafts, sprockets, wheels and a motor. To reach the underside of a profile, turn the view to below the floor.'),
       B('בנו צד אחד של הרובוט, ואז לחצו על "שיקוף לצד השני". בסוף, לחצו על "הנמך לקרקע".', 'Build one side of the robot, then press "Mirror to the other side". At the end press "Drop to ground".')],
+    batNote: B('דף המוצר ודף הנתונים של המצבר נותנים מידות שונות. בדקו מול הספק לפני שמכינים לו מקום.', 'The product page and the data sheet of the battery give different sizes. Check with the supplier before making room for it.'),
     startNote: B('טעינה של נקודת התחלה מחליפה את כל מה שנמצא על הבמה. הכפתור "בטלו" מחזיר את המצב הקודם.', 'Loading a starting point replaces what is on the stage. "Undo" brings it back.'),
     selH: B('החלק שנבחר', 'The selected part'), none: B('לא נבחר חלק.', 'No part is selected.'),
     f: { len: B('אורך', 'Length'), x: B('מיקום X (קדימה)', 'Position X (forward)'), y: B('מיקום Y (גובה)', 'Position Y (height)'), z: B('מיקום Z (הצידה)', 'Position Z (across)'),
@@ -188,6 +193,10 @@
     ['drive', 'wheel', B('רכזת וגלגל', 'Hub and wheel')], ['drive', 'caster', B('גלגל מסתובב', 'Caster')], ['drive', 'motor', B('מנוע', 'Motor')], ['drive', 'coupling', B('מצמד', 'Coupling')],['drive', 'chain', B('שרשרת', 'Chain')], ['drive', 'idler', B('גלגל מתיחה', 'Idler')],
     ['drive', 'pulley', B('גלגל רצועה', 'Belt pulley')], ['drive', 'belt', B('רצועת שיניים', 'Timing belt')], ['drive', 'track', B('זחל', 'Track')], ['drive', 'steer', B('גלגל היגוי', 'Steered wheel')],
     ['power', 'battery', B('מצבר', 'Battery')], ['power', 'control', B('קופסת בקרה', 'Control box')], ['power', 'estop', B('לחצן חירום', 'Emergency stop')],
+    ['elec', 'pico', B('Pico', 'Pico')], ['elec', 'driver', B('בקר BTS7960', 'BTS7960 driver')], ['elec', 'receiver', B('מקלט FS-iA6B', 'FS-iA6B receiver')],
+    ['elec', 'buck', B('ממיר ל-5V', '5 V converter')], ['elec', 'breaker', B('מפסק 40A', 'Breaker 40 A')], ['elec', 'contactor', B('ממסר 100A', 'Contactor 100 A')],
+    ['elec', 'xt90', B('מחבר XT90', 'XT90')], ['elec', 'busbar', B('פס מינוס', 'Minus busbar')], ['elec', 'lever', B('מחבר ידיות', 'Lever connector')], ['elec', 'fuse', B('נתיך 5A', '5 A fuse')],
+    ['elec', 'fuse20', B('נתיך 20A', '20 A fuse')], ['elec', 'fuse40', B('נתיך 40A', '40 A fuse')],
     ['load', 'deck', B('משטח וארגזים', 'Deck and crates')],
     ['free', 'box', B('קופסה', 'Box')], ['free', 'cyl', B('גליל', 'Cylinder')], ['free', 'panel', B('לוח', 'Panel')], ['free', 'label', B('תווית טקסט', 'Text label')],
     ['free', 'arm', B('מקטע זרוע', 'Arm segment')], ['free', 'grip', B('תפסנית', 'Gripper')]
@@ -199,6 +208,7 @@
     if (p.type === 'shape') return p.kind === 'cyl' || p.kind === 'arm' || p.kind === 'grip' ? p.kind : 'box';
     if (p.type === 'sprocket' && p.pulley) return 'pulley';
     if (p.type === 'chain' && p.belt) return 'belt';
+    if (p.type === 'elec') return p.kind;
     return p.type;
   }
   var INFO = { profile: 'profile', bracket: 'bracket', bearing: 'bearing', shaft: 'shaft', wheel: 'wheel', motor: 'motor', chain: 'chain', idler: 'idler', battery: 'battery', estop: 'estop', deck: 'deck' };
@@ -254,6 +264,14 @@
       pick.pulley = At.G[tq1]; pick.belt = At.G[tbelt]; pick.track = At.G[ttr]; pick.steer = At.G[tst];
       var ar = D.newDesign(), tarm = D.push(ar, { type: 'shape', kind: 'arm', p: [0, 15, 0], s: [5, 30, 5], color: '#e0a33a' }), tgrip = D.push(ar, { type: 'shape', kind: 'grip', p: [40, 5, 0], s: [12, 10, 5], color: '#d2554b' }), Aa = D.analyse(ar);
       pick.arm = Aa.G[tarm]; pick.grip = Aa.G[tgrip];
+      var we = D.newDesign(), wp0 = D.push(we, { type: 'profile', p: [0, 60, 0], ax: 'x', len: 280 }), wn = 0;      // the electrical parts, each on a face that looks up
+      Object.keys(P.robotElec.KINDS).forEach(function (k) {
+        if (k === 'motor') return;
+        var q = k === 'battery' || k === 'estop' ? { type: k, real: k === 'battery' ? 'page' : 1 } : { type: 'elec', kind: k };
+        q.on = { id: wp0, f: '+y', s: -130 + 16 * wn++ }; we.parts.push(q); q.id = 'e' + wn;
+        pick[k] = null; we['_' + k] = q.id;
+      });
+      var Aw = D.resolve(we); Object.keys(P.robotElec.KINDS).forEach(function (k) { if (we['_' + k]) pick[k] = Aw[we['_' + k]]; });
       pick.box = Am.G[mBox]; pick.cyl = Am.G[mCyl]; pick.panel = Am.G[mPanel]; pick.label = Am.G[mLabel];
       PALETTE.forEach(function (q) {
         var g = pick[q[1]];
@@ -282,11 +300,16 @@
       try { if (val === undefined) return JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* ignore */ }
       return null;
     }
-    function valid(d) { return d && Array.isArray(d.parts) && d.parts.every(function (p) { return p && typeof p.id === 'string' && typeof p.type === 'string' && D.NAMES[p.type]; }); }
+    function valid(d) {
+      var ok = d && Array.isArray(d.parts) && d.parts.every(function (p) { return p && /^[\w-]{1,40}$/.test(p.id) && typeof p.type === 'string' && D.NAMES[p.type]; });
+      if (ok && d.wires) P.robotElec.prune(d);       // a file from outside: only wires that make sense stay
+      return ok;
+    }
 
     var saved = ls('pico.robot.free'), d0 = valid(saved) ? saved : D.newDesign();
     var ui = ls('pico.robot.ui') || {};              // how the workshop looks on this computer; not a part of the design
-    var store = { d: d0, A: D.analyse(d0), sel: null, tool: null, run: false, bed: true, person: ui.person === true, names: ui.names !== false, label: T(L.canvasLabel) };
+    var store = { d: d0, A: D.analyse(d0), sel: null, tool: null, run: false, bed: true, person: ui.person === true, names: ui.names !== false, label: T(L.canvasLabel),
+      wire: { on: false, view: 'join', from: null, via: [], sel: null, cur: null, flash: [], sw: { breaker: false, estop: true, go: 0 } }, motorDir: null };
     var dragT = null;
     var st = { tab: null, hist: [], fut: [], opts: { profile: { ax: 'x', len: 40, sec: '4040', wide: null }, cube: { sec: '4040' }, plate: { la: 20, lt: 20 }, shaft: { len: 30 }, sprocket: { n: 15 }, wheel: { d: 12 }, caster: { d: 100 }, steer: { d: 100, max: 30 }, bearing: { dia: 20 }, pulley: { n: 20 }, arm: { s: [5, 30, 5], color: '#e0a33a', kg: 0.4, name: '' }, grip: { s: [12, 10, 5], color: '#d2554b', kg: 0.3, name: '' }, brace: { sec: '4040' }, box: { s: [20, 20, 20], color: SHAPE_COLOR, kg: 0, name: '' }, panel: { s: [40, 0.6, 30], color: SHAPE_COLOR, kg: 0, name: '' }, cyl: { d: 10, len: 20, ax: 'y', color: SHAPE_COLOR, kg: 0, name: '' }, label: { text: '' }, motor: { model: 'my1016' }, deck: { lx: 60, lz: 80, crates: 2 } }, confirmDel: false, hint: null, measured: null, base: null, changed: false }, view = null;
 
@@ -340,14 +363,29 @@
       if (res.ok) store.apply(res, sel); else { store.hint(res.t, false); renderInspector(); }
       return res.ok;
     };
-    store.dragStart = function () { st.base = { d: store.d, A: store.A }; st.changed = false; };
+    store.dragStart = function () { st.base = { d: store.d, A: store.A }; st.changed = false; P.robotElec.fast = true; };
     store.dragTo = function (fn) {
       var res = D.attempt(st.base.d, st.base.A, function (n) { return fn(n, st.base.A); });
       if (res.ok) { store.d = res.design; store.A = res.A; st.changed = true; if (view) view.refresh(); renderInspector(); }
       return res;
     };
-    store.dragEnd = function () { if (st.changed) { remember(st.base.d); persist(); render(); } st.base = null; };
-    store.select = function (id) { store.sel = id; st.confirmDel = false; st.hint = null; if (id) st.tab = null; render(); };
+    store.dragEnd = function () { P.robotElec.fast = false; if (st.changed) { remember(st.base.d); persist(); render(); } st.base = null; };
+    store.select = function (id) { store.sel = id; st.confirmDel = false; st.hint = null; store.wire.flash = []; if (id) store.wire.sel = null; if (id && st.tab !== 'wiring') st.tab = null; render(); };
+    /* ---------- the wiring tab (robot-wire.js) ---------- */
+    var wirePanel = P.robotWirePanel(store, {
+      render: function () { render(); }, hint: function (t, ok) { store.hint(t, ok); },
+      load: function () { start('wired'); },
+      plate: function () { wiringView(); }, focusWire: function (id) { if (view) view.focusWire(id); }, focusPart: function (id) { if (view) view.focusPart(id); }
+    });
+    store.wireTerminal = wirePanel.terminal; store.wireClip = wirePanel.clip;
+    store.wirePick = function (id) { store.wire.sel = store.wire.sel === id ? null : id; store.sel = null; if (store.wire.view === 'build' && id) store.wire.cur = id; render(); };
+    /* the tab decides what the model shows: terminals to click, live wires and turning motors, or one wire at a time */
+    function syncWire() {
+      var W = store.wire, on = st.tab === 'wiring';
+      if (W.on !== on) { W.on = on; W.from = null; W.via = []; W.flash = []; if (on && store.drive) setDrive(false); }
+      stage.classList.toggle('rf-wiring', on); stage.classList.toggle('rf-wide', on && W.view !== 'join' && !store.tool);
+      store.motorDir = on && W.view === 'power' ? P.robotElec.power(store.d, W.sw).motors : null;
+    }
     store.rotate = function (k, dir) {
       var id = store.sel, p = id && D.find(store.d, id), g = p && store.A.G[id];
       /* a free part and a diagonal turn in steps of 15°, on their own; everything else in quarter turns */
@@ -432,7 +470,8 @@
     function renderHint() {
       var h = st.hint, t = store.tool, text, cls = '';
       if (h && h.t) { text = T(h.t); cls = h.ok ? ' ok' : ' bad'; }
-      else if (t) text = T(dragT && dragT.live ? L.dragTip : L.tool[(t.type === 'chain' || t.type === 'coupling' || t.type === 'brace' || t.type === 'belt' || t.type === 'track') && view && view.chainPicked() ? t.type + '2' : t.type]);
+      else if (t) text = T(dragT && dragT.live ? L.dragTip : L.tool[(t.type === 'chain' || t.type === 'coupling' || t.type === 'brace' || t.type === 'belt' || t.type === 'track') && view && view.chainPicked() ? t.type + '2' : t.type] || L.tool.elec);
+      else if (store.wire.on && !store.sel) text = T(store.wire.view === 'join' ? L.wireTip : store.wire.view === 'power' ? L.powerTip : L.buildTip);
       else text = T(store.sel ? L.selTip : L.idle);
       if (st.measured && t && t.type === 'measure') text += ' ' + T(L.measured) + ': X ' + f1(st.measured[0]) + ' · Y ' + f1(st.measured[1]) + ' · Z ' + f1(st.measured[2]) + ' ' + T(L.cm);
       hintEl.className = 'rf-hint' + cls;
@@ -517,7 +556,8 @@
     function inspectorHtml() {
       var id = store.sel, p = id && D.find(store.d, id), g = p && store.A.G[id], html, acts = '';
       if (!p || !g) return '<p class="muted">' + T(L.none) + '</p>';
-      var kind = kindOf(p), name = PALETTE.filter(function (q) { return q[1] === kind; })[0][2], info = XINFO[kind] || RB.PARTS[INFO[p.type]];
+      var kind = kindOf(p), name = PALETTE.filter(function (q) { return q[1] === kind; })[0][2], ek = p.type === 'elec' && P.robotElec.KINDS[kind], info = ek ? { role: ek.role, to: B('', '') } : XINFO[kind] || RB.PARTS[INFO[p.type]];
+      if (ek) name = ek.name;
       html = '<h3>' + esc(p.name || T(name)) + (p.type === 'profile' ? ' <span class="ltr">' + D.secOf(p) + '</span>' : '') + (p.name ? ' <small class="muted">' + esc(T(name)) + '</small>' : '') + '</h3>';
       if (g.bad) return html + '<p class="callout">' + esc(T(D.MSG[g.bad])) + '</p><div class="rf-acts"><button type="button" class="btn ghost small" data-act="del">' + T(L.del) + '</button></div>';
       var rotB = function (axes, label) { return '<div class="rf-f"><span>' + T(L.rot) + '</span><span class="chips" style="margin:0">' + axes.map(function (k) { return '<button type="button" class="chip" data-rot="' + k + '">↻ ' + T(label || L.rotAx[k]) + '</button>'; }).join('') + '</span></div>'; };
@@ -558,7 +598,8 @@
         if (p.type === 'motor') { html += chips(L.opt.model, 'part', 'model', motorList(), p.model || 'my1016') + num(L.f.u, 'u', p.u || 0, 0.1, -15, 15, L.cm); acts += '<button type="button" class="btn ghost small" data-act="flipOut">' + T(L.flip) + '</button>'; }
         if (p.type === 'caster') html += chips(L.opt.casterD, 'part', 'd', casterList(), p.d || 100);
         if (p.type === 'plate') html += num(L.opt.la, 'la', p.la, 1, 4, 150, L.cm) + num(L.opt.lt, 'lt', p.lt, 1, 4, 150, L.cm) + num(L.f.v, 'v', p.v || 0, 0.5, undefined, undefined, L.cm);
-        if (p.type === 'battery' || p.type === 'control') { html += num(L.f.v, 'v', p.v || 0, 0.5, undefined, undefined, L.cm); acts += '<button type="button" class="btn ghost small" data-act="turn">' + T(L.turn) + '</button>'; }
+        if (p.type === 'battery' && p.real) html += chips(P.robotWireText.model, 'part', 'real', [['page', '192 × 162 × 171'], ['data', '213 × 138 × 229']], p.real) + '<p class="muted rf-role">' + T(L.batNote) + '</p>';
+        if (p.type === 'battery' || p.type === 'control' || p.type === 'elec') { html += num(L.f.v, 'v', p.v || 0, 0.5, undefined, undefined, L.cm); acts += '<button type="button" class="btn ghost small" data-act="turn">' + T(L.turn) + '</button>'; }
         html += faceButtons(g, p);
       } else if (p.type === 'shaft') html += '<p class="muted rf-role">' + T(L.bore) + ': <b class="ltr">' + (g.bore || 20) + ' mm</b> · ' + T(L.boreOf) + '</p>' + num(L.f.len, 'len', p.len, 0.5, 6, 100, L.cm) + (g.coup ? '' : num(L.f.sShaft, 'on.s', p.on.s, 0.5, undefined, undefined, L.cm));
       else if (p.type === 'sprocket') {
@@ -586,7 +627,7 @@
       else acts += (p.type === 'profile' || p.type === 'shape' || p.type === 'label' || (p.type === 'brace' && !p.a) ? '<button type="button" class="btn ghost small" data-act="copy" title="Ctrl+D">' + T(L.copy) + '</button>' : '') + (st.opts[p.type] || D.SLOT[p.type] || p.type === 'wheel' || p.type === 'bracket' ? '<button type="button" class="btn ghost small" data-act="dup">' + T(L.dup) + '</button>' : '') + '<button type="button" class="btn ghost small" data-act="del">' + T(L.del) + '</button>';
       return html + '<div class="rf-acts">' + acts + '</div>';
     }
-    function startButtons() { return '<div class="rf-acts"><button type="button" class="btn ghost small" data-start="empty">' + T(L.startEmpty) + '</button><button type="button" class="btn ghost small" data-start="frame">' + T(L.startFrame) + '</button><button type="button" class="btn ghost small" data-start="robot">' + T(L.startRobot) + '</button></div>'; }
+    function startButtons() { return '<div class="rf-acts"><button type="button" class="btn ghost small" data-start="empty">' + T(L.startEmpty) + '</button><button type="button" class="btn ghost small" data-start="frame">' + T(L.startFrame) + '</button><button type="button" class="btn ghost small" data-start="robot">' + T(L.startRobot) + '</button><button type="button" class="btn ghost small" data-start="wired">' + T(L.startWired) + '</button></div>'; }
     /* the small panel beside the model: the selected part, the options of the part being placed, or the first steps */
     function renderInspector() {
       var cur = store.tool && store.tool.type, html = '';
@@ -676,7 +717,7 @@
       html += '<h3>' + T(L.weightH) + '</h3><p><b class="ltr">' + f1(A.stand.kg) + '</b> ' + T(L.kg) + ' · ' + T(L.comH) + ': <b class="ltr">' + f1(A.stand.com[1]) + '</b> ' + T(L.cm) + '</p><p class="muted" style="font-size:.85rem">' + T(L.weightNote) + '</p>';
       return html;
     }
-    function listsPanel() { panel.innerHTML = '<button type="button" class="btn" id="rf-sheet-open">' + T(L.sheet) + '</button>' + listsHtml(); }
+    function listsPanel() { panel.innerHTML = '<button type="button" class="btn" id="rf-sheet-open">' + T(L.sheet) + '</button>' + listsHtml() + wirePanel.buy(); }
     function driveTableHtml() {
       var dr = store.A.drive, ms = Object.keys(dr.motors);
       return ms.length ? '<h3>' + T(L.tabs.drive) + '</h3><table class="tbl"><tbody>' + ms.map(function (id, i) { var m = dr.motors[id]; return '<tr><td>' + T(L.motor) + ' ' + (i + 1) + '</td><td class="ltr">' + f1(m.kmh) + ' km/h</td><td class="ltr">×' + f2(1 / m.ratio) + ' ' + T(L.torque) + '</td><td>' + m.wheels + ' ' + T(L.wheelsN) + '</td></tr>'; }).join('') + '</tbody></table>' : '';
@@ -699,7 +740,7 @@
       sh.innerHTML = '<div class="rf-sheet-in"><div class="rf-sheet-bar"><button type="button" class="btn" id="rf-print">' + T(L.print) + '</button><button type="button" class="btn ghost" id="rf-sheet-close">' + T(L.close) + '</button></div>' +
         '<h1>' + (meta.name ? esc(meta.name) : T(L.sheetH)) + '</h1>' + (meta.by ? '<p><b>' + T(L.byW) + ':</b> ' + esc(meta.by) + '</p>' : '') + (meta.notes ? '<p>' + esc(meta.notes) + '</p>' : '') +
         '<p class="muted">' + new Date().toLocaleDateString() + ' · ' + T(L.sheetNote) + '</p>' + (img ? '<img src="' + img + '" alt="">' : '') + notesHtml() +
-        '<h3>' + T(L.missionsH) + '</h3><ul>' + missions().map(function (m) { return '<li>' + (m.ok ? '✔ ' : '✘ ') + esc(T(m.t)) + '</li>'; }).join('') + '</ul>' + driveTableHtml() + listsHtml() + '</div>';
+        '<h3>' + T(L.missionsH) + '</h3><ul>' + missions().map(function (m) { return '<li>' + (m.ok ? '✔ ' : '✘ ') + esc(T(m.t)) + '</li>'; }).join('') + '</ul>' + driveTableHtml() + listsHtml() + wirePanel.sheet() + '</div>';
       document.body.appendChild(sh); document.body.classList.add('rf-print');
       sh.addEventListener('click', function (e) {
         if (e.target.id === 'rf-print') window.print();
@@ -717,16 +758,17 @@
         '<h3>' + T(L.startH) + '</h3>' + startButtons() + '<p class="muted" style="font-size:.85rem">' + T(L.startNote) + '</p>';
     }
 
+    function wiringPanel() { panel.innerHTML = '<div class="rw">' + wirePanel.html() + '</div>'; }
     function renderPanel() {
       drawer.hidden = !st.tab;
       if (st.tab) {
         document.getElementById('rf-drawer-title').textContent = T(L.tabs[st.tab]);
-        ({ checks: checksPanel, drive: drivePanel, lists: listsPanel, save: savePanel })[st.tab]();
+        ({ checks: checksPanel, drive: drivePanel, lists: listsPanel, save: savePanel, wiring: wiringPanel })[st.tab]();
       }
       renderInspector();
       if (tour) tour.check();                       // opening a tab can finish a tour task
     }
-    function render() { renderBar(); renderHint(); renderParts(); renderPanel(); if (view) view.refresh(); if (tour) tour.check(); }
+    function render() { syncWire(); renderBar(); renderHint(); renderParts(); renderPanel(); if (view) view.refresh(); if (tour) tour.check(); }
 
     /* ---------- events ---------- */
     function setField(path, v) {
@@ -775,6 +817,7 @@
       if (p.type === 'motor') st.opts.motor = { model: p.model || 'my1016' };
       if (p.type === 'caster') st.opts.caster = { d: p.d || 100 };
       if (p.type === 'plate') st.opts.plate = { la: p.la, lt: p.lt };
+      if (p.type === 'elec') return setTool(p.kind);
       if (p.type === 'shaft') st.opts.shaft = { len: p.len };
       if (p.type === 'sprocket' && p.pulley) { st.opts.pulley = { n: p.n }; return setTool('pulley'); }
       if (p.type === 'chain' && p.belt) return setTool('belt');
@@ -856,7 +899,7 @@
       store.edit(function (q) {
         var x = D.find(q, id);
         if (a === 'flipOut') x.out = -(x.out || 1);
-        if (a === 'turn') x.turn = x.turn ? 0 : 1;
+        if (a === 'turn') x.turn = x.type === 'elec' ? ((x.turn || 0) + 1) % 4 : x.turn ? 0 : 1;
         if (a === 'flipEnd') x.end = -(x.end || 1);
         if (a === 'flipSpan') x.span = x.span === 0 ? 1 : 0;
       });
@@ -869,13 +912,21 @@
       if (res.ok) { store.note('mirror'); store.apply(res); } else store.hint(res.t, false);
     }
     function start(kind) {
-      replace(kind === 'empty' ? D.newDesign() : D.template(RB.DEFAULTS, kind === 'frame'));
+      replace(kind === 'empty' ? D.newDesign() : kind === 'wired' ? D.wired(RB.DEFAULTS, T) : D.template(RB.DEFAULTS, kind === 'frame'));
+      if (kind === 'wired') { st.tab = 'wiring'; store.wire.view = 'join'; store.wire.sel = store.wire.cur = null; render(); wiringView(); }
+    }
+    store.shortName = function (p) { var k = kindOf(p), q = PALETTE.filter(function (x) { return x[1] === k; })[0]; return p.name || (q ? T(q[2]) : ''); };
+    /* turn the view to the plate that carries the electronics */
+    function wiringView() {
+      var n = {}, best = null;
+      store.d.parts.forEach(function (p) { if (p.type === 'elec') { n[p.on.id] = (n[p.on.id] || 0) + 1; if (!best || n[p.on.id] > n[best]) best = p.on.id; } });
+      if (best && view) view.facePart(best);
     }
     bar.addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b) return;
       if (b.id === 'rf-undo') undo(); else if (b.id === 'rf-redo') redo();
-      else if (b.getAttribute('data-tab')) { var tb = b.getAttribute('data-tab'); st.tab = st.tab === tb ? null : tb; renderBar(); renderPanel(); }
+      else if (b.getAttribute('data-tab')) { var tb = b.getAttribute('data-tab'); st.tab = st.tab === tb ? null : tb; if (tb === 'wiring' || store.wire.on) { render(); if (st.tab === 'wiring') wiringView(); } else { renderBar(); renderPanel(); } }
       else if (b.id === 'rf-run') { store.run = !store.run; render(); }
       else if (b.id === 'rf-drive') setDrive(!store.drive);
       else if (b.id === 'rf-bed') { store.bed = !store.bed; render(); }
@@ -921,7 +972,8 @@
       if ((v = b.getAttribute('data-look'))) { store.note('look'); if (view) view.look(v); }
       else if ((v = b.getAttribute('data-cam'))) { if (v === 'keys') showKeys(keysEl.hidden); else if (view) { if (v === 'home') { store.note('home'); view.setView('iso'); } else view.zoom(v === 'in' ? 0.8 : 1.25); } }
       else if (b.id === 'rf-keys-close') showKeys(false);
-      else if (b.id === 'rf-drawer-close') { st.tab = null; renderBar(); renderPanel(); }
+      else if (b.id === 'rf-drawer-close') { st.tab = null; if (store.wire.on) render(); else { renderBar(); renderPanel(); } }
+      else if (store.wire.on && drawer.contains(b) && wirePanel.click(b)) { /* handled in robot-wire.js */ }
       else if ((v = b.getAttribute('data-ax'))) { st.opts.profile.ax = v; renderPanel(); }
       else if ((v = b.getAttribute('data-pick'))) pick(v);
       else if ((v = b.getAttribute('data-rot'))) store.rotate(+v, e.shiftKey ? -1 : 1);
@@ -993,7 +1045,7 @@
       }
       else if (mod && c === 'KeyV') { if (st.clip && !store.tool) { e.preventDefault(); pastePart(); } }
       else if (mod || e.altKey) return;
-      else if (c === 'Escape') { if (!keysEl.hidden) showKeys(false); else if (store.picking) { store.picking = null; store.hint(null); } else if (store.drive) setDrive(false); else if (store.tool) setTool(null); else if (store.sel) store.select(null); }
+      else if (c === 'Escape') { if (!keysEl.hidden) showKeys(false); else if (store.wire.from) wirePanel.cancel(); else if (store.picking) { store.picking = null; store.hint(null); } else if (store.drive) setDrive(false); else if (store.tool) setTool(null); else if (store.sel) store.select(null); }
       else if ((c === 'Delete' || c === 'Backspace') && store.sel) { e.preventDefault(); act(st.confirmDel ? 'delAll' : 'del'); }
       else if (c === 'KeyR' && store.tool && store.tool.type === 'profile') { var o = st.opts.profile; o.ax = { x: 'z', z: 'y', y: 'x' }[o.ax]; renderPanel(); }
       else if (c === 'KeyR' && !store.tool && store.sel) { var sg = store.A.G[store.sel]; if (sg && !sg.bad) store.rotate(D.SLOT[sg.type] ? sg.a : 1, e.shiftKey ? -1 : 1); }
