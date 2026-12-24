@@ -134,3 +134,59 @@
   .rf-wiring > .rf-hint:not(.ok):not(.bad) { display: none; }
   .rf-wiring > .rf-hint { bottom: auto !important; top: 56px; }
 }
+
+/* ---------- building it for real: assembly steps, real sizes, the drilling template, tests and the program ---------- */
+.rb-lines { margin: 4px 0 8px; padding-inline-start: 18px; line-height: 1.5; }
+.rb-lines li { margin-bottom: 3px; }
+.rb-no { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--line-strong, rgba(127, 127, 127, .6)); margin-inline-end: 9px; flex: none; align-self: center; box-sizing: border-box; }
+.rb-bad { font-style: normal; color: #c62f37; font-weight: 700; margin-inline-end: 6px; width: 12px; }
+.rb-all { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: .9rem; cursor: pointer; }
+.rb-all input { width: 18px; height: 18px; accent-color: var(--accent); }
+.rb-tag { display: inline-block; padding: 0 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); font-size: .74rem; white-space: nowrap; }
+.rb-size { padding: 0 12px; margin-block: 6px; }
+.rb-size summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 10px 0; cursor: pointer; list-style: none; }
+.rb-size summary::-webkit-details-marker { display: none; }
+.rb-size summary::before { content: '▸'; color: var(--muted); }
+[dir='rtl'] .rb-size summary::before { content: '◂'; }
+.rb-size[open] summary::before { content: '▾'; }
+.rb-size summary small { margin-inline-start: auto; font-size: .78rem; }
+.rb-size[open] { padding-bottom: 10px; }
+.rb-got { color: #1f8a4c; font-weight: 700; }
+.rb-est { color: #b36200; }
+.rb-q { font-style: normal; color: #b36200; font-weight: 700; }
+.rb-svg { background: #fff; border-radius: 8px; padding: 8px; }
+.rb-svg svg { display: block; width: 100%; height: auto; }
+.rb-svg svg * { vector-effect: non-scaling-stroke; stroke-width: 1px; }
+.rb-svg text { font-size: 17px; stroke: none; }
+.rb-svg .dia { display: none; }
+.rb-drill { padding: 12px; margin-block: 8px; }
+.rb-legend { columns: 2; column-gap: 18px; padding-inline-start: 22px; margin: 10px 0 0; font-size: .84rem; line-height: 1.5; }
+.rb-want { background: rgba(31, 138, 76, .13); }
+.rb-test { border-inline-start: 4px solid #1f8a4c; }
+.rb-test.bad { border-inline-start-color: #c62f37; }
+.rb-test h3 span { font-weight: 400; }
+.rw .chip.rb-go { background: #1f8a4c; color: #fff; border-color: #1f8a4c; }
+.rb-code { max-height: 420px; overflow: auto; margin: 10px 0; padding: 12px 14px; border-radius: 10px; background: #14181c; color: #e6ebef; font: .78rem/1.55 ui-monospace, Menlo, Consolas, monospace; text-align: left; white-space: pre; tab-size: 4; }
+.rb-code code { background: none; color: inherit; padding: 0; font: inherit; }
+.rb-code i { font-style: normal; color: #8fb996; }
+
+/* on paper */
+.rb-paper { background: #e9edf0; color: #111; }
+.rb-page { width: 210mm; height: 296mm; box-sizing: border-box; margin: 0 auto 8mm; padding: 9mm 15mm; background: #fff; overflow: hidden; break-after: page; }
+.rb-page.land { width: 297mm; height: 209mm; padding: 6mm 23mm; }
+.rb-page header { min-height: 15mm; font-size: 9pt; line-height: 1.35; }
+.rb-page.land header { min-height: 11mm; }
+.rb-page svg { display: block; }
+.rb-ruler { display: inline-block !important; vertical-align: middle; }
+.rb-labels { display: grid; grid-template-columns: 1fr 1fr; width: 190mm; margin: 0 auto; padding: 10mm 0; background: #fff; }
+.rb-label { display: flex; align-items: center; gap: 2.5mm; height: 13mm; padding: 1mm 3mm; box-sizing: border-box; border: .2mm dashed #9aa4ad; break-inside: avoid; overflow: hidden; }
+.rb-label i { width: 3.5mm; height: 3.5mm; border-radius: 50%; border: .2mm solid #555; flex: none; }
+.rb-label b { font-size: 15pt; min-width: 9mm; text-align: center; }
+.rb-label span { display: grid; font-size: 8.5pt; line-height: 1.25; }
+.rb-label small { color: #444; font-size: 7.5pt; }
+@media print {
+  .rb-paper { background: #fff !important; }
+  .rb-page { margin: 0; }
+  .rb-page:last-child { break-after: auto; }
+  .rb-label i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

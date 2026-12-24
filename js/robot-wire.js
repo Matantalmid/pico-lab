@@ -159,7 +159,7 @@
 
   /* ================= the "Wiring" tab ================= */
   var L = {
-    views: { join: B('חיבורים', 'Connect'), power: B('הפעלה', 'Switch on'), build: B('הרכבה', 'Assemble') },
+    views: { join: B('חיבורים', 'Connect'), build: B('שלב אחרי שלב', 'Step by step'), power: B('הפעלה', 'Switch on'), code: B('תוכנית', 'Program') },
     intro: B('כאן מחברים את האלקטרוניקה כמו במציאות: לכל רכיב יש את ההדקים האמיתיים שלו, וכל כבל מקבל עובי, צבע, אורך וסוג קצה.', 'Here the electronics are wired as in reality: every part has its real terminals, and every wire gets a size, a colour, a length and the right end.'),
     how: B('הניחו פלטה ועליה רכיבים מהקבוצה "אלקטרוניקה" בארגז. אחר כך לחצו על הדק אחד ועל הדק שני, ונוצר כבל. לחיצה על פרופיל או על פלטה באמצע הדרך מוסיפה קליפס שהכבל עובר דרכו.', 'Put a plate on the frame, and parts from the "Electronics" group on it. Then click one terminal and another, and a wire is made. A click on a profile or a plate on the way adds a clip the wire runs through.'),
     load: B('טענו את הרובוט המחווט לדוגמה', 'Load the wired example robot'), loadNote: B('הטעינה מחליפה את מה שעל הבמה. "בטלו" מחזיר אותו.', 'Loading replaces what is on the stage. "Undo" brings it back.'),
@@ -167,15 +167,27 @@
     terms: B('ההדקים של הרכיב', 'The terminals of this part'), wiresOf: B('הכבלים', 'The wires'), noWires: B('עדיין אין כבלים.', 'No wires yet.'),
     wire: B('כבל', 'Wire'), size: B('עובי', 'Size'), colour: B('צבע', 'Colour'), cut: B('לחתוך', 'Cut'), cm: B('ס"מ', 'cm'), del: B('מחקו כבל', 'Delete wire'), unclip: B('הסירו קליפסים', 'Remove clips'), show: B('הציגו', 'Show'), end: B('קצה', 'End'),
     checks: B('בדיקת החיווט', 'Wiring check'), good: B('החיווט שלם ואין בו טעויות.', 'The wiring is complete, with no mistakes.'), errs: B('טעויות', 'mistakes'), todo: B('עוד לא מחובר', 'not connected yet'), know: B('חשוב לדעת לפני שבונים', 'Know before building'), more: B('ועוד', 'and'), moreT: B('נוספים', 'more'),
-    sw: { breaker: B('מפסק ראשי', 'Main breaker'), estop: B('לחצן חירום', 'Emergency stop'), go: B('שלט', 'Remote') }, on: B('מופעל', 'On'), off: B('כבוי', 'Off'), pressed: B('לחוץ', 'Pressed'), free: B('משוחרר', 'Released'), fwd: B('קדימה', 'Forward'), stop: B('עצור', 'Stop'), back: B('אחורה', 'Back'),
+    sw: { breaker: B('מפסק ראשי', 'Main breaker'), estop: B('לחצן חירום', 'Emergency stop'), go: B('שלט', 'Remote'), psu: B('ספק', 'Supply'), start: B('לחצן התנעה', 'Start button') }, press: B('לחצו', 'Press'), on: B('מופעל', 'On'), off: B('כבוי', 'Off'), pressed: B('לחוץ', 'Pressed'), free: B('משוחרר', 'Released'), fwd: B('קדימה', 'Forward'), stop: B('עצור', 'Stop'), back: B('אחורה', 'Back'),
     colors: B('אדום: 24V. כתום: 5V. כחול: מינוס. חוט אות נשאר בצבע שלו.', 'Red: 24 V. Orange: 5 V. Blue: minus. A signal wire keeps its own colour.'),
-    st: { pico: B('Pico', 'Pico'), rx: B('מקלט', 'Receiver'), con: B('ממסר', 'Contactor'), up: B('יש מתח', 'Powered'), down: B('אין מתח', 'No power'), closed: B('סגור, המנועים מקבלים מתח', 'Closed: the motors have power'), open: B('פתוח, המנועים מנותקים', 'Open: the motors are cut off'), f: B('מסתובב קדימה', 'Turning forward'), b: B('מסתובב אחורה', 'Turning back'), s: B('עומד', 'Standing') },
+    st: { pico: B('Pico', 'Pico'), rx: B('מקלט', 'Receiver'), con: B('ממסר', 'Contactor'), rel: B('ממסר עזר', 'Helper relay'), held: B('מחזיק', 'Holding'), drop: B('למטה, מחכה להתנעה', 'Down, waiting for start'), up: B('יש מתח', 'Powered'), down: B('אין מתח', 'No power'), closed: B('סגור, המנועים מקבלים מתח', 'Closed: the motors have power'), open: B('פתוח, המנועים מנותקים', 'Open: the motors are cut off'), f: B('מסתובב קדימה', 'Turning forward'), b: B('מסתובב אחורה', 'Turning back'), s: B('עומד', 'Standing') },
     bad: B('אל תפעילו כך במציאות: יש טעות ששורפת רכיבים. ראו "חיבורים".', 'Do not switch this on in reality: there is a mistake that burns parts. See "Connect".'),
     jump: B('המנועים התחילו להסתובב ברגע שחזר המתח, כי הסטיק לא היה באמצע. במציאות זה מסוכן: מחזירים את הסטיק לאמצע לפני שמשחררים את הלחצן או מרימים את המפסק.', 'The motors started the moment power came back, because the stick was not in the middle. In reality this is dangerous: put the stick in the middle before releasing the button or raising the breaker.'),
+    held: B('הבקר לא מפעיל את המנועים, כי הסטיק לא היה באמצע כשחזר המתח. החזירו אותו ל"עצור" ואז נסעו.', 'The driver does not run the motors, because the stick was not in the middle when power came back. Put it on "Stop" first, then drive.'),
     spinT: B('שני הצדדים מסתובבים בכיוונים הפוכים, ולכן הרובוט יסתובב במקום. החליפו בין שני החוטים של אחד המנועים.', 'The two sides turn opposite ways, so the robot would spin on the spot. Swap the two leads of one motor.'),
     dirNote: B('איזה כיוון הוא "קדימה" בודקים במציאות כשהגלגלים באוויר. אם שני הצדדים נוסעים אחורה, הופכים את הכיוון בתוכנית.', 'Which way is "forward" is tested in reality, with the wheels off the ground. If both sides run back, reverse it in the program.'),
-    before: B('לפני שמתחילים', 'Before you start'), beforeL: [B('המצבר מנותק: מחבר ה-XT90 פתוח, והכבלים שלו מתחברים אחרונים.', 'The battery is disconnected: the XT90 is open, and its cables go on last.'), B('המפסק הראשי למטה, לחצן החירום לחוץ, וכל הנתיכים מחוץ לבתים שלהם.', 'The main breaker is down, the emergency stop is pressed, and all the fuses are out of their holders.'), B('סמנו כל כבל בשני הקצוות במספר שלו.', 'Mark every wire at both ends with its number.')],
+    before: B('לפני שמתחילים', 'Before you start'), beforeL: [B('מקור הכוח מנותק: מחבר ה-XT90 פתוח, והכבלים שלו מתחברים אחרונים.', 'The power source is disconnected: the XT90 is open, and its cables go on last.'), B('המפסק הראשי למטה, לחצן החירום לחוץ, וכל הנתיכים מחוץ לבתים שלהם.', 'The main breaker is down, the emergency stop is pressed, and all the fuses are out of their holders.'), B('סמנו כל כבל בשני הקצוות במספר שלו.', 'Mark every wire at both ends with its number.')],
     ready: B('הכול מוכן, לכבל הראשון', 'All ready, first wire'), step: B('כבל', 'Wire'), of: B('מתוך', 'of'), done: B('חיברתי, לכבל הבא', 'Connected, next wire'), prev: B('הקודם', 'Previous'), next: B('דלגו', 'Skip'), undone: B('סמנו כלא מחובר', 'Mark as not connected'), cutTo: B('חתכו', 'Cut'), endA: B('קצה א', 'End A'), endB: B('קצה ב', 'End B'), to: B('אל', 'to'),
+    test: B('בדיקה', 'Test'), testOf: B('לפני שממשיכים לשלב הבא', 'Before going on to the next stage'), p1: B('חוד אדום', 'Red probe'), p2: B('חוד שחור', 'Black probe'), what: B('מה עושים', 'What to do'), expect: B('מה צריך לצאת', 'What should come out'),
+    pass: B('יצא כמו שצריך', 'As expected'), fail: B('יצא אחרת', 'Something else'), again: B('תיקנתי, עכשיו תקין', 'Fixed, it is right now'), later: B('דלגו לעת עתה', 'Skip for now'), fixIt: B('מה לבדוק', 'What to check'), liveH: B('הדלקה ראשונה, בדיקה אחרי בדיקה', 'First switch-on, test after test'), testsH: B('בדיקות', 'Tests'),
+    goLive: B('להדלקה הראשונה', 'To the first switch-on'),
+    allPass: B('כל הבדיקות עברו. אפשר לעבור לתוכנית 3 ולנסות נסיעה.', 'Every test passed. Go on to program 3 and try driving.'),
+    label: B('הדפיסו מדבקות לכבלים', 'Print labels for the wires'), labelT: B('לכל כבל שתי מדבקות, אחת לכל קצה. מדפיסים על נייר מדבקות, או על נייר רגיל עם סלוטייפ.', 'Two labels for each wire, one for each end. Print on label paper, or on plain paper with clear tape.'),
+    progT: B('מעתיקים לתוכנה Thonny, שומרים ב-Pico בשם main.py ומריצים. מתחילים בתוכנית 1.', 'Copy it into Thonny, save it on the Pico as main.py and run. Start with program 1.'),
+    prog: [B('1. בדיקת השלט', '1. Test the remote'), B('2. מנוע אחד, לאט', '2. One motor, slowly'), B('3. נסיעה', '3. Drive')],
+    progD: [B('מדפיסה את מצב הסטיקים והמתג. שום מנוע לא זז, ואפשר להריץ אותה כשה-Pico מחובר רק ל-USB ולמקלט.', 'Prints the sticks and the switch. No motor moves.'), B('עד 20% מהמהירות, רק כשהמתג חמוש והסטיק התחיל מהאמצע. הגלגלים באוויר.', 'Up to 20% of the speed, only with the switch armed and the stick starting in the middle. Wheels in the air.'), B('סטיק ימין: קדימה, אחורה, ימינה ושמאלה. מתחילים ב-40% מהמהירות.', 'Right stick: forward, back, right and left. Starts at 40% of the speed.')],
+    copy: B('העתקה', 'Copy'), copied: B('הועתק', 'Copied'), dl: B('הורדת main.py', 'Download main.py'), noProg: B('אפשר לכתוב תוכנית אחרי שהחיווט הבא קיים:', 'The program can be written once these are wired:'),
+    remoteH: B('בשלט', 'On the remote'), remoteL: [B('ערוץ 5 מוגדר למתג, למשל SwA. למעלה: כבוי. למטה: חמוש.', 'Channel 5 is set to a switch, such as SwA. Up: off. Down: armed.'), B('ב-Failsafe, ערוץ 5 במצב כבוי. כך כיבוי השלט עוצר את הרובוט.', 'In the failsafe menu channel 5 is off, so switching the remote off stops the robot.'), B('סטיק ימין הוא הנהיגה. הוא חוזר לאמצע לבד, וזה מה שעוצר כשעוזבים.', 'The right stick drives. It springs back to the middle, and that is what stops the robot when you let go.')],
+    usb: B('מחברים USB רק כשהממיר מנותק מ-VSYS (פין 39), או כשיש שם דיודת שוטקי.', 'Connect USB only with the converter off VSYS (pin 39), or with a Schottky diode there.'),
     fin: B('כל הכבלים מחוברים', 'All the wires are connected'), finL: [B('עברו שוב על כל כבל מול הרשימה, ומשכו בעדינות כל חיבור.', 'Go over every wire against the list, and pull each joint gently.'), B('במולטימטר, במצב התנגדות: בין הפלוס למינוס של צד הרובוט ב-XT90 אין קצר.', 'With a multimeter on resistance: no short between plus and minus on the robot side of the XT90.'), B('הרימו את הרובוט כך שהגלגלים באוויר.', 'Raise the robot so the wheels are off the ground.'), B('הכניסו את הנתיכים, חברו את ה-XT90, הרימו את המפסק ובדקו 5V ביציאת הממיר לפני שמשחררים את לחצן החירום.', 'Put the fuses in, join the XT90, raise the breaker, and check for 5 V at the converter before releasing the emergency stop.'), B('סטיק באמצע, משחררים את לחצן החירום, ובודקים שלחיצה עליו עוצרת את המנועים.', 'With the stick in the middle, release the emergency stop, and check that pressing it stops the motors.'), B('תוך כדי נסיעה, כשהגלגלים באוויר, כבו את השלט. המנועים צריכים להיעצר.', 'While driving with the wheels in the air, switch the remote off. The motors must stop.'), B('זכרו שאין לרובוט בלם. במדרון הוא עלול להתגלגל גם אחרי עצירה.', 'Remember that the robot has no brake. On a slope it may roll even after a stop.')],
     qual: B('לפני הפעלה ראשונה, בקשו ממי שמוסמך לחשמל לבדוק את החיווט.', 'Before the first switch-on, have someone qualified in electrics check the wiring.'),
     reset: B('התחילו מהתחלה', 'Start over'), notReady: B('יש עדיין טעויות או חיבורים חסרים. סיימו אותם ב"חיבורים" לפני שבונים.', 'There are still mistakes or missing connections. Finish them in "Connect" before building.'),
@@ -187,6 +199,7 @@
 
   P.robotWirePanel = function (store, h) {
     var T = P.t, esc = P.esc, W = store.wire;
+    W.later = {}; W.gate = true; W.go = false; W.prog = 1;            // tests put off for now, whether a test may stand before the next wire, and the program on show
     function btn(attr, label, cls) { return '<button type="button" class="' + (cls || 'btn ghost small') + '" ' + attr + '>' + label + '</button>'; }
     function part(id) { return store.d.parts.filter(function (p) { return p.id === id; })[0]; }
     function wireNo(id) { return (store.d.wires || []).map(function (w) { return w.id; }).indexOf(id) + 1; }
@@ -235,17 +248,19 @@
       return html;
     }
     function powerHtml() {
-      var s = W.sw, r = E.power(store.d, s), con = Object.keys(r.coils || {}).some(function (k) { return r.coils[k]; }), ms = Object.keys(r.motors);
+      var s = W.sw, r = E.power(store.d, s), kinds = {}; store.d.parts.forEach(function (p) { kinds[E.kindOf(p)] = p; }); s.coils = r.coils;
+      var con = !!kinds.contactor && !!(r.coils || {})[kinds.contactor.id], ms = Object.keys(r.motors);
       function row(label, on, text) { return '<li class="ck ' + (on ? 'ok' : 'todo') + '"><span class="ck-dot"></span><span><b>' + label + '</b>: ' + text + '</span></li>'; }
       /* which way each side really moves: the motor on the left looks the other way */
       var way = ms.map(function (id) { var g = store.A.G[id]; return r.motors[id] * (g.out || 1); }), split = way.filter(Boolean).some(function (x) { return x !== way.filter(Boolean)[0]; });
-      var hasCon = store.d.parts.some(function (p) { return E.kindOf(p) === 'contactor'; });
+      var hasCon = !!kinds.contactor;
       return (r.bad ? '<p class="callout">' + T(L.bad) + '</p>' : '') +
-        '<div class="rw-sw"><div class="rf-f"><span>' + T(L.sw.breaker) + '</span><span class="chips" style="margin:0">' + btn('data-wsw="breaker|0"', T(L.off), 'chip' + (!s.breaker ? ' on' : '')) + btn('data-wsw="breaker|1"', T(L.on), 'chip' + (s.breaker ? ' on' : '')) + '</span></div>' +
+        '<div class="rw-sw"><div class="rf-f"><span>' + T(!kinds.breaker && kinds.psu ? L.sw.psu : L.sw.breaker) + '</span><span class="chips" style="margin:0">' + btn('data-wsw="breaker|0"', T(L.off), 'chip' + (!s.breaker ? ' on' : '')) + btn('data-wsw="breaker|1"', T(L.on), 'chip' + (s.breaker ? ' on' : '')) + '</span></div>' +
         '<div class="rf-f"><span>' + T(L.sw.estop) + '</span><span class="chips" style="margin:0">' + btn('data-wsw="estop|1"', T(L.pressed), 'chip' + (s.estop ? ' on rw-red' : '')) + btn('data-wsw="estop|0"', T(L.free), 'chip' + (!s.estop ? ' on' : '')) + '</span></div>' +
+        (kinds.start ? '<div class="rf-f"><span>' + T(L.sw.start) + '</span><span class="chips" style="margin:0">' + btn('data-wsw="start|1"', T(L.press), 'chip rb-go') + '</span></div>' : '') +
         '<div class="rf-f"><span>' + T(L.sw.go) + '</span><span class="chips" style="margin:0">' + [['-1', L.back], ['0', L.stop], ['1', L.fwd]].map(function (q) { return btn('data-wsw="go|' + q[0] + '"', T(q[1]), 'chip' + (String(s.go) === q[0] ? ' on' : '')); }).join('') + '</span></div></div>' +
-        '<div class="card"><ul class="checks">' + row(T(L.st.pico), r.pico, T(r.pico ? L.st.up : L.st.down)) + row(T(L.st.rx), r.rx, T(r.rx ? L.st.up : L.st.down)) + (hasCon ? row(T(L.st.con), con, T(con ? L.st.closed : L.st.open)) : '') +
-        ms.map(function (id, i) { return row(esc(T(E.nameOf(store.d, part(id)))), !!way[i], T(way[i] > 0 ? L.st.f : way[i] < 0 ? L.st.b : L.st.s)); }).join('') + '</ul></div>' + (W.jump && way.some(Boolean) ? '<p class="callout">' + T(L.jump) + '</p>' : '') + (split ? '<p class="callout">' + T(L.spinT) + '</p>' : '') +
+        '<div class="card"><ul class="checks">' + row(T(L.st.pico), r.pico, T(r.pico ? L.st.up : L.st.down)) + row(T(L.st.rx), r.rx, T(r.rx ? L.st.up : L.st.down)) + (hasCon ? row(T(L.st.con), con, T(con ? L.st.closed : L.st.open)) : '') + (kinds.relay ? row(T(L.st.rel), !!(r.coils || {})[kinds.relay.id], T((r.coils || {})[kinds.relay.id] ? L.st.held : L.st.drop)) : '') +
+        ms.map(function (id, i) { return row(esc(T(E.nameOf(store.d, part(id)))), !!way[i], T(way[i] > 0 ? L.st.f : way[i] < 0 ? L.st.b : L.st.s)); }).join('') + '</ul></div>' + (W.jump && way.some(Boolean) ? '<p class="callout">' + T(L.jump) + '</p>' : W.jump ? '<p class="rw-note">' + T(L.held) + '</p>' : '') + (split ? '<p class="callout">' + T(L.spinT) + '</p>' : '') +
         '<p class="muted">' + T(L.colors) + '</p><p class="muted">' + T(L.dirNote) + '</p>';
     }
     function buildHtml() {
@@ -254,9 +269,28 @@
       var i = -1; st.forEach(function (s, q) { if (s.w.id === W.cur) i = q; });
       if (i < 0 && done < n) { st.some(function (s, q) { if (!s.w.ok) { i = q; return true; } return false; }); W.cur = st[i].w.id; }
       var bar = '<div class="rf-tour-bar"><i style="width:' + Math.round(done / n * 100) + '%"></i></div>', html = (open ? '<p class="callout">' + T(L.notReady) + '</p>' : '') + '<p><b class="ltr">' + done + '</b> ' + T(L.of) + ' <b class="ltr">' + n + '</b></p>' + bar;
+      var ts = P.robotCode.tests(store.d), res = store.d.tests || {}, stages = {};
+      st.forEach(function (s) { stages[s.stage] = (stages[s.stage] || 0) + (s.w.ok ? 0 : 1); });
+      /* the tests of a stage come up as soon as all its wires, and those of the stages before it, are in */
+      var due = ts.filter(function (t) { return !t.live && res[t.key] !== 1 && !W.later[t.key] && !Object.keys(stages).some(function (k) { return +k <= t.stage && stages[k]; }); })[0];
+      if (!open && !due && done === n && W.go) due = ts.filter(function (t) { return t.live && res[t.key] !== 1 && !W.later[t.key]; })[0];
+      function testCard(t) {
+        var bad = res[t.key] === -1;
+        return '<div class="card rw-step rb-test' + (bad ? ' bad' : '') + '"><small class="muted">' + T(t.live ? L.liveH : L.testOf) + '</small><h3>' + T(L.test) + ': <span>' + esc(T(P.robotCode.MODE[t.mode])) + '</span></h3>' +
+          (t.mode === 'look' ? '<div class="rw-end"><small>' + T(L.what) + '</small><b>' + esc(T(t.a)) + '</b><span>' + esc(T(t.b)) + '</span></div>' : '<div class="rw-end"><small>' + T(L.p1) + '</small><b>' + esc(T(t.a)) + '</b></div><div class="rw-end"><small>' + T(L.p2) + '</small><b>' + esc(T(t.b)) + '</b></div>') +
+          '<div class="rw-end rb-want"><small>' + T(L.expect) + '</small><b>' + esc(T(t.want)) + '</b></div>' + (bad ? '<p class="callout"><b>' + T(L.fixIt) + ':</b> ' + esc(T(t.bad)) + '</p>' : '') +
+          '<div class="rf-acts">' + btn('data-wtest="' + t.key + '|1"', '✔ ' + T(bad ? L.again : L.pass), 'btn small') + (bad ? '' : btn('data-wtest="' + t.key + '|-1"', T(L.fail))) + btn('data-wtest="' + t.key + '|0"', T(L.later)) + '</div></div>';
+      }
+      function testList() { return '<h3>' + T(L.testsH) + ' (' + ts.filter(function (t) { return res[t.key] === 1; }).length + '/' + ts.length + ')</h3><ul class="rw-list">' + ts.map(function (t) { return '<li><button type="button" data-wtest="' + t.key + '|2">' + (res[t.key] === 1 ? '<i class="rw-ok">✔</i>' : res[t.key] === -1 ? '<i class="rb-bad">✘</i>' : '<i class="rb-no"></i>') + '<span>' + esc(T(t.a)) + (T(t.b) ? ' ⇄ ' + esc(T(t.b)) : '') + '</span></button></li>'; }).join('') + '</ul>'; }
+      var tools = '<div class="rf-acts">' + btn('data-wact="labels"', T(L.label)) + '</div><p class="muted" style="font-size:.85rem">' + T(L.labelT) + '</p>';
+      if (due) due = testCard(due);
       function ul(a) { return '<ol class="rf-tips">' + a.map(function (x) { return '<li>' + esc(T(x)) + '</li>'; }).join('') + '</ol>'; }
-      if (!done && !W.ready) return html + '<div class="card"><b>' + T(L.before) + '</b>' + ul(L.beforeL) + '</div><div class="rf-acts">' + btn('data-wact="ready"', T(L.ready), 'btn') + '</div>';
-      if (done === n && i < 0) return html + '<div class="card"><b>' + T(L.fin) + '</b>' + ul(L.finL) + '<p><b>' + T(L.qual) + '</b></p></div>' + btn('data-wact="reset"', T(L.reset));
+      if (!done && !W.ready) return html + '<div class="card"><b>' + T(L.before) + '</b>' + ul(L.beforeL) + '</div><div class="rf-acts">' + btn('data-wact="ready"', T(L.ready), 'btn') + '</div>' + tools;
+      if (due && (i < 0 || W.gate)) return html + due + testList() + tools;
+      var passed = ts.length && ts.every(function (t) { return res[t.key] === 1; });
+      /* the wires are in: what to do before power, then the live tests one by one, then driving */
+      if (done === n && i < 0) return html + (passed ? '<p class="expect">' + T(L.allPass) + '</p><div class="rf-acts">' + btn('data-wview="code"', T(L.views.code), 'btn small') + '</div><p class="rw-note">' + T(L.finL[L.finL.length - 1]) + '</p>'
+        : '<div class="card"><b>' + T(L.fin) + '</b>' + ul(ts.length ? [L.finL[0], L.finL[2]] : L.finL) + '<p><b>' + T(L.qual) + '</b></p>' + (ts.length ? '<div class="rf-acts">' + btn('data-wact="golive"', T(L.goLive), 'btn small') + '</div>' : '') + '</div>') + testList() + tools + btn('data-wact="reset"', T(L.reset));
       var s = st[i], w = s.w;
       html += '<div class="card rw-step"><small class="muted">' + esc(T(E.STAGES[s.stage])) + '</small><h3>' + sw(w.c) + T(L.step) + ' ' + s.no + '</h3><p class="rw-cut">' + T(L.cutTo) + ' <b class="ltr">' + s.len + '</b> ' + T(L.cm) + ', <span class="ltr">' + E.GAUGES[w.g].name + '</span>, ' + T(E.COLORS[w.c].name) + '</p>' +
         [[L.endA, s.a], [L.endB, s.b]].map(function (q) { return '<div class="rw-end"><small>' + T(q[0]) + '</small><b>' + esc(T(q[1].name)) + '</b><span>' + esc(q[1].fit ? T(q[1].fit) : '') + '</span></div>'; }).join('') +
@@ -264,13 +298,27 @@
         '<div class="rf-acts">' + (w.ok ? btn('data-wact="undone"', T(L.undone)) : btn('data-wact="done"', '✔ ' + T(L.done), 'btn small')) + btn('data-wact="prev"', T(L.prev)) + btn('data-wact="next"', T(L.next)) + '</div></div>';
       var lastS = -1;
       html += '<ul class="rw-list">' + st.map(function (x) { var hd = x.stage !== lastS ? '<li class="rw-h">' + esc(T(E.STAGES[x.stage])) + '</li>' : ''; lastS = x.stage; return hd + '<li><button type="button" data-wstep="' + x.w.id + '"' + (x.w.id === W.cur ? ' class="on"' : '') + '>' + (x.w.ok ? '<i class="rw-ok">✔</i>' : sw(x.w.c)) + '<b>' + x.no + '</b> <span>' + esc(T(x.a.name)) + ' ⇄ ' + esc(T(x.b.name)) + '</span></button></li>'; }).join('') + '</ul>';
-      return html;
+      return html + (done ? testList() : '') + tools;
+    }
+    function codeHtml() {
+      var r = P.robotCode.program(store.d, store.A, W.prog, T), html = '<div class="chips rw-views">' + L.prog.map(function (x, i) { return btn('data-wprog="' + (i + 1) + '"', T(x), 'chip' + (W.prog === i + 1 ? ' on' : '')); }).join('') + '</div>';
+      if (!r.text) return html + '<p class="callout">' + T(L.noProg) + '</p><ul class="rb-lines">' + r.missing.map(function (m) { return '<li>' + esc(T(m)) + '</li>'; }).join('') + '</ul>';
+      return html + '<p>' + T(L.progD[W.prog - 1]) + '</p><div class="rf-acts">' + btn('data-wact="copy"', T(L.copy), 'btn small') + btn('data-wact="py"', T(L.dl)) + '</div><pre class="rb-code" dir="ltr" id="rb-code"><code>' + r.text.split('\n').map(function (l) { return /#/.test(l) ? esc(l.slice(0, l.indexOf('#'))) + '<i dir="auto">' + esc(l.slice(l.indexOf('#'))) + '</i>' : esc(l); }).join('\n') + '</code></pre>' +
+        '<p class="muted">' + T(L.progT) + '</p><p class="rw-note">' + T(L.usb) + '</p><h3>' + T(L.remoteH) + '</h3><ul class="rb-lines">' + L.remoteL.map(function (x) { return '<li>' + T(x) + '</li>'; }).join('') + '</ul>';
+    }
+    /* two labels for every wire, to cut out */
+    function printLabels() {
+      var ls = P.robotCode.labels(store.d, store.A);
+      h.print('<div class="rb-labels">' + ls.map(function (w) {
+        return [[w.a, w.b], [w.b, w.a]].map(function (q) { return '<div class="rb-label"><i style="background:' + E.COLORS[w.c].hex + '"></i><b>' + w.no + '</b><span><strong>' + esc(T(q[0])) + '</strong><small>' + T(L.to) + ' ' + esc(T(q[1])) + '</small></span></div>'; }).join('');
+      }).join('') + '</div>', 'A4 portrait');
     }
     function html() {
       if (!E.hasElec(store.d)) return '<p>' + T(L.intro) + '</p><p class="muted">' + T(L.how) + '</p><div class="rf-acts">' + btn('data-wact="load"', T(L.load), 'btn') + '</div><p class="muted" style="font-size:.85rem">' + T(L.loadNote) + '</p>' + (store.sel && part(store.sel) && E.kindOf(part(store.sel)) ? joinHtml() : '');
-      return '<div class="chips rw-views">' + Object.keys(L.views).map(function (v) { return btn('data-wview="' + v + '"', T(L.views[v]), 'chip' + (W.view === v ? ' on' : '')); }).join('') + '</div>' + ({ join: joinHtml, power: powerHtml, build: buildHtml })[W.view]();
+      return '<div class="chips rw-views">' + Object.keys(L.views).map(function (v) { return btn('data-wview="' + v + '"', T(L.views[v]), 'chip' + (W.view === v ? ' on' : '')); }).join('') + '</div>' + ({ join: joinHtml, power: powerHtml, build: buildHtml, code: codeHtml })[W.view]();
     }
 
+    function copyOld(t) { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) { /* the text can still be selected by hand */ } a.remove(); }
     /* ---------- what the clicks do ---------- */
     function begin(e) { W.from = e; W.via = []; W.sel = null; h.hint(L.pickB, true); h.render(); }
     function cancel() { W.from = null; W.via = []; h.hint(null); h.render(); }
@@ -286,27 +334,42 @@
     }
     function clip(partId, pt) { var g = store.A.G[partId]; if (!g || !g.c) return; W.via.push({ on: partId, o: [pt[0] - g.c[0], pt[1] - g.c[1], pt[2] - g.c[2]].map(function (v) { return Math.round(v * 100) / 100; }) }); h.render(); }
     function change(fn) { store.edit(function (n) { var w = (n.wires || []).filter(function (x) { return x.id === (W.view === 'build' ? W.cur : W.sel); })[0]; if (w) fn(w, n); }); }
-    function goStep(by) { var st = E.steps(store.d, store.A.G), i = st.map(function (s) { return s.w.id; }).indexOf(W.cur); i = Math.max(0, Math.min(st.length - 1, i + by)); W.cur = st[i] && st[i].w.id; h.render(); h.focusWire(W.cur); }
+    function goStep(by) { var st = E.steps(store.d, store.A.G), i = st.map(function (s) { return s.w.id; }).indexOf(W.cur); i = Math.max(0, Math.min(st.length - 1, i + by)); W.cur = st[i] && st[i].w.id; h.render(); h.card(); h.focusWire(W.cur); }
     function click(b) {
       var v;
-      if ((v = b.getAttribute('data-wview'))) { W.view = v; W.from = null; W.via = []; W.flash = []; h.render(); if (v === 'build' && W.cur && (W.ready || (store.d.wires || []).some(function (w) { return w.ok; }))) h.focusWire(W.cur); else h.plate(); return true; }
+      if ((v = b.getAttribute('data-wview'))) { W.view = v; h.top(); W.from = null; W.via = []; W.flash = []; h.render(); if (v === 'build' && W.cur && (W.ready || (store.d.wires || []).some(function (w) { return w.ok; }))) h.focusWire(W.cur); else h.plate(); return true; }
       if ((v = b.getAttribute('data-wterm'))) { terminal(v.split('|')); return true; }
       if ((v = b.getAttribute('data-wsel'))) { W.sel = W.sel === v ? null : v; store.sel = null; W.flash = []; h.render(); if (W.sel) h.focusWire(W.sel); return true; }
-      if ((v = b.getAttribute('data-wstep'))) { W.cur = v; h.render(); h.focusWire(v); return true; }
+      if ((v = b.getAttribute('data-wprog'))) { W.prog = +v; h.render(); return true; }
+      if ((v = b.getAttribute('data-wtest'))) {
+        var tq = v.split('|'), tk = tq[0], tv = +tq[1], tt = P.robotCode.tests(store.d).filter(function (x) { return x.key === tk; })[0];
+        if (tv === 0) W.later[tk] = 1; else { delete W.later[tk]; store.mark(function (n) { n.tests = n.tests || {}; if (tv === 2) delete n.tests[tk]; else n.tests[tk] = tv; if (!Object.keys(n.tests).length) delete n.tests; }); }
+        if (tv === 2) { W.gate = true; Object.keys(W.later).forEach(function (k) { delete W.later[k]; }); W.cur = null; }
+        h.render(); h.card(); if (tt && tt.ids[0] && tv) h.focusPart(tt.ids[0]); return true;
+      }
+      if ((v = b.getAttribute('data-wstep'))) { W.cur = v; W.gate = false; h.render(); h.focusWire(v); return true; }
       if ((v = b.getAttribute('data-wset'))) { var q = v.split('|'); change(function (w) { w[q[0]] = q[1]; }); return true; }
-      if ((v = b.getAttribute('data-wsw'))) { var z = v.split('|'); W.sw[z[0]] = z[0] === 'go' ? +z[1] : z[1] === '1'; W.jump = z[0] !== 'go' && !!W.sw.go; h.render(); return true; }
+      if ((v = b.getAttribute('data-wsw'))) { var z = v.split('|'); var was = E.power(store.d, W.sw); W.sw.coils = was.coils; W.sw[z[0]] = z[0] === 'go' ? +z[1] : z[1] === '1'; var now = E.power(store.d, W.sw); W.sw.coils = now.coils; delete W.sw.start;
+        if (!W.sw.go) W.sw.hold = false;
+        W.jump = z[0] !== 'go' && !!W.sw.go && Object.keys(now.motors).some(function (m) { return now.motors[m] && !was.motors[m]; });
+        if (W.jump) W.sw.hold = true;
+        h.render(); return true; }
       if ((v = b.getAttribute('data-wchk'))) { var c = store.A.elec[+v]; if (c) { W.flash = c.wires.slice(); W.sel = c.wires.length === 1 ? c.wires[0] : null; if (c.ids.length) store.sel = c.ids[0]; h.render(); if (c.ids.length) h.focusPart(c.ids[0]); else if (c.wires[0]) h.focusWire(c.wires[0]); } return true; }
       if ((v = b.getAttribute('data-wact'))) {
         if (v === 'cancel') cancel();
-        else if (v === 'ready') { W.ready = true; h.render(); h.focusWire(W.cur); }
+        else if (v === 'labels') printLabels();
+        else if (v === 'golive') { W.go = true; W.later = {}; W.cur = null; h.render(); }
+        else if (v === 'py') h.file('main.py', P.robotCode.program(store.d, store.A, W.prog, T).text, 'text/x-python');
+        else if (v === 'copy') { var txt = P.robotCode.program(store.d, store.A, W.prog, T).text, ok = function () { b.textContent = T(L.copied); }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, function () { copyOld(txt); ok(); }); else { copyOld(txt); ok(); } }
+        else if (v === 'ready') { W.ready = true; h.render(); h.card(); h.focusWire(W.cur); }
         else if (v === 'load') h.load();
         else if (v === 'del') { var id = W.sel; W.sel = null; store.edit(function (n) { n.wires = n.wires.filter(function (x) { return x.id !== id; }); }); }
         else if (v === 'unclip') change(function (w) { delete w.via; });
-        else if (v === 'done') { change(function (w) { w.ok = 1; }); var st = E.steps(store.d, store.A.G), i = st.map(function (s) { return s.w.id; }).indexOf(W.cur), nx = st.slice(i + 1).concat(st.slice(0, i)).filter(function (s) { return !s.w.ok; })[0]; W.cur = nx ? nx.w.id : null; h.render(); if (nx) h.focusWire(W.cur); }
+        else if (v === 'done') { change(function (w) { w.ok = 1; }); var st = E.steps(store.d, store.A.G), i = st.map(function (s) { return s.w.id; }).indexOf(W.cur), nx = st.slice(i + 1).concat(st.slice(0, i)).filter(function (s) { return !s.w.ok; })[0]; W.cur = nx ? nx.w.id : null; W.gate = true; h.render(); h.card(); if (nx) h.focusWire(W.cur); }
         else if (v === 'undone') change(function (w) { delete w.ok; });
         else if (v === 'prev') goStep(-1);
         else if (v === 'next') goStep(1);
-        else if (v === 'reset') { store.edit(function (n) { n.wires.forEach(function (w) { delete w.ok; }); }); W.cur = null; W.ready = false; h.render(); h.plate(); }
+        else if (v === 'reset') { store.edit(function (n) { n.wires.forEach(function (w) { delete w.ok; }); delete n.tests; }); W.cur = null; W.ready = W.go = false; W.later = {}; h.render(); h.plate(); }
         return true;
       }
       return false;

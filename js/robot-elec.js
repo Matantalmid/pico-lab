@@ -20,7 +20,8 @@
     lever: { name: B('קצה חשוף של 11 מ"מ, מתחת לידית', '11 mm of bare wire, under the lever'), max: 1 },
     pin: { name: B('מחבר דופונט נקבה', 'Female Dupont connector'), max: 1 },
     splice: { name: B('מחבר לחיצה, עם שרוול מתכווץ', 'Butt splice, with heat-shrink'), max: 1 },
-    lead: { name: B('מחבר לחיצה אל החוט של החלק', 'Butt splice to the part\'s own lead'), max: 1 }
+    lead: { name: B('מחבר לחיצה אל החוט של החלק', 'Butt splice to the part\'s own lead'), max: 1 },
+    grove: { name: B('כבל Grove שמגיע עם הבקר', 'The Grove cable that comes with the driver'), max: 1 }
   };
   /* wire sizes: outside radius of a silicone wire (cm), and what it is for */
   var GAUGES = {
@@ -103,6 +104,22 @@
     fuse: { name: B('בית נתיך עם נתיך 5A', 'Fuse holder with a 5 A fuse'), size: [4.5, 2.0, 1.2], kg: 0.015, extra: true,
       role: B('מגן על החוטים הדקים שיוצאים מקו ה-24V. המפסק הראשי גדול מדי בשבילם.', 'Protects the thin wires that leave the 24 V line. The main breaker is far too large for them.'),
       T: { A: { n: B('כניסה', 'in'), fit: 'lead', w: 'ctl' }, B: { n: B('יציאה', 'out'), fit: 'lead', w: 'ctl' } }, join: [['A', 'B']] },
+    duo: { name: B('בקר מנועים כפול MDDS30', 'MDDS30 dual motor driver'), size: [10.2, 8.1, 4.2], kg: 0.2, extra: true,
+      role: B('בקר אחד לשני המנועים, עד 35V ו-30A לכל מנוע, ולכן הוא מתאים גם למצבר מלא (29.2V). הוא לא מפעיל מנוע בהדלקה אם הפקודה אינה אפס.', 'One driver for both motors, up to 35 V and 30 A for each, so it also suits a full battery (29.2 V). At power-up it does not run a motor unless the command is zero.'),
+      T: { MLA: { n: 'MLA', fit: 'screw', w: 'heavy', p: [-4.1, -4.05, 1.2], d: [0, -1, 0] }, MLB: { n: 'MLB', fit: 'screw', w: 'heavy', p: [-2.9, -4.05, 1.2], d: [0, -1, 0] }, BP: { n: 'B+', fit: 'screw', w: 'heavy', want: '24', p: [-0.7, -4.05, 1.2], d: [0, -1, 0] }, BM: { n: 'B−', fit: 'screw', w: 'heavy', want: '0', p: [0.7, -4.05, 1.2], d: [0, -1, 0] }, MRA: { n: 'MRA', fit: 'screw', w: 'heavy', p: [2.9, -4.05, 1.2], d: [0, -1, 0] }, MRB: { n: 'MRB', fit: 'screw', w: 'heavy', p: [4.1, -4.05, 1.2], d: [0, -1, 0] },
+        AN1: { n: B('AN1 (מהירות שמאל)', 'AN1 (left speed)'), fit: 'grove', w: 'logic', sig: 'pwm', p: [-2.2, 3.6, 1.5], d: [0, 0, 1] }, AN2: { n: B('AN2 (מהירות ימין)', 'AN2 (right speed)'), fit: 'grove', w: 'logic', sig: 'pwm', p: [-1.6, 3.6, 1.5], d: [0, 0, 1] }, IN1: { n: B('IN1 (כיוון שמאל)', 'IN1 (left direction)'), fit: 'grove', w: 'logic', sig: 'dir', p: [0.6, 3.6, 1.5], d: [0, 0, 1] }, IN2: { n: B('IN2 (כיוון ימין)', 'IN2 (right direction)'), fit: 'grove', w: 'logic', sig: 'dir', p: [1.2, 3.6, 1.5], d: [0, 0, 1] }, GND: { n: 'GND', fit: 'grove', w: 'logic', want: '0', p: [2.4, 3.6, 1.5], d: [0, 0, 1] } },
+      join: [['BM', 'GND']] },
+    start: { name: B('לחצן התנעה ירוק 22 מ"מ', 'Green 22 mm start button'), size: [5.0, 5.2, 6.2], kg: 0.06, extra: true,
+      role: B('מגע NO: מחובר רק בזמן הלחיצה. אחרי שמשחררים את לחצן החירום המנועים מקבלים מתח רק כשלוחצים כאן.', 'A NO contact: joined only while pressed. After the emergency stop is released, the motors get power only when this is pressed.'),
+      T: { 13: { n: '13', fit: 'screw', w: 'ctl', p: [-0.8, -2.6, 1.2], d: [0, -1, 0] }, 14: { n: '14', fit: 'screw', w: 'ctl', p: [0.8, -2.6, 1.2], d: [0, -1, 0] } },
+      join: [['13', '14', 'start']] },
+    relay: { name: B('ממסר עזר 24V עם בסיס', '24 V helper relay with a socket'), size: [2.3, 7.4, 6.5], kg: 0.07, extra: true,
+      role: B('זוכר שלחצו על לחצן ההתנעה: המגע שלו ממשיך להזין את הסליל שלו. כשלחצן החירום נלחץ הוא נופל, ונשאר למטה עד ההתנעה הבאה.', 'Remembers that start was pressed: its own contact keeps feeding its coil. When the emergency stop is pressed it drops, and stays down until the next start.'),
+      T: { 12: { n: '12 (NC)', fit: 'screw', w: 'ctl', p: [-0.7, 3.7, 1.2], d: [0, 1, 0] }, 14: { n: '14 (NO)', fit: 'screw', w: 'ctl', p: [0, 3.7, 1.2], d: [0, 1, 0] }, 11: { n: '11 (COM)', fit: 'screw', w: 'ctl', p: [0.7, 3.7, 1.2], d: [0, 1, 0] }, A1: { n: B('A1 (סליל +)', 'A1 (coil +)'), fit: 'screw', w: 'ctl', coil: 1, p: [-0.5, -3.7, 1.2], d: [0, -1, 0] }, A2: { n: B('A2 (סליל −)', 'A2 (coil −)'), fit: 'screw', w: 'ctl', coil: 1, p: [0.5, -3.7, 1.2], d: [0, -1, 0] } },
+      join: [['11', '14', 'coil'], ['11', '12', 'rest']] },
+    psu: { name: B('ספק 24V 5A סגור', 'Enclosed 24 V 5 A supply'), size: [16.5, 6.5, 3.6], kg: 0.6, extra: true,
+      role: B('מקור הכוח של עמדת הניסוי: ספק שולחני סגור, כמו של מחשב נייד, או ספק מעבדה. הוא מגביל את הזרם בעצמו. לא משתמשים בספק שהדקי ה-220V שלו חשופים.', 'The power source of the test stand: an enclosed desktop supply, like a laptop\'s, or a lab supply. It limits the current by itself. Never use a supply with bare mains terminals.'),
+      T: { P: { n: '+', fit: 'screw', w: 'heavy', p: [8.2, 0.7, 1.8], d: [1, 0, 0] }, N: { n: '−', fit: 'screw', w: 'heavy', p: [8.2, -0.7, 1.8], d: [1, 0, 0] } } },
     motor: { name: B('מנוע MY1016Z', 'MY1016Z motor'), T: { MP: { n: B('חוט אדום', 'red lead'), fit: 'lead', w: 'heavy' }, MM: { n: B('חוט שחור', 'black lead'), fit: 'lead', w: 'heavy' } } }
   };
   /* the sizes and terminal places measured on the 3D models (mm there, cm here) */
@@ -125,6 +142,7 @@
 
   /* which electrical part a part of the design is (null for a mechanical part) */
   function kindOf(p) { return !p ? null : p.type === 'elec' ? (KINDS[p.kind] ? p.kind : null) : p.type === 'battery' || p.type === 'estop' || p.type === 'motor' ? p.type : null; }
+  function isSource(p) { var k = kindOf(p); return k === 'battery' || k === 'psu'; }
   function terms(p) { var k = kindOf(p); return k ? KINDS[k].T : {}; }
   function term(p, id) { return terms(p)[id]; }
   function L2(v) { return typeof v === 'string' ? B(v, v) : v; }
@@ -142,8 +160,9 @@
   /* ---------- the nets: what is joined to what ----------
      state.breaker (on), state.estop (pressed), state.coils ({ partId: closed }) */
   function key(e) { return e[0] + '.' + e[1]; }
-  /* the four power terminals of a driver are narrow: 14 AWG goes there, behind its own 20 A fuse. Everywhere else motor current needs 10 AWG */
-  function atDriver(by, w) { return [w.a, w.b].some(function (e) { return kindOf(by[e[0]]) === 'driver' && /^(BP|BM|MP|MM)$/.test(e[1]); }); }
+  /* the branch of a single motor: the four narrow power terminals of a BTS7960, the outputs of the dual driver, and the leads of the motor.
+     14 AWG goes there, behind the 20 A fuse of that motor. Everywhere else motor current needs 10 AWG */
+  function atDriver(by, w) { return [w.a, w.b].some(function (e) { var k = kindOf(by[e[0]]); return k === 'motor' || (k === 'driver' && /^(BP|BM|MP|MM)$/.test(e[1])) || (k === 'duo' && /^M/.test(e[1])); }); }
   var THICK = { xt90: 1, breaker: 1, contactor: 1, busbar: 1, fuse20: 1, fuse40: 1 };
   /* opt.thick: only what can carry motor current. opt.pull: a kind of fuse that is taken out */
   function union(d, state, opt) {
@@ -158,6 +177,8 @@
         if (j[2] === 'breaker' && !state.breaker) return;
         if (j[2] === 'estop' && state.estop) return;
         if (j[2] === 'coil' && !(state.coils && state.coils[p.id])) return;
+        if (j[2] === 'rest' && state.coils && state.coils[p.id]) return;
+        if (j[2] === 'start' && !state.start) return;
         tie(p.id + '.' + j[0], p.id + '.' + j[1]);
       });
       if (k === 'pico') { var gn = null; Object.keys(PICO).forEach(function (t) { if (PICO[t].gnd) { if (gn) tie(p.id + '.' + gn, p.id + '.' + t); gn = t; } }); }
@@ -167,11 +188,12 @@
     (d.wires || []).forEach(function (w) { if (!opt.thick || w.g === '10' || (w.g === '14' && atDriver(byId, w))) tie(key(w.a), key(w.b)); });
     return root;
   }
-  /* the voltage of every net, worked out until nothing changes: contactors close when their coil is fed,
-     converters give 5 V when they are fed */
+  /* the voltage of every net, worked out until nothing changes: contactors and relays close when their coil is fed,
+     converters give 5 V when they are fed. sw.coils says which coils were closed a moment ago, so that a relay that holds itself stays closed */
+  function hasCoil(p) { var k = kindOf(p); return k === 'contactor' || k === 'relay'; }
   function live(d, sw) {
-    var st = { breaker: sw.breaker, estop: sw.estop, coils: sw.coils || {} }, bats = d.parts.filter(function (p) { return p.type === 'battery'; }), r, V, turn = 0, moved = true;
-    while (moved && turn++ < 6) {
+    var st = { breaker: sw.breaker, estop: sw.estop, start: sw.start, coils: sw.coils || {} }, bats = d.parts.filter(function (p) { return p.type === 'battery' || (kindOf(p) === 'psu' && sw.breaker); }), r, V, turn = 0, moved = true;
+    while (moved && turn++ < 8) {
       moved = false; r = union(d, st); V = {};
       bats.forEach(function (b) { V[r(b.id + '.N')] = '0'; });
       bats.forEach(function (b) { var k = r(b.id + '.P'); V[k] = V[k] === '0' ? 'short' : '24'; });
@@ -181,18 +203,23 @@
         if (V[o] === undefined) V[o] = '5'; else if (V[o] !== '5') V[o] = 'short';
       });
       if (!sw.freeze) d.parts.forEach(function (p) {
-        if (kindOf(p) !== 'contactor') return;
-        var a = V[r(p.id + '.A1')], b = V[r(p.id + '.A2')], on = a === '24' && b === '0';
+        if (!hasCoil(p)) return;
+        var a = V[r(p.id + '.A1')], b = V[r(p.id + '.A2')], on = kindOf(p) === 'relay' ? (a === '24' && b === '0') || (a === '0' && b === '24') : a === '24' && b === '0';
         if (!!st.coils[p.id] !== on) { var c = {}; Object.keys(st.coils).forEach(function (q) { c[q] = st.coils[q]; }); c[p.id] = on; st.coils = c; moved = true; }
       });
     }
     return { root: r, V: V, coils: st.coils, of: function (pid, t) { return V[r(pid + '.' + t)]; }, same: function (a, at1, b, bt) { return r(a + '.' + at1) === r(b + '.' + bt); } };
   }
 
-  /* ---------- who drives what: the wires behind each driver and each motor ---------- */
+  /* ---------- who drives what: the wires behind each driver and each motor ----------
+     m: the two motor terminals. sig: the inputs. fwd, back: which input gets the speed for each way. need: what else the inputs want */
+  var CHANNELS = {
+    driver: [{ m: ['MP', 'MM'], sig: ['RPWM', 'LPWM', 'REN', 'LEN'], pwm: ['RPWM', 'LPWM'], en: ['REN', 'LEN'] }],
+    duo: [{ side: B('שמאל', 'left'), m: ['MLA', 'MLB'], sig: ['AN1', 'IN1'], pwm: ['AN1'], dir: 'IN1', en: [] }, { side: B('ימין', 'right'), m: ['MRA', 'MRB'], sig: ['AN2', 'IN2'], pwm: ['AN2'], dir: 'IN2', en: [] }]
+  };
   function wiring(d) {
-    var all = {}, on = null, idx = {};
-    d.parts.forEach(function (p) { if (kindOf(p) === 'contactor') all[p.id] = true; });
+    var all = {}, on = null;
+    d.parts.forEach(function (p) { if (hasCoil(p)) all[p.id] = true; });
     on = live(d, { breaker: true, estop: false, coils: all, freeze: true });        // every switch closed: the wiring as drawn
     function list(k) { return d.parts.filter(function (p) { return kindOf(p) === k; }); }
     var out = { on: on, motors: [], drivers: [], receivers: [], picos: list('pico') };
@@ -201,19 +228,21 @@
       out.picos.forEach(function (q) { Object.keys(PICO).forEach(function (tk) { if (PICO[tk].io !== undefined && on.root(q.id + '.' + tk) === r) hit.push({ part: q.id, t: tk, io: PICO[tk].io, pin: PICO[tk].pin }); }); });
       return hit;
     };
-    list('driver').forEach(function (p) {
-      var s = {};
-      ['RPWM', 'LPWM', 'REN', 'LEN'].forEach(function (t) { s[t] = { io: out.gpio(p.id, t), v: on.of(p.id, t) }; });
-      var x = { id: p.id, p: p, s: s, motors: [] };
-      out.drivers.push(x); idx[p.id] = x;
+    /* one entry for every motor output: a BTS7960 has one, the dual driver has two */
+    d.parts.forEach(function (p) {
+      (CHANNELS[kindOf(p)] || []).forEach(function (c) {
+        var s = {};
+        c.sig.forEach(function (t) { s[t] = { io: out.gpio(p.id, t), v: on.of(p.id, t) }; });
+        out.drivers.push({ id: p.id, p: p, c: c, s: s, motors: [] });
+      });
     });
     list('motor').forEach(function (m) {
-      var x = { id: m.id, p: m, driver: null, dir: 0, half: false };
+      var x = { id: m.id, p: m, driver: null, q: null, dir: 0, half: false };
       out.drivers.forEach(function (q) {
-        var pp = on.same(m.id, 'MP', q.id, 'MP'), mm = on.same(m.id, 'MM', q.id, 'MM'), pm = on.same(m.id, 'MP', q.id, 'MM'), mp = on.same(m.id, 'MM', q.id, 'MP');
-        if (pp && mm) { x.driver = q.id; x.dir = 1; } else if (pm && mp) { x.driver = q.id; x.dir = -1; } else if ((pp || mm || pm || mp) && !x.driver) { x.half = true; }
+        var P1 = q.c.m[0], M1 = q.c.m[1], pp = on.same(m.id, 'MP', q.id, P1), mm = on.same(m.id, 'MM', q.id, M1), pm = on.same(m.id, 'MP', q.id, M1), mp = on.same(m.id, 'MM', q.id, P1);
+        if (pp && mm) { x.driver = q.id; x.q = q; x.dir = 1; } else if (pm && mp) { x.driver = q.id; x.q = q; x.dir = -1; } else if ((pp || mm || pm || mp) && !x.driver) { x.half = true; }
       });
-      if (x.driver) idx[x.driver].motors.push(m.id);
+      if (x.q) x.q.motors.push(m.id);
       out.motors.push(x);
     });
     list('receiver').forEach(function (p) {
@@ -253,18 +282,23 @@
     function label(v) { return { '24': '24V', '0': 'מינוס', '5': '5V', short: 'קצר' }[v]; }
     function labelE(v) { return { '24': '24 V', '0': 'minus', '5': '5 V', short: 'a short' }[v]; }
     function list(k) { return d.parts.filter(function (p) { return kindOf(p) === k; }); }
-    var bats = list('battery'), bat = bats[0], shut = {};
-    list('contactor').forEach(function (p) { shut[p.id] = true; });
+    /* a design runs from its battery, or, on a test stand, from an enclosed supply that limits its own current */
+    var bats = list('battery'), bat = bats[0], psu = !bat && list('psu')[0], src = bat || psu, shut = {}, drv = [];
+    d.parts.forEach(function (p) { if (hasCoil(p)) shut[p.id] = true; if (CHANNELS[kindOf(p)]) drv.push(p); });
+    function ways(q) { return N(q.p).he + (q.c.side ? ', צד ' + q.c.side.he : ''); }
+    function waysE(q) { return N(q.p).en + (q.c.side ? ', ' + q.c.side.en + ' side' : ''); }
+    /* half of a dual driver that nobody uses */
+    function idle(q) { return !!q.c.side && !q.motors.length && !q.c.m.concat(q.c.sig).some(function (t) { return count[q.id + '.' + t]; }) && W.drivers.some(function (o) { return o.id === q.id && o.motors.length; }); }
     var thick = union(d, { breaker: true, estop: false, coils: shut }, { thick: true });
 
     /* a short: the plus and the minus of the battery, or of the 5 V, meet */
     var shorted = Object.keys(on.V).some(function (k) { return on.V[k] === 'short'; });
-    if (shorted) add('err', 'short', bat ? [bat.id] : [], ws.filter(function (w) { return on.V[on.root(key(w.a))] === 'short'; }).map(function (w) { return w.id; }), 'קצר: הפלוס והמינוס מחוברים זה לזה.', 'A short: plus and minus are joined.', B('בקצר הזרם עולה למאות אמפרים. הכבל נשרף, והמצבר עלול להתלקח.', 'In a short the current rises to hundreds of amps. The cable burns, and the battery may catch fire.'));
+    if (shorted) add('err', 'short', src ? [src.id] : [], ws.filter(function (w) { return on.V[on.root(key(w.a))] === 'short'; }).map(function (w) { return w.id; }), 'קצר: הפלוס והמינוס מחוברים זה לזה.', 'A short: plus and minus are joined.', B('בקצר הזרם עולה למאות אמפרים. הכבל נשרף, והמצבר עלול להתלקח.', 'In a short the current rises to hundreds of amps. The cable burns, and the battery may catch fire.'));
 
     /* every terminal that must see a certain voltage */
     if (!shorted) d.parts.forEach(function (p) {
       var k = kindOf(p), T = terms(p);
-      if (!k || k === 'battery') return;
+      if (!k || isSource(p)) return;
       Object.keys(T).forEach(function (id) {
         var t = T[id], v = on.of(p.id, id), used = count[p.id + '.' + id];
         if (t.want && v === t.want && !used && k !== 'breaker' && k !== 'contactor') add('todo', 'open', [p.id], [], N(p).he + ': להדק ' + L2(t.n).he + ' צריך להגיע חוט משלו, ועדיין אין.', N(p).en + ': terminal ' + L2(t.n).en + ' needs a wire of its own, and has none yet.', B('בלי החוט הזה הזרם יחזור דרך חוטי האות הדקים.', 'Without it the current returns through the thin signal wires.'));
@@ -294,34 +328,36 @@
     /* the signals of the drivers */
     var pwm = {};
     W.drivers.forEach(function (q) {
-      var p = by[q.id];
-      ['RPWM', 'LPWM', 'REN', 'LEN'].forEach(function (t) {
-        var s = q.s[t], en = t.charAt(1) === 'E';
-        if (s.io.length || (en && s.v === '5')) return;
-        if (s.v === undefined) add('todo', 'open', [p.id], [], N(p).he + ': הכניסה ' + KINDS.driver.T[t].n + ' לא מחוברת ל-Pico.', N(p).en + ': input ' + KINDS.driver.T[t].n + ' is not joined to the Pico.');
+      var p = q.p, T0 = terms(p);
+      if (idle(q)) return;
+      q.c.sig.forEach(function (t) {
+        var s = q.s[t];
+        if (s.io.length || (q.c.en.indexOf(t) >= 0 && s.v === '5')) return;
+        if (s.v === undefined) add('todo', 'open', [p.id], [], N(p).he + ': הכניסה ' + L2(T0[t].n).he + ' לא מחוברת ל-Pico.', N(p).en + ': input ' + L2(T0[t].n).en + ' is not joined to the Pico.');
       });
-      if (q.s.RPWM.io.length && q.s.LPWM.io.length && q.s.RPWM.io[0].t === q.s.LPWM.io[0].t) add('err', 'samePwm', [p.id], (count[p.id + '.RPWM'] || []).concat(count[p.id + '.LPWM'] || []), N(p).he + ': RPWM ו-LPWM מחוברים לאותו פין, ולכן המנוע לא יזוז.', N(p).en + ': RPWM and LPWM are on the same pin, so the motor will not move.');
-      ['RPWM', 'LPWM'].forEach(function (t) {
+      var one = q.c.dir ? [q.c.pwm[0], q.c.dir] : q.c.pwm;
+      if (q.s[one[0]].io.length && q.s[one[1]].io.length && q.s[one[0]].io[0].t === q.s[one[1]].io[0].t) add('err', 'samePwm', [p.id], (count[p.id + '.' + one[0]] || []).concat(count[p.id + '.' + one[1]] || []), ways(q) + ': ' + one[0] + ' ו-' + one[1] + ' מחוברים לאותו פין, ולכן אי אפשר לשלוט במנוע.', waysE(q) + ': ' + one[0] + ' and ' + one[1] + ' are on the same pin, so the motor cannot be controlled.');
+      q.c.pwm.forEach(function (t) {
         var g = q.s[t].io[0];
         if (!g) return;
         var ch = (Math.floor(g.io / 2) % 8) + (g.io % 2 ? 'B' : 'A'), old = pwm[g.part + ch];
-        if (old && old.io !== g.io) add('err', 'pwmCh', [p.id], count[p.id + '.' + t], 'GP' + g.io + ' ו-GP' + old.io + ' משתמשים באותו ערוץ PWM ‏(' + ch + '), ולכן שני הבקרים יקבלו אותה מהירות.', 'GP' + g.io + ' and GP' + old.io + ' share one PWM channel (' + ch + '), so both get the same speed.', B('ב-Pico הפינים GPn ו-GPn+16 חולקים ערוץ PWM. בחרו פין אחר.', 'On the Pico, GPn and GPn+16 share a PWM channel. Choose another pin.'));
+        if (old && old.io !== g.io) add('err', 'pwmCh', [p.id], count[p.id + '.' + t], 'GP' + g.io + ' ו-GP' + old.io + ' משתמשים באותו ערוץ PWM ‏(' + ch + '), ולכן שתי הכניסות יקבלו אותה מהירות.', 'GP' + g.io + ' and GP' + old.io + ' share one PWM channel (' + ch + '), so both inputs get the same speed.', B('ב-Pico הפינים GPn ו-GPn+16 חולקים ערוץ PWM. בחרו פין אחר.', 'On the Pico, GPn and GPn+16 share a PWM channel. Choose another pin.'));
         else pwm[g.part + ch] = g;
       });
-      if (!q.motors.length) add('todo', 'open', [p.id], [], N(p).he + ' לא מחובר לשום מנוע.', N(p).en + ' is not joined to any motor.');
-      if (q.motors.length > 1) add('warn', 'two', [p.id].concat(q.motors), [], N(p).he + ' מפעיל ' + q.motors.length + ' מנועים. חברו בקר אחד לכל מנוע.', N(p).en + ' drives ' + q.motors.length + ' motors. Use one driver for each motor.');
+      if (!q.motors.length) add('todo', 'open', [p.id], [], ways(q) + ' לא מחובר לשום מנוע.', waysE(q) + ' is not joined to any motor.');
+      if (q.motors.length > 1) add('warn', 'two', [p.id].concat(q.motors), [], ways(q) + ' מפעיל ' + q.motors.length + ' מנועים. לכל מנוע צריך יציאה משלו.', waysE(q) + ' drives ' + q.motors.length + ' motors. Each motor needs an output of its own.');
     });
     W.motors.forEach(function (m) {
       var p = by[m.id], a = on.of(m.id, 'MP'), b = on.of(m.id, 'MM'), u = (count[m.id + '.MP'] || []).concat(count[m.id + '.MM'] || []);
       if (a === '24' || b === '24') add('err', 'direct', [m.id], u, N(p).he + ' מחובר ישירות ל-24V, בלי בקר.', N(p).en + ' is joined straight to 24 V, with no driver.', B('כך הוא ירוץ במלוא המהירות ברגע שהמתח יעלה, ואי אפשר יהיה לעצור אותו מהשלט.', 'It would run at full speed as soon as power comes on, with no way to stop it from the remote.'));
-      else if (m.driver && ['MP', 'MM'].some(function (t) { var o = m.dir > 0 ? t : t === 'MP' ? 'MM' : 'MP'; return thick(m.id + '.' + t) !== thick(m.driver + '.' + o); })) add('err', 'path', [m.id], u, N(p).he + ': הדרך אל הבקר עוברת בחוט דק, או בחלק שלא מיועד לזרם של מנוע.', N(p).en + ': the way to its driver runs through a thin wire, or a part not made for motor current.', B('שני הכבלים של המנוע הולכים ישר לבקר, ב-14 AWG או עבה יותר.', 'Both motor cables go straight to the driver, in 14 AWG or thicker.'));
-      else if (!m.driver) add('todo', 'open', [m.id], [], m.half ? N(p).he + ': שני החוטים צריכים להגיע אל M+ ו-M− של אותו בקר.' : N(p).he + ' לא מחובר לבקר.', m.half ? N(p).en + ': both leads must reach M+ and M− of the same driver.' : N(p).en + ' is not joined to a driver.');
+      else if (m.driver && !psu && ['MP', 'MM'].some(function (t) { var o = m.q.c.m[(t === 'MP') === (m.dir > 0) ? 0 : 1]; return thick(m.id + '.' + t) !== thick(m.driver + '.' + o); })) add('err', 'path', [m.id], u, N(p).he + ': הדרך אל הבקר עוברת בחוט דק, או בחלק שלא מיועד לזרם של מנוע.', N(p).en + ': the way to its driver runs through a thin wire, or a part not made for motor current.', B('שני הכבלים של המנוע הולכים ישר לבקר, ב-14 AWG או עבה יותר.', 'Both motor cables go straight to the driver, in 14 AWG or thicker.'));
+      else if (!m.driver) add('todo', 'open', [m.id], [], m.half ? N(p).he + ': שני החוטים צריכים להגיע אל שני הדקי המנוע של אותו בקר.' : N(p).he + ' לא מחובר לבקר.', m.half ? N(p).en + ': both leads must reach the two motor terminals of the same driver.' : N(p).en + ' is not joined to a driver.');
     });
 
     /* protection: what stays live when the breaker is off, or the stop is pressed */
     if (bat && !shorted) {
-      var off = live(d, { breaker: false, estop: false }), stop = live(d, { breaker: true, estop: true });
-      W.drivers.forEach(function (q) {
+      var off = live(d, { breaker: false, estop: false, start: true, coils: shut }), stop = live(d, { breaker: true, estop: true, start: true, coils: shut });
+      drv.forEach(function (q) {
         /* the whole way of the motor current must be thick, not only each wire by itself */
         [['BP', bat.id + '.P', 'B+', 'לפלוס של המצבר', 'the battery\'s plus'], ['BM', bat.id + '.N', 'B−', 'למינוס של המצבר', 'the battery\'s minus']].forEach(function (z) {
           var v = on.of(q.id, z[0]);
@@ -330,12 +366,32 @@
         if (off.of(q.id, 'BP') === '24') add('err', 'noBreaker', [q.id], [], N(by[q.id]).he + ' מחובר למצבר בלי לעבור במפסק.', N(by[q.id]).en + ' is joined to the battery without passing the breaker.', B('בקצר שום דבר לא ינתק את הזרם.', 'Nothing would cut the current in a short.'));
         else if (stop.of(q.id, 'BP') === '24') add('err', 'noStop', [q.id], [], 'לחצן החירום לא מנתק את ' + N(by[q.id]).he + '.', 'The emergency stop does not cut ' + N(by[q.id]).en + '.', B('הפלוס של הבקרים צריך לעבור במגע הראשי של הממסר, וסליל הממסר צריך לעבור בלחצן.', 'The drivers\' plus must pass the main contact of the contactor, and its coil must pass the button.'));
       });
-      list('contactor').forEach(function (p) {
-        var a = on.of(p.id, 'A1'), b = on.of(p.id, 'A2');
+      d.parts.filter(hasCoil).forEach(function (p) {
+        var a = on.of(p.id, 'A1'), b = on.of(p.id, 'A2'), con = kindOf(p) === 'contactor';
         if (a === undefined || b === undefined) add('todo', 'open', [p.id], [], N(p).he + ': הסליל לא מוזן. צד אחד שלו דרך לחצן החירום ל-24V, והצד השני למינוס.', N(p).en + ': the coil is not fed. One side goes through the emergency stop to 24 V, the other to minus.');
-        else if (a === '0' && b === '24') add('err', 'coilRev', [p.id], (count[p.id + '.A1'] || []).concat(count[p.id + '.A2'] || []), N(p).he + ': הסליל הפוך. A1 הולך לפלוס ו-A2 למינוס.', N(p).en + ': the coil is reversed. A1 goes to plus and A2 to minus.', B('בין הדקי הסליל יש רכיב הגנה, ובחיבור הפוך הוא מקצר אותם.', 'A protection part sits across the coil, and a reversed connection shorts it.'));
+        else if (con && a === '0' && b === '24') add('err', 'coilRev', [p.id], (count[p.id + '.A1'] || []).concat(count[p.id + '.A2'] || []), N(p).he + ': הסליל הפוך. A1 הולך לפלוס ו-A2 למינוס.', N(p).en + ': the coil is reversed. A1 goes to plus and A2 to minus.', B('בין הדקי הסליל יש רכיב הגנה, ובחיבור הפוך הוא מקצר אותם.', 'A protection part sits across the coil, and a reversed connection shorts it.'));
         else if (a === b) add('err', 'coil', [p.id], [], N(p).he + ': שני צדי הסליל מחוברים לאותו מקום, ולכן הוא לא ייסגר.', N(p).en + ': both sides of the coil are joined to the same place, so it will not close.');
       });
+    }
+
+    /* the test stand: the stop button has no contactor, so it must take the enable signal away from every driver */
+    if (psu && !shorted) {
+      var held = live(d, { breaker: true, estop: true, start: true, coils: shut });
+      W.drivers.forEach(function (q) {
+        if (idle(q) || held.of(q.id, 'BP') !== '24') return;
+        var soft = q.c.en.length ? q.c.en : q.c.pwm;
+        if (soft.some(function (t) { return held.of(q.id, t) === '5' || q.s[t].io.some(function (g) { return held.same(q.id, t, g.part, g.t); }); })) add('err', 'noStop', [q.id], [], 'לחצן החירום לא עוצר את ' + ways(q) + '.', 'The emergency stop does not halt ' + waysE(q) + '.', B('בעמדת הניסוי החוט אל R_EN ו-L_EN עובר דרך C ו-NC של הלחצן. בלחיצה הבקר נשאר בלי אישור לעבוד.', 'On the test stand the wire to R_EN and L_EN runs through C and NC of the button. Pressing it leaves the driver without permission to run.'));
+        else if (q.c.en.length) add('info', 'pull', [q.id], [], 'הוסיפו נגד 10kΩ בין R_EN למינוס.', 'Add a 10 kΩ resistor between R_EN and minus.', B('כשלחצן החירום פתוח החוט באוויר, והנגד מבטיח שהבקר יקרא אותו ככבוי.', 'With the stop pressed the wire hangs free, and the resistor makes sure the driver reads it as off.'));
+      });
+    }
+    /* a start button: power must not come back by itself */
+    var again = false;
+    if (src && !shorted && list('contactor').length) {
+      var up1 = live(d, { breaker: true, start: true }), up2 = live(d, { breaker: true, coils: up1.coils }), dn = live(d, { breaker: true, estop: true, coils: up2.coils }), back = live(d, { breaker: true, coils: dn.coils });
+      var shutNow = function (x) { return list('contactor').some(function (p) { return x.coils[p.id]; }); };
+      again = shutNow(back);
+      if (list('start').length && shutNow(up1) && !shutNow(up2)) add('warn', 'noLatch', list('start').map(function (p) { return p.id; }), [], 'המנועים מקבלים מתח רק כל עוד מחזיקים את לחצן ההתנעה.', 'The motors have power only while the start button is held.', B('המגע 11–14 של ממסר העזר צריך להזין את הסליל שלו עצמו, במקביל ללחצן.', 'Contact 11–14 of the helper relay should feed its own coil, side by side with the button.'));
+      if (list('start').length && again) add('warn', 'startBy', list('start').map(function (p) { return p.id; }), [], 'יש לחצן התנעה, אבל המנועים מקבלים מתח גם בלי ללחוץ עליו.', 'There is a start button, but the motors get power without pressing it.', B('סליל הממסר צריך לקבל פלוס רק דרך לחצן ההתנעה והמגע 11–14 של ממסר העזר.', 'The contactor coil should get plus only through the start button and contact 11–14 of the helper relay.'));
     }
 
     list('estop').forEach(function (p) { if (count[p.id + '.NO']) add('err', 'stopNo', [p.id], count[p.id + '.NO'], N(p).he + ': מחובר ל-NO, ולכן הלחיצה מפעילה במקום לעצור. חברו ל-NC.', N(p).en + ': wired to NO, so pressing it switches on instead of stopping. Use NC.'); });
@@ -354,9 +410,11 @@
       if (list('fuse40').length && !first) add('warn', 'mainLate', list('fuse40').map(function (p) { return p.id; }), [], 'הנתיך של 40A לא צמוד למצבר.', 'The 40 A fuse is not right by the battery.', B('הוא צריך להיות הדבר הראשון על כבל הפלוס, לפני ה-XT90 והמפסק. כל מה שלפניו לא מוגן.', 'It should be the first thing on the plus cable, before the XT90 and the breaker. Everything before it is unprotected.'));
       var noMain = union(d, { breaker: true, estop: false, coils: shut }, { pull: { fuse40: 1 } }), noMot = union(d, { breaker: true, estop: false, coils: shut }, { pull: { fuse20: 1 } });
       W.drivers.forEach(function (q) {
-        if (on.of(q.id, 'BP') !== '24') return;
+        if (on.of(q.id, 'BP') !== '24' || idle(q)) return;
         if (noMain(q.id + '.BP') === noMain(bat.id + '.P')) add('warn', 'noMain', [bat.id], [], 'אין נתיך 40A על כבל הפלוס, ליד המצבר.', 'There is no 40 A fuse on the plus cable, by the battery.', B('הכבל שבין המצבר למפסק לא מוגן: אם הוא נשפשף, רק ה-BMS עומד בינו לבין שרפה.', 'The cable from the battery to the breaker is unprotected: if it chafes, only the BMS stands between it and a fire.'));
-        if (noMot(q.id + '.BP') === noMot(bat.id + '.P')) add('warn', 'noMot', [q.id], count[q.id + '.BP'], 'אין נתיך 20A בקו הפלוס של ' + N(by[q.id]).he + '.', 'There is no 20 A fuse in the plus line of ' + N(by[q.id]).en + '.', B('המפסק הראשי לא ייפול כשמנוע אחד תקוע, והמנוע יישרף.', 'The main breaker does not trip when one motor is jammed, and the motor burns.'));
+        /* the 20 A fuse stands before the driver, or between the driver and its motor */
+        var past = noMot(q.id + '.BP') === noMot(bat.id + '.P') && (!q.motors.length || q.motors.some(function (id) { var x = noMot(id + '.MP'), y = noMot(id + '.MM'), u = noMot(q.id + '.' + q.c.m[0]), v = noMot(q.id + '.' + q.c.m[1]); return (x === u && y === v) || (x === v && y === u); }));
+        if (past) add('warn', 'noMot', [q.id].concat(q.motors), q.motors.length ? count[q.motors[0] + '.MP'] : count[q.id + '.BP'], 'אין נתיך 20A בדרך אל המנוע של ' + ways(q) + '.', 'There is no 20 A fuse on the way to the motor of ' + waysE(q) + '.', B('המפסק הראשי לא ייפול כשמנוע אחד תקוע, והמנוע יישרף.', 'The main breaker does not trip when one motor is jammed, and the motor burns.'));
       });
       out = out.filter(function (c, i) { return c.key !== 'noMain' || out.findIndex(function (x) { return x.key === 'noMain'; }) === i; });
     }
@@ -367,10 +425,10 @@
       var pa = by[w.a[0]], pb = by[w.b[0]], ta = pa && term(pa, w.a[1]), tb = pb && term(pb, w.b[1]);
       if (!ta || !tb) return;
       var no = i + 1, heavy = ta.w === 'heavy' && tb.w === 'heavy', v = on.V[on.root(key(w.a))];
-      var need = atDriver(by, w) ? '14 AWG' : '10 AWG';
-      if (heavy && w.g !== '10' && !(w.g === '14' && atDriver(by, w))) add('err', 'thin', [], [w.id], 'כבל ' + no + ' מוליך את זרם המנועים, ו-' + GAUGES[w.g].name + ' דק מדי בשבילו. צריך ' + need + '.', 'Wire ' + no + ' carries the motor current, and ' + GAUGES[w.g].name + ' is too thin for it. Use ' + need + '.', B('חוט דק מתחמם, והבידוד שלו נמס.', 'A thin wire heats up until its insulation melts.'));
-      [[pa, ta], [pb, tb]].forEach(function (q) { if (w.g === '10' && (q[1].fit === 'pin' || q[1].fit === 'lever' || q[1].fit === 'spade')) add('err', 'thick', [q[0].id], [w.id], 'כבל ' + no + ': ‏10 AWG עבה מדי להדק ' + L2(q[1].n).he + '.', 'Wire ' + no + ': 10 AWG is too thick for terminal ' + L2(q[1].n).en + '.'); });
-      if (w.g === '10' && atDriver(by, w)) add('info', 'tight', [], [w.id], 'כבל ' + no + ': ‏10 AWG כנראה לא ייכנס להדק הירוק של הבקר. עדיף 14 AWG עם שרוולית.', 'Wire ' + no + ': 10 AWG probably does not fit the green terminal of the driver. 14 AWG with a ferrule is better.');
+      var slim = !!psu || atDriver(by, w), need = slim ? '14 AWG' : '10 AWG';
+      if (heavy && w.g !== '10' && !(w.g === '14' && slim)) add('err', 'thin', [], [w.id], 'כבל ' + no + ' מוליך את זרם המנועים, ו-' + GAUGES[w.g].name + ' דק מדי בשבילו. צריך ' + need + '.', 'Wire ' + no + ' carries the motor current, and ' + GAUGES[w.g].name + ' is too thin for it. Use ' + need + '.', B('חוט דק מתחמם, והבידוד שלו נמס.', 'A thin wire heats up until its insulation melts.'));
+      [[pa, ta], [pb, tb]].forEach(function (q) { if (w.g === '10' && (q[1].fit === 'pin' || q[1].fit === 'lever' || q[1].fit === 'spade' || q[1].fit === 'grove')) add('err', 'thick', [q[0].id], [w.id], 'כבל ' + no + ': ‏10 AWG עבה מדי להדק ' + L2(q[1].n).he + '.', 'Wire ' + no + ': 10 AWG is too thick for terminal ' + L2(q[1].n).en + '.'); });
+      if (w.g === '10' && (kindOf(pa) === 'driver' || kindOf(pb) === 'driver')) add('info', 'tight', [], [w.id], 'כבל ' + no + ': ‏10 AWG כנראה לא ייכנס להדק הירוק של הבקר. עדיף 14 AWG עם שרוולית.', 'Wire ' + no + ': 10 AWG probably does not fit the green terminal of the driver. 14 AWG with a ferrule is better.');
       if (w.g === '24' && v === '24') add('warn', 'thin24', [], [w.id], 'כבל ' + no + ' מוליך 24V. השתמשו לפחות ב-18 AWG.', 'Wire ' + no + ' carries 24 V. Use at least 18 AWG.');
       if (w.g !== '10' && !(w.g === '14' && atDriver(by, w)) && v === '24' && bat && noFuse(key(w.a)) === noFuse(bat.id + '.P') && !(kindOf(pa) === 'fuse' && tb.w === 'heavy') && !(kindOf(pb) === 'fuse' && ta.w === 'heavy')) add('err', 'nofuse', [], [w.id], 'כבל ' + no + ' הוא חוט דק שמחובר ל-24V בלי נתיך 5A בדרך.', 'Wire ' + no + ' is a thin wire on 24 V with no 5 A fuse on the way.', B('המפסק הראשי ייפול רק ב-40A, והחוט הדק יישרף הרבה לפני כן. הוסיפו בית נתיך של 5A.', 'The main breaker trips only at 40 A, and the thin wire burns long before that. Add a 5 A fuse holder.'));
       if (v === '24' && w.c === 'black') add('warn', 'color', [], [w.id], 'כבל ' + no + ' הוא פלוס 24V בצבע שחור.', 'Wire ' + no + ' is 24 V plus in black.', B('שחור שמור למינוס. בצבע מטעה קל לטעות כשמתקנים.', 'Black is kept for minus. A misleading colour invites mistakes during repairs.'));
@@ -382,34 +440,41 @@
     });
 
     /* things to know before building; they do not count as mistakes */
-    if (bat && W.drivers.length) add('info', 'v27', W.drivers.map(function (q) { return q.id; }), [], 'BTS7960 מדורג עד 27V, ומצבר LiFePO4 טעון מגיע ל-29.2V.', 'The BTS7960 is rated to 27 V, and a full LiFePO4 battery reaches 29.2 V.', B('אל תפעילו את המנועים לפני שמדדתם פחות מ-27V במצבר. הפתרון המלא הוא בקר שמדורג ל-36V ומעלה.', 'Do not run the motors before the battery measures under 27 V. The full answer is a driver rated for 36 V or more.'));
-    if (list('pico').length && on.of(list('pico')[0].id, 'P39') === '5') add('info', 'usb', [list('pico')[0].id], [], 'אל תחברו USB ל-Pico כשהמצבר מחובר, אלא אם הוספתם דיודת שוטקי בקו ל-VSYS.', 'Do not plug USB into the Pico while the battery is connected, unless there is a Schottky diode on the line to VSYS.', B('בלי הדיודה, ה-5V של הממיר וה-5V של המחשב מתנגשים.', 'Without the diode, the converter\'s 5 V and the computer\'s 5 V fight each other.'));
+    var bts = list('driver').map(function (p) { return p.id; }), duos = list('duo').map(function (p) { return p.id; });
+    if (bat && bts.length) add('warn', 'v27', bts, [], 'BTS7960 מדורג עד 27V, ומצבר LiFePO4 טעון מגיע ל-29.2V.', 'The BTS7960 is rated to 27 V, and a full LiFePO4 battery reaches 29.2 V.', B('השאירו אותו לעמדת הניסוי, עם ספק 24V. לרובוט המלא בחרו את הבקר הכפול MDDS30, שמדורג עד 35V.', 'Keep it for the test stand, with a 24 V supply. For the full robot choose the MDDS30 dual driver, rated to 35 V.'));
+    if (duos.length) add('info', 'dip', duos, [], 'לפני החיבור כוונו את המתגים הקטנים של MDDS30: ‏1, 3, 4, 6 למעלה (ON) ו-2, 5 למטה.', 'Before wiring, set the small switches of the MDDS30: 1, 3, 4, 6 up (ON) and 2, 5 down.', B('כך הוא מקבל מה-Pico מהירות ב-AN וכיוון ב-IN, לכל מנוע בנפרד. את 7 ו-8 קובעים לפי סוג המצבר במדריך.', 'It then takes speed on AN and direction on IN from the Pico, for each motor. Set 7 and 8 for the battery type, by the manual.'));
+    if (list('pico').length && on.of(list('pico')[0].id, 'P39') === '5') add('info', 'usb', [list('pico')[0].id], [], 'אל תחברו USB ל-Pico כשהממיר עובד, אלא אם הוספתם דיודת שוטקי בקו ל-VSYS.', 'Do not plug USB into the Pico while the converter is on, unless there is a Schottky diode on the line to VSYS.', B('בלי הדיודה, ה-5V של הממיר וה-5V של המחשב מתנגשים.', 'Without the diode, the converter\'s 5 V and the computer\'s 5 V fight each other.'));
     if (W.receivers.some(function (r) { return r.ibus.length; })) add('info', 'ibus33', W.receivers.map(function (r) { return r.id; }), [], 'לפני שמחברים את i-BUS ל-Pico, מדדו במולטימטר שהאות לא עובר 3.3V.', 'Before joining i-BUS to the Pico, measure that the signal does not pass 3.3 V.');
     if (W.receivers.length) add('info', 'failsafe', W.receivers.map(function (r) { return r.id; }), [], 'הגדירו עצירה כשהשלט נכבה: ב-Failsafe של השלט, וגם בתוכנית של ה-Pico.', 'Set up a stop for when the remote goes off: in the remote\'s Failsafe, and in the Pico program too.', B('המקלט עלול להמשיך לשלוח את הפקודה האחרונה גם כשהשלט כבוי, ואז הרובוט ימשיך לנסוע. ב-Pico: לעצור בערך של ה-Failsafe וגם כשאין אות, ולהפעיל Watchdog.', 'The receiver may go on sending the last command after the remote is off, and the robot would keep driving. In the Pico: stop on the Failsafe value and when there is no signal, and turn on the watchdog.'));
-    if (list('estop').length && list('contactor').length && W.motors.length) add('info', 'restart', list('estop').map(function (p) { return p.id; }), [], 'שחרור לחצן החירום מחזיר מתח למנועים מיד. לפני השחרור: הסטיק באמצע, ואף אחד לא ליד הגלגלים.', 'Releasing the emergency stop gives the motors power at once. Before releasing it: stick in the middle, and nobody near the wheels.', B('ברובוט שעובד ליד אנשים מוסיפים לחצן התנעה נפרד, כך ששחרור לבדו לא מפעיל כלום.', 'A robot that works near people gets a separate start button, so that releasing alone switches nothing on.'));
-    if (bat && W.drivers.length) {
-      add('info', 'marks', W.drivers.map(function (q) { return q.id; }), [], 'את B+, ‏B−, ‏M+ ו-M− מחברים לפי הכיתוב על הכרטיס שלכם, לא לפי המיקום במודל.', 'Join B+, B−, M+ and M− by the print on your own board, not by their place in the model.', B('המוכר לא מראה את סדר ההדקים, ולכן הסדר במודל הוא הערכה. היפוך של B+ ו-B− שורף את הבקר.', 'The seller does not show the order of the terminals, so the order in the model is an estimate. Swapping B+ and B− burns the driver.'));
+    if (list('estop').length && again && W.motors.length) add('info', 'restart', list('estop').map(function (p) { return p.id; }), [], 'שחרור לחצן החירום מחזיר מתח למנועים מיד. לפני השחרור: הסטיק באמצע, ואף אחד לא ליד הגלגלים.', 'Releasing the emergency stop gives the motors power at once. Before releasing it: stick in the middle, and nobody near the wheels.', B('ברובוט שעובד ליד אנשים מוסיפים לחצן התנעה נפרד, כך ששחרור לבדו לא מפעיל כלום.', 'A robot that works near people gets a separate start button, so that releasing alone switches nothing on.'));
+    if (src && drv.length) add('info', 'marks', drv.map(function (q) { return q.id; }), [], 'את הדקי הבקר מחברים לפי הכיתוב על הכרטיס שלכם, לא לפי המיקום במודל.', 'Join the terminals of the driver by the print on your own board, not by their place in the model.', B('סדר ההדקים במודל הוא הערכה. היפוך של B+ ו-B− שורף את הבקר.', 'The order of the terminals in the model is an estimate. Swapping B+ and B− burns the driver.'));
+    if (psu) add('info', 'psu', [psu.id], [], 'הספק של 5A מספיק למנוע שמסתובב בלי עומס. אם הוא נכבה לרגע בהתחלה, האיצו לאט יותר.', 'A 5 A supply is enough for a motor turning with no load. If it cuts out for a moment at the start, speed up more slowly.', B('לספק כזה יש הגנת זרם, ולכן בעמדה אין צורך בנתיכים ובמפסק של הרובוט.', 'Such a supply guards its own current, so the stand does not need the fuses and the breaker of the robot.'));
+    if (bat && drv.length) {
       add('info', 'cover', [bat.id].concat(list('contactor').map(function (p) { return p.id; })), [], 'כסו את הקטבים של המצבר ואת ברגי הממסר בכיסויי גומי, וסגרו את הפלטה בקופסת פלסטיק אטומה (IP54 ומעלה), כשהידית של המפסק הראשי נגישה מבחוץ.', 'Cover the battery posts and the contactor studs with rubber boots, and close the plate in a sealed plastic box (IP54 or better), with the handle of the main breaker within reach from outside.', B('כלי מתכת שנופל על שני הקטבים יוצר קצר. גשם ובוץ על הכרטיסים עושים אותו דבר לאט יותר.', 'A metal tool that falls across the two posts makes a short. Rain and mud on the boards do the same more slowly.'));
     }
-    return out;
+    /* a dual driver has two entries, and the same message must not appear twice */
+    var seen = {};
+    return out.filter(function (c) { var k = c.key + c.t.he; if (seen[k]) return false; return (seen[k] = true); });
   }
 
   /* ---------- switching on ----------
-     sw: { breaker, estop, go: 1 forward, 0 stop, -1 back }. A motor turns only when everything behind it works. */
+     sw: { breaker, estop, start, coils: what was closed a moment ago, go: 1 forward, 0 stop, -1 back, hold: power came back while the stick was pushed }. A motor turns only when everything behind it works. */
   function power(d, sw) {
     var W = wiring(d), L = live(d, sw), motors = {}, lit = {}, wires = {}, faults = check(d), err = faults.some(function (c) { return c.lvl === 'err' && ['short', 'over', 'wrong', 'five'].indexOf(c.key) >= 0; });
     var pico = W.picos.filter(function (p) { return L.of(p.id, 'P39') === '5' || L.of(p.id, 'P40') === '5'; })[0];
     var rx = W.receivers.filter(function (r) { return L.of(r.id, 'CH1P') === '5' && L.of(r.id, 'CH1M') === '0' && (r.ibus.length || r.ch.length); })[0];
     if (pico) lit[pico.id] = 1;
     W.receivers.forEach(function (r) { if (L.of(r.id, 'CH1P') === '5' && L.of(r.id, 'CH1M') === '0') lit[r.id] = 1; });
-    d.parts.forEach(function (p) { if (kindOf(p) === 'contactor' && L.coils[p.id]) lit[p.id] = 1; });
+    d.parts.forEach(function (p) { if (hasCoil(p) && L.coils[p.id]) lit[p.id] = 1; });
     W.motors.forEach(function (m) {
       motors[m.id] = 0;
       if (err || !m.driver || !pico || !rx) return;
       if (faults.some(function (c) { return c.lvl === 'todo' && c.ids.indexOf(m.driver) >= 0; })) return;      // a driver with a missing wire is never switched on
-      var q = W.drivers.filter(function (x) { return x.id === m.driver; })[0], ok = L.of(q.id, 'BP') === '24' && L.of(q.id, 'BM') === '0' && L.of(q.id, 'VCC') === '5';
-      ok = ok && ['REN', 'LEN'].every(function (t) { return q.s[t].io.length || q.s[t].v === '5'; });
-      if (ok && q.s[sw.go < 0 ? 'LPWM' : 'RPWM'].io.length) motors[m.id] = m.dir * (sw.go || 0);
+      var q = m.q, T0 = terms(q.p), ok = L.of(q.id, 'BP') === '24' && L.of(q.id, 'BM') === '0' && (!T0.VCC || L.of(q.id, 'VCC') === '5');
+      /* a signal counts only while its wire is whole: on the test stand the stop button opens the enable line */
+      function heard(t) { return q.s[t].io.some(function (g) { return L.same(q.id, t, g.part, g.t); }); }
+      ok = ok && q.c.en.every(function (t) { return heard(t) || L.of(q.id, t) === '5'; });
+      if (ok && (q.c.dir ? heard(q.c.pwm[0]) && heard(q.c.dir) : heard(q.c.pwm[sw.go < 0 ? 1 : 0]))) motors[m.id] = sw.hold && q.c.dir ? 0 : m.dir * (sw.go || 0);      // the dual driver waits for a zero command after power comes back
       if (ok) lit[q.id] = 1;
     });
     (d.wires || []).forEach(function (w) { var v = L.V[L.root(key(w.a))]; wires[w.id] = v || 'off'; });
@@ -566,19 +631,23 @@
   /* ---------- the order of assembly: signals first, the battery last ---------- */
   var STAGES = [
     B('אותות: Pico, בקרים ומקלט', 'Signals: Pico, drivers and receiver'), B('‏5V ומינוס של האלקטרוניקה', '5 V and minus of the electronics'), B('מנועים', 'Motors'),
-    B('קו המינוס הראשי', 'The main minus line'), B('קו הפלוס הראשי', 'The main plus line'), B('מעגל לחצן החירום', 'The emergency stop circuit'), B('אחרון: הכבלים של המצבר', 'Last: the battery cables')
+    B('קו המינוס הראשי', 'The main minus line'), B('קו הפלוס הראשי', 'The main plus line'), B('מעגל החירום וההתנעה', 'The stop and start circuit'), B('אחרון: הכבלים של מקור הכוח', 'Last: the cables of the power source')
   ];
   /* what to watch for on one wire */
   function notes(by, w, W) {
     var out = [], ends = [w.a, w.b].map(function (e) { return { k: kindOf(by[e[0]]), t: e[1] }; }), v = W.on.V[W.on.root(key(w.a))];
     function any(k, re) { return ends.some(function (e) { return e.k === k && (!re || re.test(e.t)); }); }
-    if (any('driver', /^(BP|BM|MP|MM)$/)) out.push(B('חברו לפי הכיתוב שעל הכרטיס, לא לפי המיקום במודל.', 'Follow the print on the board, not the place in the model.'), B('שרוולית על הקצה, להדק חזק, ואז למשוך את הכבל כדי לוודא שהוא לא יוצא.', 'A ferrule on the end, tighten well, then pull the cable to make sure it stays in.'));
+    if (any('driver', /^(BP|BM|MP|MM)$/) || any('duo', /^(B|M)/)) out.push(B('חברו לפי הכיתוב שעל הכרטיס, לא לפי המיקום במודל.', 'Follow the print on the board, not the place in the model.'), B('שרוולית על הקצה, להדק חזק, ואז למשוך את הכבל כדי לוודא שהוא לא יוצא.', 'A ferrule on the end, tighten well, then pull the cable to make sure it stays in.'));
     if (any('xt90', /^A/)) out.push(B('הלחימו את ה-XT90 על השולחן, לפני שהכבל נוגע במצבר. לצד המצבר הולך החצי שהמגעים שלו מוסתרים (נקבה).', 'Solder the XT90 on the bench, before the cable touches the battery. The battery side gets the half with hidden contacts (female).'));
     if (any('battery', /^P$/)) out.push(B('הנתיך של 40A נשאר בחוץ. אחרי ההידוק מכסים את הקוטב בכיסוי גומי.', 'Leave the 40 A fuse out. Once tightened, cover the post with a rubber boot.'));
     if (any('battery', /^N$/)) out.push(B('זה הכבל האחרון. כלי שנוגע בו ובפלוס ביחד יוצר קצר, לכן קודם מכסים את הפלוס.', 'This is the last cable. A tool that touches it and the plus together makes a short, so cover the plus first.'));
     if (any('contactor', /^[12]$/)) out.push(B('שרוול מתכווץ על הצוואר של הנעל, ושתי הנעליים פונות לכיוונים מנוגדים. נעל שמסתובבת ונוגעת בבורג השני עוקפת את לחצן החירום.', 'Heat-shrink on the barrel of the lug, and the two sides point apart. A lug that turns and touches the other stud bypasses the emergency stop.'));
     if (any('contactor', /^A/)) out.push(B('A1 הוא הפלוס ו-A2 המינוס. אם בין ההדקים של הממסר שלכם אין רכיב הגנה קטן, הוסיפו דיודה 1N4007, עם הפס שלה אל A1.', 'A1 is plus and A2 is minus. If your contactor has no small protection part between the tabs, add a 1N4007 diode with its band towards A1.'));
     if (any('fuse', /^A$/) && w.g !== '10') out.push(B('הקטע הזה עוד לא מוגן בנתיך, לכן משאירים אותו קצר ככל האפשר.', 'This piece is not protected by the fuse yet, so keep it as short as you can.'));
+    if (any('duo', /^(AN|IN|GND)/)) out.push(B('חותכים את כבל ה-Grove באמצע: צד אחד נכנס לבקר, ואת החוטים של הצד השני מחברים למחברי דופונט.', 'Cut the Grove cable in the middle: one side plugs into the driver, and the wires of the other side get Dupont connectors.'));
+    if (any('relay', /^1/)) out.push(B('בדקו על דופן הממסר איזה מגע הוא 11, איזה 14 ואיזה 12. המספרים על הבסיס עוזרים.', 'Check on the side of the relay which contact is 11, which is 14 and which is 12. The numbers on the socket help.'));
+    if (any('psu')) out.push(B('הספק מנותק מהחשמל. בדקו במולטימטר איזה חוט הוא הפלוס לפני שמחברים.', 'The supply is unplugged. Check with a multimeter which wire is plus before joining it.'));
+    if (any('estop', /^C|^NC/) && v === undefined) out.push(B('הלחצן נמצא על קו ה-Enable. בין NC למינוס מוסיפים נגד 10kΩ, במחבר הידיות.', 'The button sits on the enable line. Add a 10 kΩ resistor from NC to minus, in the lever connector.'));
     if (any('receiver')) out.push(B('בדקו על המקלט איזו שורת פינים היא האות, איזו + ואיזו −.', 'Check on the receiver which row of pins is signal, which is + and which is −.'));
     if (any('buck') && v === '5') out.push(B('בממיר שבקישור החוט הזה צהוב.', 'On the converter in the link this lead is yellow.'));
     return out;
@@ -587,10 +656,11 @@
     var W = wiring(d), by = {}; d.parts.forEach(function (p) { by[p.id] = p; });
     return (d.wires || []).map(function (w, i) {
       var ka = kindOf(by[w.a[0]]), kb = kindOf(by[w.b[0]]), v = W.on.V[W.on.root(key(w.a))], has = function (k) { return ka === k || kb === k; }, st, r = route(d, G, w, i);
-      if (has('battery') || has('fuse40')) st = 6; else if (has('motor')) st = 2; else if (v === undefined) st = 0;
-      else if (w.g === '10' || atDriver(by, w)) st = v === '0' ? 3 : 4; else if (v === '5' || (v === '0' && !has('contactor'))) st = 1; else st = 5;
-      var flip = ka === 'battery', A = flip ? w.b : w.a, Z = flip ? w.a : w.b;      // the battery end is always done last
-      return { w: w, no: i + 1, stage: st, last: has('battery') && (w.a[1] === 'N' || w.b[1] === 'N') ? 1 : 0, notes: notes(by, w, W), len: r ? cutLen(r.len) : 0, a: { name: endName(d, A), fit: by[A[0]] && term(by[A[0]], A[1]) ? fitOf(by[A[0]], A[1]).name : null }, b: { name: endName(d, Z), fit: by[Z[0]] && term(by[Z[0]], Z[1]) ? fitOf(by[Z[0]], Z[1]).name : null } };
+      var toMotor = has('motor') || [w.a, w.b].some(function (e, q) { return ((q ? kb : ka) === 'driver' && /^M[PM]$/.test(e[1])) || ((q ? kb : ka) === 'duo' && /^M/.test(e[1])); });
+      if (has('battery') || has('fuse40') || has('psu')) st = 6; else if (toMotor) st = 2; else if (v === undefined) st = 0;
+      else if (w.g === '10' || w.g === '14') st = v === '0' ? 3 : 4; else if (v === '5' || (v === '0' && !has('contactor') && !has('relay'))) st = 1; else st = 5;
+      var flip = ka === 'battery' || ka === 'psu', A = flip ? w.b : w.a, Z = flip ? w.a : w.b;      // the battery end is always done last
+      return { w: w, no: i + 1, stage: st, last: (has('battery') || has('psu')) && (w.a[1] === 'N' || w.b[1] === 'N') ? 1 : 0, notes: notes(by, w, W), len: r ? cutLen(r.len) : 0, a: { name: endName(d, A), fit: by[A[0]] && term(by[A[0]], A[1]) ? fitOf(by[A[0]], A[1]).name : null }, b: { name: endName(d, Z), fit: by[Z[0]] && term(by[Z[0]], Z[1]) ? fitOf(by[Z[0]], Z[1]).name : null } };
     }).sort(function (x, y) { return x.stage - y.stage || x.last - y.last || x.no - y.no; });
   }
   /* the wire to buy: by size and colour, in metres; and the ends, by kind */
@@ -605,13 +675,13 @@
   /* which Pico pin does what, for the program */
   function pinMap(d) {
     var W = wiring(d), rows = [], by = {}; d.parts.forEach(function (p) { by[p.id] = p; });
-    W.drivers.forEach(function (q) { ['RPWM', 'LPWM', 'REN', 'LEN'].forEach(function (t) { var g = q.s[t].io[0]; if (g) rows.push({ io: g.io, pin: g.pin, to: B(nameOf(d, by[q.id]).he + ', ' + KINDS.driver.T[t].n, nameOf(d, by[q.id]).en + ', ' + KINDS.driver.T[t].n) }); }); });
+    W.drivers.forEach(function (q) { q.c.sig.forEach(function (t) { var g = q.s[t].io[0], x = L2(term(q.p, t).n), old = g && rows.filter(function (y) { return y.io === g.io; })[0]; if (!g) return; if (old) { old.to = B(old.to.he + ' ו-' + x.he, old.to.en + ' and ' + x.en); return; } rows.push({ io: g.io, pin: g.pin, to: B(nameOf(d, by[q.id]).he + ', ' + x.he, nameOf(d, by[q.id]).en + ', ' + x.en) }); }); });
     W.receivers.forEach(function (r) { if (r.ibus[0]) rows.push({ io: r.ibus[0].io, pin: r.ibus[0].pin, to: B(nameOf(d, by[r.id]).he + ', i-BUS', nameOf(d, by[r.id]).en + ', i-BUS') }); });
     return rows.sort(function (a, b) { return a.io - b.io; });
   }
 
   P.robotElec = {
-    KINDS: KINDS, FITS: FITS, GAUGES: GAUGES, COLORS: COLORS, STAGES: STAGES, PICO: PICO, kindOf: kindOf, terms: terms, term: term, place: place, at: at, nameOf: nameOf, endName: endName, termName: termName, hasElec: hasElec,
+    KINDS: KINDS, FITS: FITS, GAUGES: GAUGES, COLORS: COLORS, STAGES: STAGES, PICO: PICO, CHANNELS: CHANNELS, kindOf: kindOf, isSource: isSource, hasCoil: hasCoil, terms: terms, term: term, place: place, at: at, nameOf: nameOf, endName: endName, termName: termName, hasElec: hasElec,
     live: live, wiring: wiring, check: check, power: power, suggest: suggest, joinError: joinError, addWire: addWire, prune: prune, route: route, cutLen: cutLen, steps: steps, shopping: shopping, pinMap: pinMap, maxOf: maxOf, L2: L2, fast: false
   };
 })(window.PICO);

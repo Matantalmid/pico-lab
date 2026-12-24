@@ -176,6 +176,27 @@
       l.scale.set(b.max[0] - b.min[0] + 0.5, b.max[1] - b.min[1] + 0.5, b.max[2] - b.min[2] + 0.5);
       l.renderOrder = 20; (group || marksG).add(l);
     }
+    /* the holes and the cable tie slots that the parts need in their plate, on both faces of it */
+    var laterMat = new THREE.LineBasicMaterial({ color: 0x5b6b78, transparent: true, opacity: 0.45 });       // the frames of what is not built yet
+    var holeGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 14), holeMat = new THREE.MeshBasicMaterial({ color: 0x15181b }), slotGeo = new THREE.BoxGeometry(1, 1, 1);
+    function drawHoles(A, only) {
+      if (!P.robotBuild || P.robotElec.fast) return;
+      store.d.parts.forEach(function (p) {
+        var g = A.G[p.id];
+        if (p.type !== 'plate' || !g || g.bad || (only && !only[p.id])) return;
+        var H = P.robotBuild.holes(store.d, A, p.id), n = new THREE.Vector3().setComponent(g.k, 1), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n), o = new THREE.Object3D();
+        function lay(geo, list, size) {
+          if (!list.length) return;
+          var im = new THREE.InstancedMesh(geo, holeMat, list.length);
+          list.forEach(function (h, i) { var c = H.view.back(h.x, h.y); o.position.set(c[0], c[1], c[2]); size(h); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+          marksG.add(im);
+        }
+        o.quaternion.copy(q);
+        lay(holeGeo, H.holes, function (h) { o.scale.set(h.d / 10, 0.62, h.d / 10); });
+        o.quaternion.set(0, 0, 0, 1);
+        lay(slotGeo, H.slots, function (h) { var s = [0, 0, 0], up = g.a === 1 ? g.a : g.t; s[g.k] = 0.62; s[up] = h.h / 10; s[3 - up - g.k] = h.w / 10; o.scale.set(s[0], s[1], s[2]); });
+      });
+    }
     /* a red frame on what stands in the way of a move or of a new part */
     function showBlock(ids) {
       if (!blockG.children.length && !(ids && ids.length)) return;
@@ -186,9 +207,11 @@
     function refresh() {
       var A = store.A;
       clear(partsG); byId = {};
+      var stepV = store.build.vis, later = [];
       store.d.parts.forEach(function (p) {
         var g = A.G[p.id];
         if (!g || g.bad) return;
+        if (stepV && !stepV[p.id]) { if (store.build.all && p.type !== 'label') later.push(g); return; }      // building step by step: only what is already in place, and the part of this step
         if (p.type === 'deck' && store.wire.on) return;            // the deck and crates stand aside while wiring, so the electronics are seen from above too
         var m = kit.mesh(g);
         m.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -196,8 +219,18 @@
         byId[p.id] = m; partsG.add(m);
       });
       applyJoints();
-      wires.draw();
+      wires.draw(); wires.group.visible = !store.build.on;
       clear(marksG);
+      drawHoles(A, stepV);
+      later.forEach(function (g) { outline(g, laterMat); });
+      if (stepV) Object.keys(stepV).forEach(function (id) { if (stepV[id] === 2 && A.G[id] && !A.G[id].bad) outline(A.G[id], pickMat); });
+      /* the number written on every profile */
+      if (store.build.nums) Object.keys(store.build.nums).forEach(function (id) {
+        var g = A.G[id];
+        if (!g || g.bad || (stepV && !stepV[id])) return;
+        var tag = kit.textSprite(store.build.nums[id], 1, stepV && stepV[id] === 2 ? '#1f6feb' : null), k = Math.max(0.35, Math.min(1, orb.r / 380));
+        tag.scale.multiplyScalar(0.8 * k); tag.position.set(g.c[0], g.c[1], g.c[2]); tag.renderOrder = 41; if (tag.material) tag.material.depthTest = false; marksG.add(tag);
+      });
       focusIds.forEach(function (id) { if (A.G[id] && !A.G[id].bad && id !== store.sel) outline(A.G[id], badMat); });
       if (chainFirst && A.G[chainFirst] && !A.G[chainFirst].bad) outline(A.G[chainFirst], pickMat);
       var sg = store.sel && A.G[store.sel];
@@ -214,14 +247,14 @@
       }
       /* the names the students gave their parts, written above them */
       store.d.parts.forEach(function (p) {       // a small name above every electrical part; outside the wiring tab, only for the ones on a plate that were given a name
-        if (!store.wire.on && (p.type !== 'elec' || !p.name)) return;
+        if (stepV ? stepV[p.id] !== 2 : !store.wire.on && (p.type !== 'elec' || !p.name)) return;
         var g = A.G[p.id], b = store.names && P.robotElec.kindOf(p) && p.type !== 'motor' && g && !g.bad && boxFor(g, A);
         if (!b) return;
         var tag = kit.textSprite(String(store.shortName(p)).slice(0, 40), 0.86);
         tag.scale.multiplyScalar(0.21); tag.position.set((b.min[0] + b.max[0]) / 2, b.max[1] + 0.9, (b.min[2] + b.max[2]) / 2); if (g.k !== 1 && g.sg) tag.position.setComponent(g.k, g.sg > 0 ? b.max[g.k] : b.min[g.k]);
         marksG.add(tag);
       });
-      if (store.names && !store.wire.on) store.d.parts.forEach(function (p) {
+      if (store.names && !store.wire.on && !store.build.on) store.d.parts.forEach(function (p) {
         var g = A.G[p.id], b = p.name && p.type !== 'elec' && g && !g.bad && boxFor(g, A);
         if (!b) return;
         var tag = kit.textSprite(String(p.name).slice(0, 40));
@@ -232,7 +265,7 @@
       placePerson();
       buildHandles(sg && !sg.bad ? sg : null);
       hScale();
-      bed.visible = !!store.bed;
+      bed.visible = !!store.bed && !store.build.on;
       scene.updateMatrixWorld(true);                 // so the very next pointer event hits the new meshes
       if (store.run || rig || store.motorDir) spin();
       dirty = true;
@@ -337,7 +370,7 @@
     function buildHandles(g) {
       clear(handlesG); handles = [];
       rotGeos.forEach(function (q) { q.dispose(); }); rotGeos = [];
-      if (!g || store.tool || (store.wire.on && (store.wire.view !== 'join' || store.wire.from))) return;
+      if (!g || store.tool || store.build.on || (store.wire.on && (store.wire.view !== 'join' || store.wire.from))) return;
       var p = g.part, b = boxFor(g, store.A), c = [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2];
       /* a curved double arrow: click it for a quarter turn about axis k */
       function turner(k) {
@@ -821,6 +854,15 @@
         return C.animateTo(fitTo(b.min, b.max, v ? v[0] + 0.22 : orb.th, v ? v[1] - 0.1 : orb.ph, 50));
       },
       focusPart: function (id) { focus([id], true); },
+      /* the part of a building step, with some of what it sits on around it; `near`: the step is done on the table, so only its own parts matter */
+      focusStep: function (ids, near) {
+        var lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], any = false;
+        ids.forEach(function (id) { var g = store.A.G[id], b = g && !g.bad && boxFor(g, store.A); if (!b) return; any = true; for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], b.min[k]); hi[k] = Math.max(hi[k], b.max[k]); } });
+        if (!any) return;
+        var th = orb.th, ph = Math.min(orb.ph, 1.25), side = (lo[2] + hi[2]) / 2 >= -1 ? 1 : -1;
+        if (Math.sin(orb.th) > -2) th = side > 0 ? 0.62 : Math.PI - 0.62;
+        C.animateTo(fitTo(lo, hi, th, ph, near ? 70 : 150));
+      },
       zoom: function (f) { C.zoomBy(f); },
       /* where a part is on the screen (page pixels), for the tour's "show me"; null when it is not in front of the camera */
       toScreen: function (id) {

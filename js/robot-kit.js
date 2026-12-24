@@ -13,7 +13,7 @@
       alu: M(0xc9ced3, 0.55, 0.42), slot: M(0x3a4247, 0.3, 0.7), steel: M(0xaab2b8, 0.8, 0.3), dark: M(0x2a3136, 0.5, 0.5),
       cast: M(0x2c4a5e, 0.35, 0.6), rubber: M(0x17191b, 0.0, 0.95), rim: M(0xbfc5ca, 0.7, 0.35), chain: M(0x6f777d, 0.8, 0.35),
       motor: M(0x1d2023, 0.4, 0.5), black: M(0x15171a, 0.1, 0.7), red: M(0xd9262c, 0.1, 0.5), yellow: M(0xf2c230, 0.1, 0.6),
-      grey: M(0x7d868c, 0.2, 0.7), wood: M(0x9a7748, 0.0, 0.9), woodD: M(0x6e5332, 0.0, 0.9), green: M(0x3fb950, 0.0, 0.6)
+      grey: M(0x7d868c, 0.2, 0.7), wood: M(0x9a7748, 0.0, 0.9), woodD: M(0x6e5332, 0.0, 0.9), green: M(0x3fb950, 0.0, 0.6), plastic: M(0x7f97a8, 0.05, 0.45)
     };
     /* the detailed models (js/robot-meshes.js, in mm): unpacked the first time each one is needed */
     var models = {}, modelMats = {}, creased = Math.cos(38 * Math.PI / 180);
@@ -118,10 +118,11 @@
         return true;
       }
       /* stand an electrical part in the frame that robot-design.js worked out for it */
-      function stand(sx, sy, sz) {
-        grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().fromArray(g.ex), new THREE.Vector3().fromArray(g.ey), new THREE.Vector3().fromArray(g.ez)));
+      function stand() {
+        var X = new THREE.Vector3().fromArray(g.ex), Y = new THREE.Vector3().fromArray(g.ey), Z = new THREE.Vector3().fromArray(g.ez);
+        grp.scale.set(X.length(), Y.length(), Z.length());         // longer or shorter than 1 when the real part was measured and is not the catalogue size
+        grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X.normalize(), Y.normalize(), Z.normalize()));
         grp.position.fromArray(g.base);
-        if (sx) grp.scale.set(sx, sy, sz);
       }
       function spinner(sgn, body, ratio) { var s = new THREE.Group(); grp.add(s); spins.push({ obj: s, sgn: sgn, body: body, chain: ratio }); return s; }
       function sprocket(n, parent) {
@@ -233,10 +234,21 @@
         cylZ(4.9, 11, ms > 1.1 ? 'red' : 'motor', 0, 0, -12.5, mg); cylZ(5.05, 1.2, 'steel', 0, 0, -18.4, mg);
         cylZ(0.85, 4, 'steel', 0, 0, -0.5, mg);
       } else if (t === 'elec' || ((t === 'battery' || t === 'estop') && p.real)) {      // an electrical part: its model, or a plain box until there is one
-        var ek = t === 'elec' ? p.kind : t, es = P.robotElec.KINDS[ek].size, own = null;
-        if (p.real === 'data') { var pg = P.robotDesign.BATS.data; own = [pg[0] / es[0], pg[1] / es[1], pg[2] / es[2]]; }
-        stand(own && own[0], own && own[1], own && own[2]);
-        if (!detail(ek)) box(es[0], es[1], es[2], ek === 'battery' ? 'black' : 'grey', 0, 0, es[2] / 2);
+        var ek = t === 'elec' ? p.kind : t, es = P.robotElec.KINDS[ek].size;
+        stand();
+        if (detail(ek)) { /* drawn */ }
+        else if (ek === 'duo') {                     // the board, its row of power terminals, the two signal sockets and the cooling plate
+          box(es[0], es[1], 0.2, 'green', 0, 0, 0.6); box(es[0] * 0.96, es[1] * 0.5, 2.2, 'dark', 0, 0.3, 1.8);
+          for (i = 0; i < 6; i++) box(1.1, 1.2, 1.6, 'cast', [-4.1, -2.9, -0.7, 0.7, 2.9, 4.1][i], -es[1] / 2 + 0.7, 1.4);
+          box(2.4, 0.8, 0.8, 'plastic', -1.9, 3.6, 1.1); box(2.4, 0.8, 0.8, 'plastic', 1.2, 3.6, 1.1);
+        } else if (ek === 'start') {                 // the box of the button, its collar and a green cap
+          box(es[0], es[1], 4.2, 'grey', 0, 0, 2.1); cylZ(1.45, 0.5, 'steel', 0, 0, 4.45); cylZ(1.15, 1.2, 'green', 0, 0, 5.3);
+        } else if (ek === 'relay') {                 // the socket, and the clear relay plugged into it
+          box(es[0], es[1], 2.6, 'dark', 0, 0, 1.3); box(es[0] * 0.92, 2.9, 3.9, 'plastic', 0, 0, 4.5); box(es[0] * 0.5, 1.6, 0.1, 'yellow', 0, 0, 6.46);
+          [-1, 1].forEach(function (q0) { for (i = -1; i <= 1; i++) cylZ(0.24, 0.2, 'steel', i * 0.7, q0 * 3.0, 2.65); });
+        } else if (ek === 'psu') {                   // an enclosed desktop supply: a black brick with a light
+          box(es[0], es[1], es[2], 'black', 0, 0, es[2] / 2); box(5.5, 3.6, 0.05, 'plastic', -2, 0, es[2] + 0.02); cylZ(0.2, 0.1, 'green', 6.6, 1.8, es[2] + 0.03);
+        } else box(es[0], es[1], es[2], ek === 'battery' ? 'black' : 'grey', 0, 0, es[2] / 2);
       } else if (t === 'battery' || t === 'control') {
         place(c, g.k, g.sg, g.t, 1);
         var D = g.dims;
