@@ -560,7 +560,7 @@
   function notes(by, w, W) {
     var out = [], ends = [w.a, w.b].map(function (e) { return { k: kindOf(by[e[0]]), t: e[1] }; }), v = W.on.V[W.on.root(key(w.a))];
     function any(k, re) { return ends.some(function (e) { return e.k === k && (!re || re.test(e.t)); }); }
-    if (any('driver', /^(BP|BM|MP|MM)$/)) out.push(B('חברו לפי הכיתוב שעל הכרטיס, לא לפי המיקום במודל.', 'Follow the print on the board, not the place in the model.'));
+    if (any('driver', /^(BP|BM|MP|MM)$/)) out.push(B('חברו לפי הכיתוב שעל הכרטיס, לא לפי המיקום במודל.', 'Follow the print on the board, not the place in the model.'), B('ארבעה כבלי 10 AWG כנראה לא ייכנסו זה ליד זה להדקים הירוקים. מדדו אותם, ואם צריך לחצו לקצה הכבל סיכת כבל דקה.', 'Four 10 AWG cables probably do not fit side by side in the green terminals. Measure them, and if needed crimp a thin pin terminal on the end of the cable.'));
     if (any('xt90', /^A/)) out.push(B('הלחימו את ה-XT90 על השולחן, לפני שהכבל נוגע במצבר. לצד המצבר הולך החצי שהמגעים שלו מוסתרים (נקבה).', 'Solder the XT90 on the bench, before the cable touches the battery. The battery side gets the half with hidden contacts (female).'));
     if (any('battery', /^P$/)) out.push(B('הנתיך של 40A נשאר בחוץ. אחרי ההידוק מכסים את הקוטב בכיסוי גומי.', 'Leave the 40 A fuse out. Once tightened, cover the post with a rubber boot.'));
     if (any('battery', /^N$/)) out.push(B('זה הכבל האחרון. כלי שנוגע בו ובפלוס ביחד יוצר קצר, לכן קודם מכסים את הפלוס.', 'This is the last cable. A tool that touches it and the plus together makes a short, so cover the plus first.'));
