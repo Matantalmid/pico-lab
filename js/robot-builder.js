@@ -119,6 +119,12 @@
     var dmm = P.robotMeter ? P.robotMeter(THREE, { kit: kit, store: store, el: el, cam: cam }) : null; store.dmm = dmm;      // the multimeter at the side of the screen
     var wires = P.robotWires(THREE, kit, store); scene.add(wires.group); wires.group.matrixAutoUpdate = false;
     scene.add(partsG); scene.add(ghostG); scene.add(marksG); scene.add(handlesG); scene.add(measureG);
+    /* the switches that move, and the wire under the pointer */
+    function meshOf(id) { return byId[id]; }
+    var mover = P.robotMove ? P.robotMove(THREE, { scene: scene, store: store, kit: kit, el: el, mesh: meshOf, free: function () { return freeArea(); }, outline: outline, dirty: function () { dirty = true; }, flex: function (end) { wires.flex(end); if (trace && trace.id()) trace.redo(); },
+      tags: function (fn) { marksG.children.forEach(function (o) { if (o.isSprite) fn(o); }); if (trace) fn(trace._.G); } }) : null;
+    var trace = P.robotTrace ? P.robotTrace(THREE, { scene: scene, store: store, el: el, cam: cam, wires: wires, mesh: meshOf, free: function () { return freeArea(); }, far: function () { return orb.r; }, glow: function () { glow = true; } }) : null;
+    store.moved = function (kind, text, near) { if (mover) mover.show(kind, text, near); }; store.pressed = function () { if (mover) mover.press(); };
     var ghostOk = new THREE.MeshBasicMaterial({ color: 0x2ecc71, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
     var ghostBad = new THREE.MeshBasicMaterial({ color: 0xe5484d, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
     var edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), coneGeo = new THREE.ConeGeometry(1.5, 4.2, 14), cubeGeo = new THREE.BoxGeometry(3, 3, 3);
@@ -248,9 +254,9 @@
         m.updateMatrix(); m.userData.rest = m.matrix.clone();      // where it stands when no joint has moved it
         byId[p.id] = m; partsG.add(m);
       });
-      applyJoints();
+      applyJoints(); if (mover) mover.sync();
       drawBolts(A);
-      wires.draw(); wires.group.visible = hands || !store.build.on;
+      wires.draw(); if (trace) trace.redo(); wires.group.visible = hands || !store.build.on;
       clear(marksG);
       drawHoles(A, stepV, hands ? play.drilled : null);
       later.forEach(function (g) { outline(g, laterMat); });
@@ -756,15 +762,15 @@
     /* a light frame on the part under the pointer, and a cursor that says what a press will do */
     var ghostPend = null, hoverPend = null, spotLast = false;
     /* the terminal under the pointer, in the wiring tab */
-    function spotAt(e) {
+    function spotAt(e, hit) {
       if (!store.wire.on || !/^(join|meter|fault|solo)$/.test(store.wire.view)) return null;
-      var hit = ray.intersectObjects(partsG.children, true)[0];
+      if (hit === undefined) hit = ray.intersectObjects(partsG.children, true)[0];
       return wires.pick(e, el, cam, hit ? hit.distance : Infinity, touchy);
     }
     /* a click in the wiring tab: a terminal, a clip on the frame while a wire is being pulled, or a wire */
     function wireClick(e) {
       var W = store.wire, s = spotAt(e), hit, g, hw;
-      if (s) { wires.clearHover(); store.wireTerminal(s.e); return true; }
+      if (s) { wires.clearHover(); store.wire.hi = null; store.wireTerminal(s.e); return true; }
       if (W.from && W.view !== 'solo') {
         hit = hitPart(); g = hit && hit.id && store.A.G[hit.id];
         if (g && (g.type === 'profile' || g.type === 'plate')) {
@@ -773,14 +779,24 @@
         }
         return true;
       }
-      hw = wires.hitWire(ray); hit = ray.intersectObjects(partsG.children, true)[0];
+      hit = ray.intersectObjects(partsG.children, true)[0];
+      if (tracing()) { hw = near(e, hit, touchy); if (!hw) { if (store.wire.hi) store.wire.hi = store.wire.sel = null; return false; } store.wirePick(hw.id); store.wire.hi = store.wire.sel; trace.redo(); dirty = true; return true; }
+      hw = wires.hitWire(ray);
       if (hw && (!hit || hw.dist < hit.distance)) { store.wirePick(hw.id); return true; }
       return false;
+    }
+    /* the views where a wire lights up from end to end. On an electrical part only a wire that is really under the pointer counts, so that the part can still be chosen */
+    function tracing() { return !!trace && store.wire.on && !store.build.on && /^(join|power|meter|fault|solo|what|run)$/.test(store.wire.view); }
+    function near(e, hit, touch) {
+      var q = trace.pick(e, hit, touch), o = hit && hit.object; if (!q) return null; while (o && !o.userData.id) o = o.parent;
+      var g = o && store.A.G[o.userData.id]; return g && P.robotElec.kindOf(g.part) && (q.off > 0.6 || q.away > hit.distance) ? null : q;
     }
     function doHover(at) {
       aim(at);
       if (store.wire.on) {
-        var sp = spotAt(at), ph = sp ? null : hitPart();
+        var h0 = ray.intersectObjects(partsG.children, true)[0] || null, sp = spotAt(at, h0), wi = !sp && !store.wire.from && tracing() ? near(at, h0) : null, ph = sp || wi ? null : hitPart();
+        if (trace) trace.hover(wi ? wi.id : null);
+        if (wi) { el.style.cursor = 'pointer'; if (spotLast) { wires.clearHover(); spotLast = false; } if (hoverId) { hoverId = null; clear(hoverG); } dirty = true; return; }
         if (sp || store.wire.from || spotLast) { wires.hover(sp, ph && ph.pt, orb.r); dirty = true; }
         spotLast = !!sp || !!store.wire.from;
         if (sp) { el.style.cursor = 'crosshair'; if (hoverId) { hoverId = null; clear(hoverG); } return; }
@@ -812,7 +828,7 @@
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', function (e) { delete ptrs[e.pointerId]; pinch = 0; if (drag && drag.mode === 'play') play.cancel(); if (drag && drag.live) store.dragEnd(); drag = null; showBlock(null); });
     el.addEventListener('pointerleave', function () {
-      ghostPend = hoverPend = null;
+      ghostPend = hoverPend = null; if (trace) trace.hover(null);
       if (store.tool) { clear(ghostG); dirty = true; }
       if (hoverId) { hoverId = null; clear(hoverG); dirty = true; }
       showBlock(null); el.style.cursor = '';
@@ -866,12 +882,13 @@
       if (went && go) { tired = gap > 62 ? tired + 1 : Math.max(0, tired - 1); if (tired > 24 && weak < 2) { weak++; tired = 0; if (weak === 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() * 0.7)); size(); } } }
       if (weak > 1 && turned !== bare) { bare = turned; kit.look.show(!bare); }
       if (dirty) renderer.shadowMap.needsUpdate = true;
-      renderer.render(scene, cam); if (dmm) dmm.render(renderer); dirty = turned = glow = false; went = go;
+      if (mover) mover.render(renderer);
+      renderer.render(scene, cam); if (trace) trace.names(); if (dmm) dmm.render(renderer); dirty = turned = glow = false; went = go;
     }
 
     var last = performance.now();
     function frame(now) {
-      if (!host.isConnected) { if (P.robotSound) P.robotSound.quiet(); if (dmm) dmm.dispose(); wires.dispose(); kit.dispose(); renderer.dispose(); return; }       // the page was left
+      if (!host.isConnected) { if (P.robotSound) P.robotSound.quiet(); if (mover) mover.dispose(); if (trace) trace.dispose(); if (dmm) dmm.dispose(); wires.dispose(); kit.dispose(); renderer.dispose(); return; }       // the page was left
       var gap = now - last, dt = Math.min(0.05, gap / 1000); last = now;
       if (rig) { jointT += dt; driveStep(dt); spin(); applyJoints(); if (rig.dl !== undefined) steerAt(rig.dl); dirty = true; }
       else if (store.motorDir) {
@@ -883,6 +900,8 @@
       if (P.robotSound) P.robotSound.frame(store.wire.on ? store.motorDir : null, store.wireLab && store.wireLab.stall());
       C.tick(now);
       flushDrag();
+      if (mover && mover.tick(now)) dirty = true;
+      if (trace && trace.tick(now)) glow = true;
       if (wires.tick(now)) glow = true;                 // the current runs in the wires
       if (dmm && dmm.tick(now)) glow = true;
       var t = play && play.tick(now); if (t === 'glow') glow = true; else if (t) dirty = true;
@@ -916,7 +935,7 @@
     requestAnimationFrame(frame);
 
     api = {
-      wiring: function () { wires.draw(); dirty = true; },
+      wiring: function () { if (mover) mover.sync(); wires.draw(); if (trace) trace.redo(); dirty = true; }, mover: mover, trace: trace,
       refresh: refresh, setView: setView, play: play, focus: function (ids) { focus(ids); }, fit: function () { C.animateTo(fitView()); },
       /* the selected part to the middle of the view, or the whole robot when nothing is selected */
       focusSel: function () { if (store.sel && store.A.G[store.sel]) focus([store.sel], true); else C.animateTo(fitView()); },

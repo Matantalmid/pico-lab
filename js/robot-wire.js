@@ -14,7 +14,8 @@
     G.add(marks); G.add(live); G.add(flow);
     var cables = new THREE.Group(); G.add(cables);
     var fxG = new THREE.Group(), fx = null, puffTex = null; G.add(fxG);
-    var spots = [], routes = {}, tails = {};
+    var ghosts = new THREE.Group(); G.add(ghosts);
+    var spots = [], routes = {}, tails = {}, laid = {}, plugs = {}, before = null;
     function mat(hex, o) {
       var k = hex + '|' + (o || '');
       if (mats[k]) return mats[k];
@@ -66,6 +67,80 @@
     }
     function empty(group) { while (group.children.length) { var c = group.children[0]; group.remove(c); c.traverse(function (o) { if (o.userData.own && o.geometry) o.geometry.dispose(); if (o.userData.ownMat) o.material.dispose(); if (o.isSprite) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } if (o.isInstancedMesh && o.dispose) o.dispose(); }); } }
 
+    /* ---------- the end of a wire that is moved: the wire follows it, less and less along the way. va, vb: how far each end went ---------- */
+    function pulled(r, va, vb) {
+      if (!r || (!va && !vb)) return r;
+      var p = r.pts, at = [0], k, len = 0, L, q = [], u;
+      for (k = 1; k < p.length; k++) at.push(len += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1], p[k][2] - p[k - 1][2]));
+      L = Math.min(11, len * 0.48);
+      function fall(u) { return u >= 1 ? 0 : (1 - u) * (1 - u) * (1 + 2 * u); }
+      function add(pt, s) { var a = va ? fall(s / L) : 0, b = vb ? fall((len - s) / L) : 0; q.push([0, 1, 2].map(function (i) { return pt[i] + (va ? va[i] * a : 0) + (vb ? vb[i] * b : 0); })); }
+      for (k = 0; k < p.length; k++) {
+        if (k) { var d = at[k] - at[k - 1], n = Math.min(40, Math.floor(d / 0.7)); if (at[k - 1] < L || at[k] > len - L) for (u = 1; u <= n; u++) { var f = u / (n + 1); add([0, 1, 2].map(function (i) { return p[k - 1][i] + (p[k][i] - p[k - 1][i]) * f; }), at[k - 1] + d * f); } }      // a straight piece gets more points, so that it can bend
+        add(p[k], at[k]);
+      }
+      function end(e, v) { return v ? { p: [0, 1, 2].map(function (i) { return e.p[i] + v[i]; }), d: e.d } : e; }
+      return { pts: q, len: r.len, a: end(r.a, va), b: end(r.b, vb) };
+    }
+    /* the half of the XT90 that is out takes its cables along (robot-move.js) */
+    function shift(e) { var s = store.pull; return s && s.id === e[0] && s.t[e[1]] ? s.v : null; }
+    function spot(g, id, t) { var at = E.place(g, t), v = at && shift([id, t]); return v ? { p: [0, 1, 2].map(function (i) { return at.p[i] + v[i]; }), d: at.d } : at; }
+    function out(e, by) { var l = Math.hypot(e.d[0], e.d[1], e.d[2]) || 1; return by > 0.001 ? e.d.map(function (x) { return x / l * by; }) : null; }
+    /* the mesh of one wire: the cable, and what is on its two ends */
+    function shape(g, w, r, m, parts, dim) {
+      while (g.children.length) { var c = g.children[0]; g.remove(c); if (c.userData.own) c.geometry.dispose(); }
+      var me = new THREE.Mesh(tube(r.pts, E.GAUGES[w.g].r, w.g === '10' || w.g === '14' ? 9 : 6), m); me.userData.own = true; me.castShadow = !dim; g.add(me);
+      if (!dim) [[w.a, r.a], [w.b, r.b]].forEach(function (q) { var x = parts[q[0][0]] && E.term(parts[q[0][0]], q[0][1]); if (x) ending(x.fit, w, q[1], m, g); });
+    }
+    /* ---------- a wire that was just joined goes into its terminals, and one that was taken off comes out ---------- */
+    var OUT = 2.6, IN = 560, OFF = 460;
+    function ways(w) { return w.id + '|' + w.a.join('.') + '|' + w.b.join('.'); }
+    function changes(d, view, parts, broken) {
+      var is = { view: view, w: {} }, was = before, fresh = [], gone = [], now = performance.now(); (d.wires || []).forEach(function (w) { if (laid[w.id]) is.w[ways(w)] = { w: w, r: laid[w.id].r0 }; }); before = is;
+      if (calm || !was || !view || was.view !== view) { plugs = {}; return; }
+      Object.keys(is.w).forEach(function (k) { if (!was.w[k]) fresh.push(is.w[k]); }); Object.keys(was.w).forEach(function (k) { if (!is.w[k]) gone.push(was.w[k]); });
+      if (!fresh.length && !gone.length) return; if (fresh.length > 6 || gone.length > 6) { plugs = {}; return; }        // another design, not one wire
+      gone.forEach(function (q) {
+        if (q.w.id === broken) return;                        // it did not come out, it tore
+        var to = fresh.filter(function (f) { return f.w.id === q.w.id; })[0], g = new THREE.Group(), hex = own(q.w), m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, transparent: true });
+        ghosts.add(g); g.userData.life = { w: q.w, r: q.r, m: m, t: now, a: !to || to.w.a.join() !== q.w.a.join(), b: !to || to.w.b.join() !== q.w.b.join(), parts: parts };
+      });
+      fresh.forEach(function (q) { var of = gone.filter(function (f) { return f.w.id === q.w.id; })[0]; plugs[q.w.id] = { t: now + (of ? OFF * 0.8 : 0), a: !of || of.w.a.join() !== q.w.a.join(), b: !of || of.w.b.join() !== q.w.b.join() }; });
+    }
+    function plugging(now) {
+      var any = false;
+      Object.keys(plugs).forEach(function (id) {
+        var q = plugs[id], c = laid[id]; if (!c) { delete plugs[id]; return; } any = true;
+        var u = (now - q.t) / IN; if (u < 0) { c.g.visible = false; return; } c.g.visible = true;
+        var both = q.a && q.b, a = q.a ? 1 - soft(both ? u * 2 : u * 1.4) : 0, b = q.b ? 1 - soft(both ? u * 2 - 1 : u * 1.4) : 0;
+        if (u >= 1) { delete plugs[id]; a = b = 0; }
+        shape(c.g, c.w, pulled(c.r, out(c.r.a, a * OUT), out(c.r.b, b * OUT)), c.g.children[0].material, c.parts, c.dim);
+      });
+      ghosts.children.slice().forEach(function (g) {
+        var q = g.userData.life, u = (now - q.t) / OFF; any = true; if (u >= 1) { while (g.children.length) { var c = g.children[0]; g.remove(c); if (c.userData.own) c.geometry.dispose(); } q.m.dispose(); ghosts.remove(g); return; }
+        q.m.opacity = 1 - soft(u * 2 - 1); shape(g, q.w, pulled(q.r, q.a ? out(q.r.a, soft(u * 1.6) * OUT) : null, q.b ? out(q.r.b, soft(u * 1.6) * OUT) : null), q.m, q.parts);
+      });
+      return any;
+    }
+    function soft(u) { return u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u); }
+    /* a wire that tore: two stubs that hang from their terminals */
+    var stub = null;
+    function torn(q, A, parts) {
+      stub = null; if (!q) return; var i = (store.d.wires || []).map(function (w) { return w.id; }).indexOf(q.w.id), r = i >= 0 && E.route(store.d, A.G, q.w, i); if (!r) return;
+      stub = { q: q, r: r, g: new THREE.Group(), parts: parts, still: false }; stub.g.userData.wire = q.w.id; cables.add(stub.g); hang(performance.now());
+    }
+    function hang(now) {
+      if (!stub || stub.still) return false; var u = calm ? 1 : soft((now - stub.q.t) / 420), keep = 0.5 - 0.3 * u, w = stub.q.w, g = stub.g, m = mat(own(w)); stub.still = u >= 1;
+      while (g.children.length) { var c = g.children[0]; g.remove(c); if (c.userData.own) c.geometry.dispose(); }
+      [stub.r, { pts: stub.r.pts.slice().reverse(), a: stub.r.b }].forEach(function (r, k) {
+        var p = pulled(r, null, null).pts, len = 0, at = [0], cutAt, l = [], j; for (j = 1; j < p.length; j++) at.push(len += Math.hypot(p[j][0] - p[j - 1][0], p[j][1] - p[j - 1][1], p[j][2] - p[j - 1][2])); cutAt = Math.min(len * keep, 6 + (1 - u) * len * 0.5); var of = store.A.G[(k ? w.b : w.a)[0]].ez;       // the end hangs away from the parts, so that it is seen
+        for (j = 1; j < p.length; j++) { var n = Math.max(1, Math.ceil((at[j] - at[j - 1]) / 0.8)); for (var h = 0; h < n; h++) { var s = at[j - 1] + (at[j] - at[j - 1]) * h / n, f = h / n; if (s > cutAt) break; l.push([0, 1, 2].map(function (i) { return p[j - 1][i] + (p[j][i] - p[j - 1][i]) * f + (2.6 * of[i] - (i === 1 ? 0.8 : 0)) * u * Math.pow(s / cutAt, 2); })); } }
+        if (l.length < 2) return; var R = E.GAUGES[w.g].r, me = new THREE.Mesh(tube(l, R, 7), m), e = k ? w.b : w.a, last = l[l.length - 1], prev = l[l.length - 2]; me.userData.own = true; me.castShadow = true; g.add(me);
+        ending(E.term(stub.parts[e[0]], e[1]).fit, w, r.a, m, g); along(geoSleeve, mat('#c9713a', 'metal'), last, [last[0] - prev[0], last[1] - prev[1], last[2] - prev[2]], 0, 0.7, R * 0.6, null, g);        // bare copper where it tore
+      });
+      return true;
+    }
+
     /* how a wire looks now: its own colour, its voltage when switched on, or its turn in the assembly */
     function look(w, sim, order) {
       var own = E.COLORS[w.c] ? E.COLORS[w.c].hex : '#8b949b', W = store.wire;
@@ -74,7 +149,7 @@
       return W.sel === w.id || W.flash.indexOf(w.id) >= 0 ? mat(own, 'glow') : mat(own);
     }
     function draw() {
-      empty(cables); empty(marks); empty(live); empty(flow); spots = []; routes = {}; beads = []; lit = [];
+      empty(cables); empty(marks); empty(live); empty(flow); spots = []; routes = {}; beads = []; lit = []; laid = {};
       var A = store.A, W = store.wire, hands = store.hands && store.hands.on() ? store.hands : null;
       var lab = !hands && W.on && LAB.test(W.view) && store.wireScene ? store.wireScene() : null, dimmed = lab && lab.layer ? {} : null;
       var d = lab && lab.d || store.d;               // "Wire it alone" and "What if" show other wires between the same parts
@@ -86,7 +161,7 @@
       (d.wires || []).forEach(function (w, i) {
         var r = E.route(d, A.G, w, i);
         if (!r) return;
-        routes[w.id] = r;
+        var r0 = r; r = pulled(r, shift(w.a), shift(w.b)); routes[w.id] = r;
         if (hands && !hands.wire(w.id)) return;     // built with the hands: only the wires that are already joined
         var m = look(w, sim, order), wait = lab && lab.wave && lab.wave.at[w.id] !== undefined ? lab.wave.t + lab.wave.at[w.id] : 0, then = m;
         if (lab && W.sel === w.id && lab.look) m = mat(own(w), 'glow');
@@ -95,15 +170,15 @@
         if (lab && lab.fx && lab.fx.hot && lab.fx.hot.indexOf(w.id) >= 0) m = mat('#7a1600', 'hot');
         if (lab && lab.burnt && lab.burnt.indexOf(w.id) >= 0) m = mat('#17120f', 'burnt');
         if (wait > performance.now()) m = look(w, { wires: lab.wave.look, dim: dimmed }, null); else wait = 0;
-        var g = new THREE.Group(), me = new THREE.Mesh(tube(r.pts, E.GAUGES[w.g].r, w.g === '10' || w.g === '14' ? 9 : 6), m), dim = (order && order.cur !== w.id && !w.ok) || (dimmed && !dimmed[w.id]);
-        me.userData.own = true; me.castShadow = !dim; g.userData.wire = w.id; g.add(me);
-        if (!dim) { ending(E.term(parts[w.a[0]], w.a[1]).fit, w, r.a, m, g); ending(E.term(parts[w.b[0]], w.b[1]).fit, w, r.b, m, g); }
+        var g = new THREE.Group(), dim = (order && order.cur !== w.id && !w.ok) || (dimmed && !dimmed[w.id]);
+        g.userData.wire = w.id; shape(g, w, r, m, parts, dim); laid[w.id] = { g: g, w: w, r: r, r0: r0, parts: parts, dim: dim };
         if (W.sel === w.id && W.on && W.view === 'join') (w.via || []).forEach(function (q) { var pg = A.G[q.on]; if (pg && pg.c) { var c = new THREE.Mesh(geoDot, mat('#1f6feb', 'glow')); c.scale.setScalar(0.5); c.position.set(pg.c[0] + q.o[0], pg.c[1] + q.o[1], pg.c[2] + q.o[2]); g.add(c); } });
         cables.add(g);
         if (wait) lit.push({ g: g, from: m, to: then, at: wait });
         if (lab && lab.amps && !(dimmed && !dimmed[w.id])) arrows(w, r, lab, wait);
         if (order && order.cur === w.id) current(w, r, parts, own(w));
       });
+      torn(lab && lab.torn, A, parts); changes(d, W.on && !hands && (lab || W.view === 'join') ? W.view : null, parts, lab && lab.torn && lab.torn.w.id); plugging(performance.now());
       if (W.on && (W.view === 'join' || (lab && lab.spots))) terminals(d, A, lab);
       if (lab) { [['r', '#e0222b'], ['b', '#2b2f34']].forEach(function (q) { if (lab[q[0]]) needle(lab[q[0]], q[1], q[0] === 'r' ? 1 : -1, A, parts, q[0]); }); flowing(); }
       if (store.dmm) store.dmm.sync(lab && lab.dmm || null, tails);
@@ -115,9 +190,9 @@
       var len = 0, at = [0], p = r.pts; for (var k = 1; k < p.length; k++) { len += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1], p[k][2] - p[k - 1][2]); at.push(len); }
       if (len < 1.5) return;
       var gap = strong ? 5.5 : cmd ? 3 : 4.2, n = Math.max(1, Math.round(len / gap));
-      beads.push({ p: p, at: at, len: len, n: n, dir: i > 0 ? 1 : -1, size: size, speed: strong ? 13 : cmd ? 17 : 8, hex: strong ? 0xffd400 : cmd ? 0xffffff : 0x7fe7ff, from: wait });
+      beads.push({ id: w.id, p: p, at: at, len: len, n: n, dir: i > 0 ? 1 : -1, size: size, speed: strong ? 13 : cmd ? 17 : 8, hex: strong ? 0xffd400 : cmd ? 0xffffff : 0x7fe7ff, from: wait });
     }
-    var tips = null, X = new THREE.Vector3(), Yv = new THREE.Vector3(0, 1, 0), O = new THREE.Object3D(), tint = new THREE.Color();
+    var tips = null, only = null, X = new THREE.Vector3(), Yv = new THREE.Vector3(0, 1, 0), O = new THREE.Object3D(), tint = new THREE.Color();
     function flowing() {
       tips = null; var n = beads.reduce(function (s, b) { return s + b.n; }, 0); if (!n) return;
       tips = new THREE.InstancedMesh(geoTip, mats.tip || (mats.tip = new THREE.MeshBasicMaterial({ color: 0xffffff })), n); tips.frustumCulled = false; tips.raycast = function () { };
@@ -128,7 +203,7 @@
         for (var k = 0; k < b.n; k++) {
           var s = ((k / b.n + now / 1000 * b.speed / b.len) % 1) * b.len, q; if (b.dir < 0) s = b.len - s;
           var lo = 0, hi = b.at.length - 1; while (hi - lo > 1) { q = (lo + hi) >> 1; if (b.at[q] <= s) lo = q; else hi = q; }
-          var A = b.p[lo], C = b.p[hi], f = (s - b.at[lo]) / Math.max(1e-6, b.at[hi] - b.at[lo]), z = b.from > now ? 0 : b.size * Math.min(1, Math.min(s, b.len - s) / 0.8 + 0.15);
+          var A = b.p[lo], C = b.p[hi], f = (s - b.at[lo]) / Math.max(1e-6, b.at[hi] - b.at[lo]), z = b.from > now || (only && only !== b.id) ? 0 : b.size * Math.min(1, Math.min(s, b.len - s) / 0.8 + 0.15);
           O.position.set(A[0] + (C[0] - A[0]) * f, A[1] + (C[1] - A[1]) * f, A[2] + (C[2] - A[2]) * f);
           X.set(C[0] - A[0], C[1] - A[1], C[2] - A[2]).multiplyScalar(b.dir); if (X.lengthSq() < 1e-9) X.set(0, 1, 0); O.quaternion.setFromUnitVectors(Yv, X.normalize());
           O.scale.set(z, z, z); O.updateMatrix(); tips.setMatrixAt(i++, O.matrix);
@@ -140,8 +215,8 @@
     function tick(now) {
       if (lit.length) lit = lit.filter(function (q) { if (now < q.at) return true; q.g.traverse(function (o) { if (o.material === q.from) o.material = q.to; }); return false; });
       if (tips && beads.length) move(now);
-      if (fx) smoulder(now);
-      return !!(lit.length || fx || (tips && beads.length));
+      if (fx) smoulder(now); var busy = plugging(now); if (hang(now)) busy = true;
+      return !!(busy || lit.length || fx || (tips && beads.length));
     }
     /* ---------- "What if": sparks, smoke, a wire that glows and a fuse that melts ---------- */
     function puff() {
@@ -184,7 +259,7 @@
     var calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     /* a probe of the multimeter, with its point on the terminal */
     function needle(e, hex, side, A, parts, who) {
-      var g = A.G[e[0]], at = g && !g.bad && E.place(g, e[1]); if (!at) return;
+      var g = A.G[e[0]], at = g && !g.bad && spot(g, e[0], e[1]); if (!at) return;
       var x = E.term(parts[e[0]], e[1]), k = x.fit === 'pin' || x.fit === 'grove' ? 0.55 : 1, me = new THREE.Group(), out = g.ez, n = new THREE.Vector3(out[0], out[1], out[2]).addScaledVector(new THREE.Vector3(at.d[0], at.d[1], at.d[2]), -0.25).addScaledVector(new THREE.Vector3(0, 1, 0), 0.45).addScaledVector(new THREE.Vector3(g.ex[0], g.ex[1], g.ex[2]), 0.42 * side).normalize(), d = [n.x, n.y, n.z], col = mat(hex, 'volt');
       along(geoSleeve, mat('#d5dade', 'metal'), at.p, d, 0, 1.6 * k, 0.07 * k + 0.02, null, me); along(geoSleeve, col, at.p, d, 1.5 * k, 2.1 * k, 0.55 * k, null, me); along(geoSleeve, col, at.p, d, 2 * k, 7.5 * k, 0.36 * k, null, me);
       if (store.dmm) {                                // the lead is drawn by the multimeter itself (robot-meter.js), from its socket to the tail of the probe
@@ -216,7 +291,7 @@
         var k = E.kindOf(p), g = A.G[p.id];
         if (!k || !g || g.bad || !g.base) return;
         Object.keys(E.terms(p)).forEach(function (t) {
-          var at = E.place(g, t), x = E.term(p, t);
+          var at = spot(g, p.id, t), x = E.term(p, t);
           if (!at) return;
           var small = x.fit === 'pin', u = used[p.id + '.' + t], must = !u && (x.want || x.sig || x.coil || k === 'motor');
           spots.push({ e: [p.id, t], p: at.p, r: (lab ? 1.3 : 1) * (small ? 0.13 : x.fit === 'lever' || x.fit === 'lead' ? 0.22 : 0.36), c: lab && lab.solo ? (is(W.from) ? 0x1f6feb : u ? 0x2ecc71 : 0xf4f6f8) : lab ? (is(lab.r) ? 0xe0222b : is(lab.b) ? 0x111418 : 0x35c3ff) : u ? 0x2ecc71 : must ? 0xff8a00 : 0xdfe5ea });
@@ -268,9 +343,16 @@
       }
     }
     return {
-      group: G, tube: tube, draw: draw, tick: tick, pick: pick, hitWire: hitWire, hover: hover, clearHover: function () { empty(live); },
+      group: G, tube: tube, draw: draw, ending: ending,
+      /* the XT90 moves: only its own cables are made again. `end`: it stands, so the arrows of the current follow too */
+      flex: function (end) {
+        if (end) { draw(); return; }
+        Object.keys(laid).forEach(function (id) { var c = laid[id], w = c.w, a = shift(w.a), b = shift(w.b); if (!store.pull && !c.flexed) return; if (!a && !b && !c.flexed) return; c.flexed = !!(a || b); c.r = routes[id] = pulled(c.r0, a, b); shape(c.g, w, c.r, c.g.children[0].material, c.parts, c.dim); });
+      },
+      /* the wires that are on show now, with their way: for robot-trace.js. only(id): the arrows of the current run in this wire alone */
+      list: function () { return Object.keys(laid).map(function (id) { return { id: id, w: laid[id].w, r: laid[id].r }; }); }, only: function (id) { only = id; if (tips && beads.length) move(performance.now()); }, beads: function (id) { return beads.filter(function (b) { return b.id === id; }); }, tipGeo: geoTip, tick: tick, pick: pick, hitWire: hitWire, hover: hover, clearHover: function () { empty(live); },
       box: function (id) { var r = routes[id]; if (!r) return null; var lo = r.pts[0].slice(), hi = r.pts[0].slice(); r.pts.forEach(function (p) { for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }); return { lo: lo, hi: hi }; },
-      dispose: function () { clearFx(); if (puffTex) puffTex.dispose(); empty(cables); empty(marks); empty(live); empty(flow); geoTip.dispose(); Object.keys(mats).forEach(function (k) { mats[k].dispose(); }); [geoSleeve, geoBox, geoDot, geoRing].forEach(function (g) { g.dispose(); }); }
+      dispose: function () { clearFx(); if (puffTex) puffTex.dispose(); empty(cables); empty(marks); empty(live); empty(flow); empty(ghosts); geoTip.dispose(); Object.keys(mats).forEach(function (k) { mats[k].dispose(); }); [geoSleeve, geoBox, geoDot, geoRing].forEach(function (g) { g.dispose(); }); }
     };
   };
 

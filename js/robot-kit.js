@@ -17,6 +17,7 @@
       grey: M(0x7d868c, 0.2, 0.7), wood: M(0x9a7748, 0.0, 0.9), woodD: M(0x6e5332, 0.0, 0.9), green: M(0x3fb950, 0.0, 0.6), plastic: M(0x7f97a8, 0.05, 0.45), guard: M(0xf0b429, 0.25, 0.5), strap: M(0x23272b, 0.0, 0.95), brass: M(0xc9a24a, 0.7, 0.35)
     };
     if (THREE.sRGBEncoding) ['alu', 'steel', 'rim'].forEach(function (n) { mat[n].color.convertSRGBToLinear(); });
+    mat.lit = new THREE.MeshBasicMaterial({ color: 0x3dff7a });
     mat.clear = new THREE.MeshStandardMaterial({ color: 0xbfe3f5, metalness: 0.0, roughness: 0.08, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
     /* the detailed models (js/robot-meshes.js, in mm): unpacked the first time each one is needed */
     var models = {}, modelMats = {}, creased = Math.cos(38 * Math.PI / 180);
@@ -59,6 +60,9 @@
       var key = id + '|' + (from || 0) + '|' + (to || '');
       return inks[key] || (inks[key] = look.lines(model(id).slice(from || 0, to).filter(function (b) { return !b.print; }).map(function (b) { return b.geo; })));
     }
+    /* the pieces of a detailed model that move, and the lines of the pieces in `list` alone (js/robot-move.js) */
+    var MOVES = { breaker: { lever: [1] }, estop: { cap: [7, 8] }, xt90: { a: [0, 2] } };
+    function inkOnly(id, list) { var key = id + '#' + list.join(); return inks[key] || (inks[key] = look.lines(model(id).filter(function (b, i) { return !b.print && list.indexOf(i) >= 0; }).map(function (b) { return b.geo; }))); }
     function inkOf(geo, hardOnly) { return geo.userData.ink || (geo.userData.ink = look.lines([geo], false, hardOnly)); }
     /* the section of an aluminium profile, 1 cm long: a T slot in every 4 cm (or 2 cm) of a side, a hole through the middle, and one in every corner of the 40 series */
     var bars = {};
@@ -143,12 +147,15 @@
         grp.position.set(o[0], o[1], o[2]);
         return zs;
       }
+      function piece(n, to) { var q = new THREE.Group(); if (n === 'lit') q.visible = false; (grp.userData.move = grp.userData.move || {})[n] = q; (to || grp).add(q); return q; }
       /* put a detailed model into `parent`; false when there is none, and the simple shape is drawn instead */
       function detail(id, parent) {
         var md = model(id);
         if (!md) return false;
-        md.forEach(function (b) { (parent || grp).add(new THREE.Mesh(b.geo, over || b.mat)); });
-        if (!opts.mat) (parent || grp).add(look.drawn(ink(id)));
+        var to = parent || grp, mv = MOVES[id], hang = {}, still = md.map(function (b, i) { return i; });
+        if (mv) Object.keys(mv).forEach(function (n) { var q = piece(n, to); mv[n].forEach(function (i) { hang[i] = q; still.splice(still.indexOf(i), 1); }); if (!opts.mat) q.add(look.drawn(inkOnly(id, mv[n]))); });
+        md.forEach(function (b, i) { (hang[i] || to).add(new THREE.Mesh(b.geo, over || b.mat)); });
+        if (!opts.mat) to.add(look.drawn(mv ? inkOnly(id, still) : ink(id)));
         return true;
       }
       /* stand an electrical part in the frame that robot-design.js worked out for it */
@@ -271,12 +278,13 @@
           [-1.9, 1.2].forEach(function (q0) { box(2.4, 0.8, 0.8, 'plastic', q0, 3.6, 1.1); for (i = 0; i < 4; i++) box(0.09, 0.09, 0.5, 'steel', q0 - 0.75 + i * 0.5, 3.6, 1.35); });
           [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q0) { cylZ(0.28, 0.5, 'brass', q0[0] * (es[0] / 2 - 0.35), q0[1] * (es[1] / 2 - 0.35), 0.25, null, hex); cylZ(0.27, 0.16, 'steel', q0[0] * (es[0] / 2 - 0.35), q0[1] * (es[1] / 2 - 0.35), 0.78); });
         } else if (ek === 'start') {                 // the box of the button, its collar and a green cap
-          box(es[0], es[1], 4.2, 'grey', 0, 0, 2.1); cylZ(1.45, 0.5, 'steel', 0, 0, 4.45); cylZ(1.15, 1.2, 'green', 0, 0, 5.3);
+          box(es[0], es[1], 4.2, 'grey', 0, 0, 2.1); cylZ(1.45, 0.5, 'steel', 0, 0, 4.45); cylZ(1.15, 1.5, 'green', 0, 0, 5.15, piece('cap'));
         } else if (ek === 'relay') {                 // the socket, and the clear relay plugged into it
-          box(es[0], es[1], 2.6, 'dark', 0, 0, 1.3); box(es[0] * 0.92, 2.9, 3.9, 'plastic', 0, 0, 4.5); box(es[0] * 0.5, 1.6, 0.1, 'yellow', 0, 0, 6.46);
+          box(es[0], es[1], 2.6, 'dark', 0, 0, 1.3); box(es[0] * 0.92, 2.9, 3.9, 'plastic', 0, 0, 4.5); box(es[0] * 0.5, 1.6, 0.1, 'yellow', 0, -0.25, 6.46); cylZ(0.17, 0.1, 'dark', 0, 1, 6.47); cylZ(0.19, 0.12, 'lit', 0, 1, 6.48, piece('lit'));      // the light says that the coil has power
           [-1, 1].forEach(function (q0) { for (i = -1; i <= 1; i++) cylZ(0.24, 0.2, 'steel', i * 0.7, q0 * 3.0, 2.65); });
         } else if (ek === 'psu') {                   // an enclosed desktop supply: a black brick with a light
-          box(es[0], es[1], es[2], 'black', 0, 0, es[2] / 2); box(5.5, 3.6, 0.05, 'plastic', -2, 0, es[2] + 0.02); cylZ(0.2, 0.1, 'green', 6.6, 1.8, es[2] + 0.03);
+          box(es[0], es[1], es[2], 'black', 0, 0, es[2] / 2); box(5.5, 3.6, 0.05, 'plastic', -2, 0, es[2] + 0.02); cylZ(0.2, 0.1, 'dark', 6.6, 2.3, es[2] + 0.03); cylZ(0.22, 0.12, 'lit', 6.6, 2.3, es[2] + 0.03, piece('lit'));
+          box(2.6, 1.7, 0.16, 'dark', 6, 0, es[2] + 0.06); var rk = piece('rock'); rk.position.set(6, 0, es[2] + 0.12); box(2.1, 1.25, 0.5, 'red', 0, 0, 0.08, rk); box(0.09, 0.6, 0.03, 'alu', 0.6, 0, 0.34, rk);
         } else box(es[0], es[1], es[2], ek === 'battery' ? 'black' : 'grey', 0, 0, es[2] / 2);
       } else if (t === 'battery' || t === 'control') {
         place(c, g.k, g.sg, g.t, 1);

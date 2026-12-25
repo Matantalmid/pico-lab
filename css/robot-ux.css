@@ -356,3 +356,14 @@ html[dir="ltr"] .rf-lab .rf-drawer-head { left: auto; right: 9px; }
 }
 @media (max-width: 860px) and (orientation: landscape) { .rf-lab .le-view, html[dir="ltr"] .rf-lab .le-view { padding: 10px 10px 10px calc(48% + 10px); } }
 .lb-pick { margin: 8px 0; padding: 4px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); } .lb-pick summary { min-height: 38px; font-size: .92rem; font-weight: 600; line-height: 38px; cursor: pointer; } .lb-pick .chips { margin: 4px 0 8px; } .lb-pick .chip { min-height: 38px; }
+/* the close-up of a switch that moves (robot-move.js), and the names at the two ends of a wire (robot-trace.js) */
+.lb-lens { position: absolute; z-index: 6; display: grid; justify-items: center; gap: 6px; pointer-events: none; opacity: 0; visibility: hidden; transform: scale(.86); transform-origin: top left; transition: opacity .16s, transform .16s, visibility 0s .16s; }
+.lb-lens.on { opacity: 1; visibility: visible; transform: none; transition: opacity .1s, transform .1s; }
+.lb-lens canvas { box-sizing: border-box; width: 100%; aspect-ratio: 1; border: 4px solid #f2c230; border-radius: 50%; background: #dfe7ec; box-shadow: 0 8px 26px rgba(10, 20, 26, .38); }
+.lb-lens b { max-width: 130%; padding: 4px 12px; border-radius: 12px; background: #14181b; color: #fff; font-size: .92rem; line-height: 1.3; text-align: center; }
+.lb-trace { position: absolute; z-index: 5; inset: 0; overflow: hidden; pointer-events: none; visibility: hidden; } .lb-trace.on { visibility: visible; }
+.lb-trace p { position: absolute; top: 0; left: 0; display: grid; gap: 1px; max-width: min(230px, 56vw); margin: 0; padding: 6px 12px; border-radius: 12px; border-inline-start: 6px solid var(--w, #888); background: #14181b; color: #fff; font-size: .95rem; line-height: 1.25; box-shadow: 0 4px 16px rgba(10, 20, 26, .35); }
+.lb-trace span { color: #cfd9e0; font-size: .84rem; }
+.lb-trace p.far::after { content: '➤'; position: absolute; top: 50%; left: 50%; margin: -9px 0 0 -9px; width: 18px; height: 18px; display: grid; place-items: center; color: #1f6feb; font-size: 1.25rem; line-height: 1; text-shadow: 0 0 3px #fff, 0 0 3px #fff; transform: rotate(var(--turn)) translateX(var(--out, 60px)); }
+@media (max-width: 860px) { .lb-trace p { padding: 4px 9px; font-size: .84rem; } .lb-trace span { font-size: .76rem; } .lb-lens b { font-size: .82rem; padding: 3px 10px; } }
+@media (prefers-reduced-motion: reduce) { .lb-lens, .lb-lens.on { transition: none; } }

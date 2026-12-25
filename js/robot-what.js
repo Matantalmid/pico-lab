@@ -95,7 +95,7 @@
   /* ================= the view ================= */
   var L = {
     h: B('מה יקרה אם', 'What if'), t: B('כאן מותר לטעות. בחרו טעות, נחשו מה יקרה, וראו את זה קורה במודל.', 'Here mistakes are allowed. Choose one, guess what will happen, and see it happen on the model.'),
-    guess: B('מה יקרה?', 'What will happen?'), see: B('מפעילים...', 'Switching on...'), yes: B('ניחשתם נכון', 'You guessed right'), no: B('ניחשתם משהו אחר', 'You guessed something else'), real: B('ובמציאות', 'And in reality'), next: B('לטעות הבאה', 'To the next mistake'), all: B('לכל הטעויות', 'All the mistakes'), again: B('לראות שוב', 'See it again'), left: B('מה עוד עובד עכשיו', 'What still works now'),
+    torn: B('החוט נקרע', 'The wire tore'), guess: B('מה יקרה?', 'What will happen?'), see: B('מפעילים...', 'Switching on...'), yes: B('ניחשתם נכון', 'You guessed right'), no: B('ניחשתם משהו אחר', 'You guessed something else'), real: B('ובמציאות', 'And in reality'), next: B('לטעות הבאה', 'To the next mistake'), all: B('לכל הטעויות', 'All the mistakes'), again: B('לראות שוב', 'See it again'), left: B('מה עוד עובד עכשיו', 'What still works now'),
     fin: B('עברתם על כל הטעויות. עכשיו אתם יודעים ממה להיזהר, ולמה.', 'You went over all the mistakes. Now you know what to be careful of, and why.')
   };
   P.robotWhat = function (cx) {
@@ -107,12 +107,12 @@
     function stand() { var m = g.x.m, end = g.step === 'told' || (g.step === 'run' && !m.spark && !m.stuck); S.sw = V.stand(design(), end ? m.to : m.from, { prog: g.x.prog }); S.lastGo = S.sw.go; S.wave = null; W.jump = false; cx.forget(); }
     function look() { var m = g.x.m, p = (m.spark || m.smoke || [])[0] || m.stuck || m.air; if (p) h.focusPart(p); else if (m.mark && store.d.wires.some(function (w) { return w.id === m.mark[0]; })) h.focusWire(m.mark[0]); else h.plate(); }
     /* what is heard when the switches or the circuit change by themselves */
-    function then(fn) { var s0 = S.sw, r0 = cx.now(); fn(); snd.turn(design(), { s: s0, r: r0 }, { s: S.sw, r: cx.now() }); }
-    function pick(x) { clearTimeout(timer); snd.quiet(); g = { x: x, step: 'ask', guess: null }; S.fx = null; store.sel = null; W.sel = null; stand(); h.render(); h.top(); look(); }
+    function then(fn) { var s0 = S.sw, r0 = cx.now(); fn(); snd.turn(design(), { s: s0, r: r0 }, { s: S.sw, r: cx.now() }, { at: cx.touched(s0, S.sw) / 1000 }); }
+    function pick(x) { clearTimeout(timer); snd.quiet(); g = { x: x, step: 'ask', guess: null }; S.fx = null; store.sel = null; W.sel = null; stand(); if (x.m.d.wires !== store.d.wires && !x.m.gone && x.m.mark && x.m.d.wires.length === store.d.wires.length && x.k !== 'thin') { snd.play('pull', 0.15); snd.play('join', 0.75); } h.render(); h.top(); look(); }
     function run(i) {
-      var m = g.x.m; if (i !== null) g.guess = i; else { snd.quiet(); g.step = 'ask'; stand(); }
+      var m = g.x.m; if (i !== null) g.guess = i; else { snd.quiet(); g.step = 'ask'; g.torn = null; stand(); }
       then(function () { g.step = 'run'; stand(); });
-      if (m.gone) snd.play('snap'); if (m.air) snd.play('radioOff'); if (m.spark) { snd.play('spark', 0.04); snd.play('spark', 0.92); } if (m.smoke) snd.play('sizzle', 0.25); if (m.hot && !m.short) snd.play('cook', 0.1);
+      if (m.gone) { snd.play('snap'); if (store.moved) store.moved('estop', T(L.torn), { at: [0, -3.4, 2.4], from: [0.9, 0.1, 1], tall: 15, ms: 4200 }); } if (m.air) snd.play('radioOff'); if (m.spark) { snd.play('spark', 0.04); snd.play('spark', 0.92); } if (m.smoke) snd.play('sizzle', 0.25); if (m.hot && !m.short) snd.play('cook', 0.1);
       S.fx = { t: performance.now(), smoke: m.smoke, hot: m.hot, spark: (m.spark || []).concat(m.short && m.pop ? m.pop : []) };
       var me = g, wait = m.stuck || m.melt ? 3800 : m.smoke || m.spark ? 2700 : 1600; h.render(); h.top();
       if (m.stuck) h.plate();
@@ -140,7 +140,7 @@
       html: html, name: '💥 ', title: L.h, design: design, prog: function () { return live() ? g.x.prog : null; },
       done: function () { return cases().filter(function (x) { return saved.w[x.k]; }).length; }, of: function () { return cases().length; },
       open: function () { clearTimeout(timer); g = null; S.fx = null; S.sw = V.stand(store.d, {}); S.wave = null; cx.forget(); },
-      scene: function (r) { if (!live()) return {}; var m = g.x.m; return { d: design(), look: r.look, amps: r.amps, mark: g.step === 'ask' || (g.step === 'told' && !m.melt) ? m.mark : null, burnt: g.step === 'told' ? m.melt : null, fx: S.fx }; },
+      scene: function (r) { if (!live()) return {}; var m = g.x.m; return { d: design(), look: r.look, amps: r.amps, mark: g.step === 'ask' || (g.step === 'told' && !m.melt) ? m.mark : null, burnt: g.step === 'told' ? m.melt : null, fx: S.fx, torn: m.gone && g.step !== 'ask' ? g.torn = g.torn || { w: store.d.wires.filter(function (w) { return w.id === m.gone; })[0], t: performance.now() } : null }; },
       runs: function () { return !!live(); }, stuck: function () { return live() && g.step === 'run' ? g.x.m.stuck : null; },
       click: function (b) {
         var v = b.getAttribute('data-lwc'); if (v) { pick(cases().filter(function (x) { return x.k === v; })[0]); return true; }

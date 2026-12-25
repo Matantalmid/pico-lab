@@ -17,7 +17,7 @@
     live: { volt: 1, beep: 1, ohm: 1 },              // the places of the dial that measure something here
     listT: B('לא רואים את הרכיב? בחרו מהרשימה', 'Cannot see the part? Choose it from the list'),
     /* the list */
-    homeH: B('מבינים את החשמל', 'Understand the electricity'), homeT: B('שבעה תרגולים, מהקל לקשה. האחרון הוא המבחן: חיווט של הרובוט בלי עזרה.', 'Seven exercises, from easy to hard. The last one is the test: wiring the robot with no help.'), nextH: B('הבא בתור', 'Next'),
+    homeH: B('מבינים את החשמל', 'Understand the electricity'), homeT: B('שבעה תרגולים, מהקל לקשה. האחרון הוא המבחן: חיווט של הרובוט בלי עזרה. בכל תרגול אפשר לעמוד עם הסמן על כבל, או לגעת בו בטלפון, ולראות מאיפה הוא יוצא ולאן הוא נכנס.', 'Seven exercises, from easy to hard. The last one is the test: wiring the robot with no help. In every exercise put the pointer on a wire, or tap it on a phone, to see where it comes from and where it goes.'), nextH: B('הבא בתור', 'Next'),
     names: { power: B('רואים את הזרם', 'See the current'), meter: B('מולטימטר', 'Multimeter'), fault: B('מצאו את התקלה', 'Find the fault') },
     about: { power: B('מה קורה בכבלים כשמדליקים', 'What happens in the wires at switch-on'), what: B('עושים טעות בכוונה, ורואים מה נשרף', 'Make a mistake on purpose, and see what burns'), meter: B('מודדים מתח וחיבורים, כמו על הרובוט', 'Measure voltage and joints, as on the robot'), fault: B('משהו מקולקל. מצאו מה', 'Something is broken. Find what'), run: B('מזיזים סטיק, ורואים איזו שורת קוד רצה', 'Move the stick, and see which line of code runs'), ends: B('מפשיטים, לוחצים ומושכים', 'Strip, crimp and pull'), solo: B('מחברים את הרובוט בלי עזרה', 'Join the robot with no help') },
     /* power */
@@ -96,10 +96,17 @@
     var lay = null;
     function layers() { if (!lay || lay.d !== store.d) lay = { d: store.d, l: V.layers(store.d) }; return lay.l; }
 
+    /* which switch was moved: it is shown from near (robot-move.js), and its contact closes a moment after the tap */
+    function touched(old, s) {
+      var k = ['off', 'breaker', 'estop', 'start'].filter(function (q) { return !!old[q] !== !!s[q]; })[0]; if (!k) return 0;
+      if (store.moved) store.moved({ off: 'xt90', breaker: has('breaker') ? 'breaker' : 'psu' }[k] || k, T(k === 'breaker' && !has('breaker') ? L.sw.psu : L.sw[k]) + ': ' + T(L.sv[k][s[k] ? 1 : 0]));
+      return P.robotMove ? P.robotMove.late(k, !!s[k]) : 0;
+    }
     /* ---------- moving a switch: the new voltage runs through the wires ---------- */
     function change(fn) {
       var s = sw(), was = now(), look = was.look, amps = was.amps, old = { off: s.off, breaker: s.breaker, estop: s.estop, start: s.start }; s.coils = was.coils; fn(s);
       if (!s.go) s.hold = false;
+      var late = touched(old, s);
       var is = now(); s.coils = is.coils;
       /* power came back while the stick was pushed: the dual driver waits for a zero command, and with another driver the motors start at once */
       W.jump = false;
@@ -108,8 +115,8 @@
       var dep = V.depth(circuit(), is), fresh = {}, lo = 1e9, any = false;
       Object.keys(is.look).forEach(function (id) { var on = is.look[id] !== 'off' && is.look[id] !== '0', p = look[id] !== 'off' && look[id] !== '0'; if ((on && !p) || (Math.abs(is.amps[id]) > 1e-5 && Math.abs(amps[id]) <= 1e-5)) { if (dep[id] < 1e6) { fresh[id] = dep[id]; lo = Math.min(lo, dep[id]); any = true; } } });
       if (any) Object.keys(fresh).forEach(function (id) { fresh[id] = (fresh[id] - lo) * 210; });
-      S.wave = any ? { t: performance.now(), at: fresh, look: look } : null;
-      return snd.turn(circuit(), { s: old, r: was }, { s: s, r: is }, { wave: any && W.view === 'power' ? fresh : null });        // when the last sound of it is heard
+      S.wave = any ? { t: performance.now() + late, at: fresh, look: look } : null;
+      return snd.turn(circuit(), { s: old, r: was }, { s: s, r: is }, { wave: any && W.view === 'power' ? fresh : null, at: late / 1000 });        // when the last sound of it is heard
     }
     function settle() { memo = null; var s = sw(), r = now(); s.coils = r.coils; read(false); }
 
@@ -321,7 +328,7 @@
       if (more[W.view] && more[W.view].click(b)) return true;
       function a(n) { return (v = b.getAttribute('data-' + n)) !== null; }
       if (a('lsw')) {
-        if (v === 'press') { var end = change(function (s) { s.start = true; }), s0 = sw(), r0 = now(), w = S.wave; s0.start = false; memo = null; s0.coils = now().coils; S.wave = w; snd.turn(circuit(), { s: { off: s0.off, breaker: s0.breaker, estop: s0.estop, start: true }, r: r0 }, { s: s0, r: now() }, { at: Math.max(0.22, end + 0.16) }); }
+        if (v === 'press') { if (store.pressed) store.pressed(); var end = change(function (s) { s.start = true; }), s0 = sw(), r0 = now(), w = S.wave; s0.start = false; memo = null; s0.coils = now().coils; S.wave = w; snd.turn(circuit(), { s: { off: s0.off, breaker: s0.breaker, estop: s0.estop, start: true }, r: r0 }, { s: s0, r: now() }, { at: Math.max(0.22, end + 0.16) }); }
         else change(function (s) { s[v] = !s[v]; });
         S.step = W.view === 'power' ? -1 : S.step; read(true); check(); h.render(); return true;
       }
@@ -354,7 +361,7 @@
 
     /* ---------- the other exercises, each in a file of its own ---------- */
     var cx = {
-      S: S, W: W, T: T, esc: esc, btn: btn, store: store, h: h, saved: saved, keep: keep, part: part, has: has, now: now, forget: function () { memo = null; }, switches: switches, lamps: lamps, picks: picks
+      S: S, W: W, T: T, esc: esc, btn: btn, store: store, h: h, saved: saved, keep: keep, part: part, has: has, now: now, forget: function () { memo = null; }, switches: switches, lamps: lamps, picks: picks, touched: touched
     };
     more = { solo: P.robotSolo(cx), what: P.robotWhat(cx), run: P.robotRun(cx), ends: P.robotEnds(cx) };
     var ORDER = ['power', 'what', 'meter', 'fault', 'run', 'ends', 'solo'], ICON = { power: '⚡', what: '💥', meter: '📟', fault: '🔍', run: '💻', ends: '🔧', solo: '✍️' };
@@ -377,12 +384,14 @@
       join: function (e) { more.solo.join(e); }, wires: function () { return W.view === 'solo' ? more.solo.wires() : null; }, more: more,
       click: click, probe: probe, dial: dial, grab: function (k) { S.pin = S.pin === k ? null : k; S.act = k; h.render(); },
       open: function (v) {
-        snd.quiet(); snd.wake(); Object.keys(more).forEach(function (k) { if (k !== v && k === was && more[k].leave) more[k].leave(); }); was = v; memo = null; S.wave = null; S.fx = null;
+        snd.quiet(); snd.wake(); W.hi = null; Object.keys(more).forEach(function (k) { if (k !== v && k === was && more[k].leave) more[k].leave(); }); was = v; memo = null; S.wave = null; S.fx = null;
         if (v === 'home' || more[v]) { W.flash = []; W.sel = null; S.layer = 'all'; if (more[v] && whole()) more[v].open(); else if (v === 'ends') more.ends.open(); return; }
         if (v !== 'fault' || !S.hunt) W.flash = []; if (v === 'power') { W.sw.start = false; W.sw.coils = now().coils; S.lastGo = W.sw.go; } else { S.lastGo = 0; if (v === 'meter') { S.sw = V.stand(store.d, {}); S.layer = 'all'; if (!S.keep) { S.r = S.b = null; S.act = 'r'; } } else if (S.hunt) S.sw = V.stand(S.hunt.x.d, {}, { prog: S.hunt.x.prog }); S.res = null; } S.keep = false; if (v !== 'meter') S.real = null; },
       /* one test of the real robot, first here: from the step by step view */
       real: function (key) { var t = V.preset(store.d, key); if (!t) return; h.view('meter'); S.real = key; S.mode = t.mode; S.r = t.a; S.b = t.b; S.act = 'r'; S.sw = V.stand(store.d, t.set); settle(); h.render(); h.focusPart(t.a[0]); },
       hunt: function (k) { startHunt(faults().filter(function (x) { return x.k === k; })[0]); }, faults: function () { return faults().map(function (x) { return x.k; }); },
+      /* where the switches stand now, for the model: null outside the exercises */
+      stand: function () { if (!W.on || !ALL.test(W.view) || W.view === 'home' || W.view === 'ends' || !whole()) return null; var s = sw(); return { view: W.view, off: s.off, breaker: s.breaker, estop: s.estop, start: s.start, coils: now().coils }; },
       stall: function () { var v = W.on && more[W.view]; return v && v.stuck && v.stuck() || null; },       // a motor that gets current and cannot turn: it is heard
       sound: function () { var t = T(snd.on() ? snd.text.on : snd.text.off); return btn('data-snd title="' + t + '" aria-label="' + t + '"', snd.on() ? '🔊' : '🔇', 'lb-tab lb-snd'); },
       full: function () { return W.on && ALL.test(W.view) && (whole() || W.view === 'home' || W.view === 'ends'); },       // the whole screen, without the tools of the workshop

@@ -244,7 +244,7 @@
       click: function (b) {
         var v = b.getAttribute('data-lslv'); if (v) { start(v); return true; }
         if ((v = b.getAttribute('data-lsh'))) { g.open[v] = 1; g.help++; h.render(); return true; }
-        if ((v = b.getAttribute('data-lsw1'))) { W.sel = W.sel === v ? null : v; g.say = null; g.wrong = null; h.render(); if (W.sel) { h.top(); h.focusWire(v); } else h.plate(); return true; }
+        if ((v = b.getAttribute('data-lsw1'))) { W.hi = W.sel = W.sel === v ? null : v; g.say = null; g.wrong = null; h.render(); if (W.sel) { h.top(); h.focusWire(v); } else h.plate(); return true; }
         v = b.getAttribute('data-ls'); if (!v) return false;
         if (v === 'on') { var o = rest(); if (o) start(o.lv, o); return true; }
         if (!live()) return true;
