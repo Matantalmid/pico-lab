@@ -278,6 +278,7 @@
       }
       /* the names the students gave their parts, written above them */
       store.d.parts.forEach(function (p) {       // a small name above every electrical part; outside the wiring tab, only for the ones on a plate that were given a name
+        if (store.wire.on && !stepV && p.type === 'battery') return;          // it hangs behind the plate, and its name would seem to belong to the part in front of it
         if (stepV ? stepV[p.id] !== 2 : !store.wire.on && (p.type !== 'elec' || !p.name)) return;
         var g = A.G[p.id], b = store.names && P.robotElec.kindOf(p) && p.type !== 'motor' && g && !g.bad && boxFor(g, A);
         if (!b) return;
@@ -755,7 +756,7 @@
     var ghostPend = null, hoverPend = null, spotLast = false;
     /* the terminal under the pointer, in the wiring tab */
     function spotAt(e) {
-      if (!store.wire.on || store.wire.view !== 'join') return null;
+      if (!store.wire.on || !/^(join|meter|fault)$/.test(store.wire.view)) return null;
       var hit = ray.intersectObjects(partsG.children, true)[0];
       return wires.pick(e, el, cam, hit ? hit.distance : Infinity, touchy);
     }
@@ -876,6 +877,7 @@
       else if (store.run) { jointT += dt; theta += dt * 3.2; spin(); applyJoints(); dirty = true; }
       C.tick(now);
       flushDrag();
+      if (wires.tick(now)) glow = true;                 // the current runs in the wires
       var t = play && play.tick(now); if (t === 'glow') glow = true; else if (t) dirty = true;
       if (ghostPend) { var ga = ghostPend; ghostPend = null; if (store.tool) showGhost(ga); }
       if (hoverPend) { var ha = hoverPend; hoverPend = null; if (!store.tool && !rig && !Object.keys(ptrs).length) doHover(ha); }

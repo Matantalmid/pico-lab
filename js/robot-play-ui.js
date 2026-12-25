@@ -9,7 +9,7 @@
     equal: B('שווים. ממשיכים', 'Equal. Go on'), good: [B('מצוין', 'Great'), B('יופי', 'Nice'), B('בדיוק במקום', 'Right in place'), B('עבודה טובה', 'Good work'), B('כמו מקצוענים', 'Like a pro')],
     cut: B('לחתוך', 'Cut'), cm: B('ס"מ', 'cm'), from: B('מ-', 'From'), to: B('אל', 'To'), touch: B('מסובבים את המבט: גוררים על הרקע', 'Turn the view: drag on the background'), touch2: B('מסובבים את המבט: אצבע על הרקע. מתקרבים: שתי אצבעות', 'Turn the view: a finger on the background. Zoom: two fingers'),
     endH: B('הרובוט שלכם מוכן!', 'Your robot is ready!'), endB: B('עמדת הניסוי שלכם מוכנה!', 'Your test stand is ready!'), endT: B('בניתם אותו מהפרופיל הראשון ועד הכבל האחרון. עכשיו אפשר לבנות את האמיתי, באותו סדר בדיוק.', 'You built it from the first profile to the last wire. Now the real one can be built, in exactly the same order.'),
-    field: B('לשדה, לנסיעה ראשונה', 'To the field, for a first drive'), spin: B('הפעילו את המנוע', 'Run the motor'), stop: B('עצרו', 'Stop'), again: B('לבנות שוב מההתחלה', 'Build it again'), realGo: B('לבניית הרובוט האמיתי', 'To building the real one'), restart: B('התחילו מהתחלה', 'Start over'),
+    volt: B('לראות איך החשמל עובד', 'See how the electricity works'), field: B('לשדה, לנסיעה ראשונה', 'To the field, for a first drive'), spin: B('הפעילו את המנוע', 'Run the motor'), stop: B('עצרו', 'Stop'), again: B('לבנות שוב מההתחלה', 'Build it again'), realGo: B('לבניית הרובוט האמיתי', 'To building the real one'), restart: B('התחילו מהתחלה', 'Start over'),
     noParts: B('קודם צריך תכנון על הבמה.', 'There has to be a design on the stage first.')
   };
   P.robotPlayText = L;
@@ -46,7 +46,7 @@
       head(); card.className = 'rp-card' + (mode === 'open' || mode === 'end' ? ' big' : '');
       if (mode === 'end') {
         var robot = store.d.parts.some(function (p) { return p.type === 'wheel'; });
-        card.innerHTML = '<div class="rp-ico">🏆</div><h3>' + T(robot ? L.endH : L.endB) + '</h3><p>' + T(L.endT) + '</p><div class="rp-acts">' + (robot ? btn('field', '🌱 ' + T(L.field), 'btn') : btn('spin', (store.run ? '⏸ ' + T(L.stop) : '▶ ' + T(L.spin)), 'btn')) + btn('real', T(L.realGo)) + btn('again', T(L.again)) + '</div>';
+        card.innerHTML = '<div class="rp-ico">🏆</div><h3>' + T(robot ? L.endH : L.endB) + '</h3><p>' + T(L.endT) + '</p><div class="rp-acts">' + (robot ? btn('field', '🌱 ' + T(L.field), 'btn') : btn('spin', (store.run ? '⏸ ' + T(L.stop) : '▶ ' + T(L.spin)), 'btn')) + btn('volt', '⚡ ' + T(L.volt)) + btn('real', T(L.realGo)) + btn('again', T(L.again)) + '</div>';
         return;
       }
       if (mode === 'open') {
@@ -106,6 +106,7 @@
       else if (k === 'again') { store.run = false; store.mark(function (n) { delete n.play; }); listOn = false; list(); eng.go(0); }
       else if (k === 'spin') { store.run = !store.run; h.refresh(); draw(); }
       else if (k === 'field') { close(); h.closed(); h.drive(); }
+      else if (k === 'volt') { close(); h.closed(); h.volt(); }
       else if (k === 'real') { close(); h.closed(); h.real(); }
     });
     return { open: open, close: close, isOpen: function () { return !root.hidden; }, engine: function () { return eng; }, redraw: function () { if (!root.hidden) draw(); } };

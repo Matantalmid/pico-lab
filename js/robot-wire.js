@@ -9,7 +9,8 @@
   /* ================= drawing ================= */
   P.robotWires = function (THREE, kit, store) {
     var G = new THREE.Group(), marks = new THREE.Group(), live = new THREE.Group(), mats = {}, geoSleeve = new THREE.CylinderGeometry(1, 1, 1, 10), geoBox = new THREE.BoxGeometry(1, 1, 1), geoDot = new THREE.SphereGeometry(1, 10, 8), geoRing = new THREE.CylinderGeometry(1, 1, 1, 16);
-    G.add(marks); G.add(live);
+    var flow = new THREE.Group(), beads = [], lit = [], geoTip = new THREE.ConeGeometry(1, 2.4, 8); geoTip.translate(0, 0.2, 0);
+    G.add(marks); G.add(live); G.add(flow);
     var cables = new THREE.Group(); G.add(cables);
     var spots = [], routes = {};
     function mat(hex, o) {
@@ -17,6 +18,7 @@
       if (mats[k]) return mats[k];
       var m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: o === 'metal' ? 0.85 : 0 });
       if (o === 'glow') { m.emissive = new THREE.Color(hex); m.emissiveIntensity = 0.55; }
+      if (o === 'volt') { m.color.convertSRGBToLinear(); m.emissive = m.color.clone(); m.emissiveIntensity = 0.45; }          // a wire with voltage: a deep colour, so that the arrows on it stand out
       if (o === 'dim') { m.transparent = true; m.opacity = 0.16; m.depthWrite = false; }
       return (mats[k] = m);
     }
@@ -64,29 +66,82 @@
     function look(w, sim, order) {
       var own = E.COLORS[w.c] ? E.COLORS[w.c].hex : '#8b949b', W = store.wire;
       if (order) return order.cur === w.id ? mat(own, 'glow') : w.ok ? mat(own) : mat(own, 'dim');
-      if (sim) { var v = sim.wires[w.id]; return v === '24' ? mat('#ff3b30', 'glow') : v === '5' ? mat('#ff8000', 'glow') : v === '0' ? mat('#2b5fb8') : v === 'short' ? mat('#ffffff', 'glow') : mat(own, 'off'); }
+      if (sim) { var v = sim.wires[w.id]; if (sim.dim && !sim.dim[w.id]) return mat(own, 'dim'); return v === '24' || v === 'mot' ? mat('#e8211a', 'volt') : v === 'sig' ? mat(own, 'glow') : v === '5' ? mat('#ff7a00', 'volt') : v === '0' ? mat('#2458c4', 'volt') : v === 'short' ? mat('#ffffff', 'glow') : mat(own, 'off'); }
       return W.sel === w.id || W.flash.indexOf(w.id) >= 0 ? mat(own, 'glow') : mat(own);
     }
     function draw() {
-      empty(cables); empty(marks); empty(live); spots = []; routes = {};
+      empty(cables); empty(marks); empty(live); empty(flow); spots = []; routes = {}; beads = []; lit = [];
       var d = store.d, A = store.A, W = store.wire;
       if (!d.wires && !W.on) return;
       var hands = store.hands && store.hands.on() ? store.hands : null;
-      var sim = !hands && W.on && W.view === 'power' ? E.power(d, W.sw) : null, order = !hands && W.on && W.view === 'build' ? { cur: W.cur } : null, parts = {};
+      var lab = !hands && W.on && /^(power|meter|fault)$/.test(W.view) && store.wireScene ? store.wireScene() : null, dimmed = lab && lab.layer ? {} : null;
+      if (dimmed) (d.wires || []).forEach(function (w) { if (lab.layers[w.id] && lab.layers[w.id][lab.layer]) dimmed[w.id] = 1; });
+      var sim = lab ? (lab.look || dimmed ? { wires: lab.look || {}, dim: dimmed } : null) : !hands && W.on && W.view === 'power' ? E.power(d, W.sw) : null, order = !hands && W.on && W.view === 'build' ? { cur: W.cur } : null, parts = {};
       d.parts.forEach(function (p) { parts[p.id] = p; });
       (d.wires || []).forEach(function (w, i) {
         var r = E.route(d, A.G, w, i);
         if (!r) return;
         routes[w.id] = r;
         if (hands && !hands.wire(w.id)) return;     // built with the hands: only the wires that are already joined
-        var m = look(w, sim, order), g = new THREE.Group(), me = new THREE.Mesh(tube(r.pts, E.GAUGES[w.g].r, w.g === '10' || w.g === '14' ? 9 : 6), m), dim = order && order.cur !== w.id && !w.ok;
+        var m = look(w, sim, order), wait = lab && lab.wave && lab.wave.at[w.id] !== undefined ? lab.wave.t + lab.wave.at[w.id] : 0, then = m;
+        if (lab && W.sel === w.id && lab.look) m = mat(own(w), 'glow');
+        if (lab && lab.lost === w.id) m = mat('#ff3b30', 'glow');
+        if (wait > performance.now()) m = look(w, { wires: lab.wave.look, dim: dimmed }, null); else wait = 0;
+        var g = new THREE.Group(), me = new THREE.Mesh(tube(r.pts, E.GAUGES[w.g].r, w.g === '10' || w.g === '14' ? 9 : 6), m), dim = (order && order.cur !== w.id && !w.ok) || (dimmed && !dimmed[w.id]);
         me.userData.own = true; me.castShadow = !dim; g.userData.wire = w.id; g.add(me);
         if (!dim) { ending(E.term(parts[w.a[0]], w.a[1]).fit, w, r.a, m, g); ending(E.term(parts[w.b[0]], w.b[1]).fit, w, r.b, m, g); }
         if (W.sel === w.id && W.on && W.view === 'join') (w.via || []).forEach(function (q) { var pg = A.G[q.on]; if (pg && pg.c) { var c = new THREE.Mesh(geoDot, mat('#1f6feb', 'glow')); c.scale.setScalar(0.5); c.position.set(pg.c[0] + q.o[0], pg.c[1] + q.o[1], pg.c[2] + q.o[2]); g.add(c); } });
         cables.add(g);
+        if (wait) lit.push({ g: g, from: m, to: then, at: wait });
+        if (lab && lab.amps && !(dimmed && !dimmed[w.id])) arrows(w, r, lab, wait);
         if (order && order.cur === w.id) current(w, r, parts, own(w));
       });
-      if (W.on && W.view === 'join') terminals(d, A);
+      if (W.on && (W.view === 'join' || (lab && !lab.look))) terminals(d, A, lab);
+      if (lab) { [['r', '#e0222b'], ['b', '#2b2f34']].forEach(function (q) { if (lab[q[0]]) needle(lab[q[0]], q[1], q[0] === 'r' ? 1 : -1, A, parts); }); flowing(); }
+    }
+    /* ---------- the current: small arrows that run along the wire, the way the current goes ---------- */
+    function arrows(w, r, lab, wait) {
+      var i = lab.amps[w.id], a = Math.abs(i); if (a < 1e-5) return;
+      var cmd = lab.look[w.id] === 'sig' || (lab.look[w.id] === 'off' && a < 0.002), strong = a > 0.9 && !cmd, R = E.GAUGES[w.g].r, size = strong ? R * 2.1 : cmd ? Math.max(0.24, R * 3) : Math.max(0.27, Math.min(R * 2.4, 0.62));
+      var len = 0, at = [0], p = r.pts; for (var k = 1; k < p.length; k++) { len += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1], p[k][2] - p[k - 1][2]); at.push(len); }
+      if (len < 1.5) return;
+      var gap = strong ? 5.5 : cmd ? 3 : 4.2, n = Math.max(1, Math.round(len / gap));
+      beads.push({ p: p, at: at, len: len, n: n, dir: i > 0 ? 1 : -1, size: size, speed: strong ? 13 : cmd ? 17 : 8, hex: strong ? 0xffd400 : cmd ? 0xffffff : 0x7fe7ff, from: wait });
+    }
+    var tips = null, X = new THREE.Vector3(), Yv = new THREE.Vector3(0, 1, 0), O = new THREE.Object3D(), tint = new THREE.Color();
+    function flowing() {
+      tips = null; var n = beads.reduce(function (s, b) { return s + b.n; }, 0); if (!n) return;
+      tips = new THREE.InstancedMesh(geoTip, mats.tip || (mats.tip = new THREE.MeshBasicMaterial({ color: 0xffffff })), n); tips.frustumCulled = false; tips.raycast = function () { };
+      var i = 0; beads.forEach(function (b) { for (var k = 0; k < b.n; k++) tips.setColorAt(i++, tint.setHex(b.hex)); }); flow.add(tips); move(performance.now());
+    }
+    function move(now) {
+      var i = 0; beads.forEach(function (b) {
+        for (var k = 0; k < b.n; k++) {
+          var s = ((k / b.n + now / 1000 * b.speed / b.len) % 1) * b.len, q; if (b.dir < 0) s = b.len - s;
+          var lo = 0, hi = b.at.length - 1; while (hi - lo > 1) { q = (lo + hi) >> 1; if (b.at[q] <= s) lo = q; else hi = q; }
+          var A = b.p[lo], C = b.p[hi], f = (s - b.at[lo]) / Math.max(1e-6, b.at[hi] - b.at[lo]), z = b.from > now ? 0 : b.size * Math.min(1, Math.min(s, b.len - s) / 0.8 + 0.15);
+          O.position.set(A[0] + (C[0] - A[0]) * f, A[1] + (C[1] - A[1]) * f, A[2] + (C[2] - A[2]) * f);
+          X.set(C[0] - A[0], C[1] - A[1], C[2] - A[2]).multiplyScalar(b.dir); if (X.lengthSq() < 1e-9) X.set(0, 1, 0); O.quaternion.setFromUnitVectors(Yv, X.normalize());
+          O.scale.set(z, z, z); O.updateMatrix(); tips.setMatrixAt(i++, O.matrix);
+        }
+      });
+      tips.instanceMatrix.needsUpdate = true;
+    }
+    /* called for every picture. true: something moved, and the picture has to be drawn again */
+    function tick(now) {
+      if (lit.length) lit = lit.filter(function (q) { if (now < q.at) return true; q.g.traverse(function (o) { if (o.material === q.from) o.material = q.to; }); return false; });
+      if (tips && beads.length) move(now);
+      return !!(lit.length || (tips && beads.length));
+    }
+    /* a probe of the multimeter, with its point on the terminal */
+    function needle(e, hex, side, A, parts) {
+      var g = A.G[e[0]], at = g && !g.bad && E.place(g, e[1]); if (!at) return;
+      var x = E.term(parts[e[0]], e[1]), k = x.fit === 'pin' || x.fit === 'grove' ? 0.55 : 1, me = new THREE.Group(), out = g.ez, n = new THREE.Vector3(out[0], out[1], out[2]).addScaledVector(new THREE.Vector3(at.d[0], at.d[1], at.d[2]), -0.25).addScaledVector(new THREE.Vector3(0, 1, 0), 0.45).addScaledVector(new THREE.Vector3(g.ex[0], g.ex[1], g.ex[2]), 0.42 * side).normalize(), d = [n.x, n.y, n.z], col = mat(hex, 'volt');
+      along(geoSleeve, mat('#d5dade', 'metal'), at.p, d, 0, 1.6 * k, 0.07 * k + 0.02, null, me); along(geoSleeve, col, at.p, d, 1.5 * k, 2.1 * k, 0.55 * k, null, me); along(geoSleeve, col, at.p, d, 2 * k, 7.5 * k, 0.36 * k, null, me);
+      var p0 = new THREE.Vector3(at.p[0], at.p[1], at.p[2]), a = p0.clone().addScaledVector(n, 7.4 * k), b = p0.clone().addScaledVector(n, 11 * k), c = b.clone().add(new THREE.Vector3(n.x * 4, -9, n.z * 4 + side * 2).multiplyScalar(k)), pts = [];
+      for (var i = 0; i <= 14; i++) { var t = i / 14, u = 1 - t; pts.push([0, 1, 2].map(function (j) { return u * u * a.getComponent(j) + 2 * u * t * b.getComponent(j) + t * t * c.getComponent(j); })); }
+      var lead = new THREE.Mesh(tube(pts, 0.15 * k, 6), col); lead.userData.own = true; me.add(lead);
+      me.traverse(function (o) { o.raycast = function () { }; }); marks.add(me);
     }
     function own(w) { return E.COLORS[w.c] ? E.COLORS[w.c].hex : '#8b949b'; }
     /* the wire being fitted now: seen through the parts in front of it, with a mark and a name at both ends */
@@ -101,7 +156,7 @@
       });
     }
     /* a dot on every terminal: orange must still be connected, green is connected, grey is optional */
-    function terminals(d, A) {
+    function terminals(d, A, lab) {
       var used = {}, need = {};
       (d.wires || []).forEach(function (w) { used[w.a.join('.')] = used[w.b.join('.')] = 1; });
       d.parts.forEach(function (p) {
@@ -111,13 +166,18 @@
           var at = E.place(g, t), x = E.term(p, t);
           if (!at) return;
           var small = x.fit === 'pin', u = used[p.id + '.' + t], must = !u && (x.want || x.sig || x.coil || k === 'motor');
-          spots.push({ e: [p.id, t], p: at.p, r: small ? 0.13 : x.fit === 'lever' || x.fit === 'lead' ? 0.22 : 0.36, c: u ? 0x2ecc71 : must ? 0xff8a00 : 0xdfe5ea });
+          spots.push({ e: [p.id, t], p: at.p, r: (lab ? 1.3 : 1) * (small ? 0.13 : x.fit === 'lever' || x.fit === 'lead' ? 0.22 : 0.36), c: lab ? (is(lab.r) ? 0xe0222b : is(lab.b) ? 0x111418 : 0x35c3ff) : u ? 0x2ecc71 : must ? 0xff8a00 : 0xdfe5ea });
+          function is(e) { return e && e[0] === p.id && e[1] === t; }
         });
       });
       if (!spots.length) return;
-      var im = new THREE.InstancedMesh(geoDot, new THREE.MeshBasicMaterial({ color: 0xffffff }), spots.length), o = new THREE.Object3D(), c = new THREE.Color();
-      spots.forEach(function (s, i) { o.position.set(s.p[0], s.p[1], s.p[2]); o.scale.setScalar(s.r); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.setHex(s.c)); });
-      marks.add(im);
+      var o = new THREE.Object3D(), c = new THREE.Color();
+      [false, true].forEach(function (top) {
+        var l = spots.filter(function (s) { return (!!lab && s.e[0] === store.sel) === top; }); if (!l.length) return;
+        var im = new THREE.InstancedMesh(geoDot, new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: !top, transparent: top }), l.length); im.renderOrder = top ? 34 : 0; im.userData.ownMat = true;
+        l.forEach(function (s, i) { o.position.set(s.p[0], s.p[1], s.p[2]); o.scale.setScalar(s.r); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.setHex(s.c)); });
+        marks.add(im);
+      });
     }
     /* the terminal nearest to the pointer on the screen, unless a part hides it */
     var v3 = new THREE.Vector3();
@@ -130,6 +190,7 @@
         var x = r.left + (v3.x + 1) / 2 * r.width, y = r.top + (1 - v3.y) / 2 * r.height, dd = Math.hypot(x - e.clientX, y - e.clientY);
         /* the reach shrinks with the view, so that from afar the middle of a part still selects the part */
         var k = cm / away, reach = touch ? Math.max(9, Math.min(26, k * 0.9 + 5)) : Math.max(5, Math.min(15, k * 0.5 + 2));
+        if (/^(meter|fault)$/.test(store.wire.view) && s.e[0] !== store.sel && k < (touch ? 17 : 8)) return;
         if (dd < reach && dd < bd && away < depth + 2.5) { bd = dd; best = s; }
       });
       return best;
@@ -153,15 +214,16 @@
       }
     }
     return {
-      group: G, tube: tube, draw: draw, pick: pick, hitWire: hitWire, hover: hover, clearHover: function () { empty(live); },
+      group: G, tube: tube, draw: draw, tick: tick, pick: pick, hitWire: hitWire, hover: hover, clearHover: function () { empty(live); },
       box: function (id) { var r = routes[id]; if (!r) return null; var lo = r.pts[0].slice(), hi = r.pts[0].slice(); r.pts.forEach(function (p) { for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }); return { lo: lo, hi: hi }; },
-      dispose: function () { empty(cables); empty(marks); empty(live); Object.keys(mats).forEach(function (k) { mats[k].dispose(); }); [geoSleeve, geoBox, geoDot, geoRing].forEach(function (g) { g.dispose(); }); }
+      dispose: function () { empty(cables); empty(marks); empty(live); empty(flow); geoTip.dispose(); Object.keys(mats).forEach(function (k) { mats[k].dispose(); }); [geoSleeve, geoBox, geoDot, geoRing].forEach(function (g) { g.dispose(); }); }
     };
   };
 
   /* ================= the "Wiring" tab ================= */
   var L = {
-    views: { join: B('חיבורים', 'Connect'), build: B('שלב אחרי שלב', 'Step by step'), power: B('הפעלה', 'Switch on'), code: B('תוכנית', 'Program') },
+    views: { join: B('חיבורים', 'Connect'), build: B('שלב אחרי שלב', 'Step by step'), power: B('⚡ רואים את הזרם', '⚡ See the current'), meter: B('📟 מולטימטר', '📟 Multimeter'), fault: B('🔍 מצאו את התקלה', '🔍 Find the fault'), code: B('תוכנית', 'Program') },
+    tabs: { power: B('⚡ זרם', '⚡ Current'), meter: B('📟 מולטימטר', '📟 Meter'), fault: B('🔍 תקלה', '🔍 Fault') }, toWire: B('חזרה לחיווט', 'Back to the wiring'),
     intro: B('כאן מחברים את האלקטרוניקה כמו במציאות: לכל רכיב יש את ההדקים האמיתיים שלו, וכל כבל מקבל עובי, צבע, אורך וסוג קצה.', 'Here the electronics are wired as in reality: every part has its real terminals, and every wire gets a size, a colour, a length and the right end.'),
     how: B('הניחו פלטה ועליה רכיבים מהקבוצה "אלקטרוניקה" בארגז. אחר כך לחצו על הדק אחד ועל הדק שני, ונוצר כבל. לחיצה על פרופיל או על פלטה באמצע הדרך מוסיפה קליפס שהכבל עובר דרכו.', 'Put a plate on the frame, and parts from the "Electronics" group on it. Then click one terminal and another, and a wire is made. A click on a profile or a plate on the way adds a clip the wire runs through.'),
     load: B('טענו את הרובוט המחווט לדוגמה', 'Load the wired example robot'), loadNote: B('הטעינה מחליפה את מה שעל הבמה. "בטלו" מחזיר אותו.', 'Loading replaces what is on the stage. "Undo" brings it back.'),
@@ -181,6 +243,7 @@
     ready: B('הכול מוכן, לכבל הראשון', 'All ready, first wire'), step: B('כבל', 'Wire'), of: B('מתוך', 'of'), done: B('חיברתי, לכבל הבא', 'Connected, next wire'), prev: B('הקודם', 'Previous'), next: B('דלגו', 'Skip'), undone: B('סמנו כלא מחובר', 'Mark as not connected'), cutTo: B('חתכו', 'Cut'), endA: B('קצה א', 'End A'), endB: B('קצה ב', 'End B'), to: B('אל', 'to'),
     test: B('בדיקה', 'Test'), testOf: B('לפני שממשיכים לשלב הבא', 'Before going on to the next stage'), p1: B('חוד אדום', 'Red probe'), p2: B('חוד שחור', 'Black probe'), what: B('מה עושים', 'What to do'), expect: B('מה צריך לצאת', 'What should come out'),
     pass: B('יצא כמו שצריך', 'As expected'), fail: B('יצא אחרת', 'Something else'), again: B('תיקנתי, עכשיו תקין', 'Fixed, it is right now'), later: B('דלגו לעת עתה', 'Skip for now'), fixIt: B('מה לבדוק', 'What to check'), liveH: B('הדלקה ראשונה, בדיקה אחרי בדיקה', 'First switch-on, test after test'), testsH: B('בדיקות', 'Tests'),
+    tryIt: B('תרגלו קודם במולטימטר הווירטואלי', 'Practise on the virtual multimeter first'),
     goLive: B('להדלקה הראשונה', 'To the first switch-on'),
     allPass: B('כל הבדיקות עברו. אפשר לעבור לתוכנית 3 ולנסות נסיעה.', 'Every test passed. Go on to program 3 and try driving.'),
     label: B('הדפיסו מדבקות לכבלים', 'Print labels for the wires'), labelT: B('לכל כבל שתי מדבקות, אחת לכל קצה. מדפיסים על נייר מדבקות, או על נייר רגיל עם סלוטייפ.', 'Two labels for each wire, one for each end. Print on label paper, or on plain paper with clear tape.'),
@@ -201,6 +264,13 @@
 
   P.robotWirePanel = function (store, h) {
     var T = P.t, esc = P.esc, W = store.wire;
+    var lab = P.robotLab(store, {
+      lab: h.lab, saveLab: h.saveLab, render: h.render, top: h.top, plate: h.plate, focusWire: h.focusWire, focusPart: h.focusPart,
+      terms: function (p) { return termButtons(p); }, old: function () { return powerHtml(); }, example: function () { return '<div class="rf-acts">' + btn('data-wact="load"', T(L.load), 'btn') + '</div><p class="muted" style="font-size:.85rem">' + T(L.loadNote) + '</p>'; },
+      view: function (v) { setView(v); }
+    });
+    function setView(v) { W.view = v; h.top(); W.from = null; W.via = []; W.flash = []; lab.open(v); h.render(); }
+    function measuring() { return W.view === 'meter' || W.view === 'fault'; }
     W.later = {}; W.gate = true; W.go = false; W.prog = 1;            // tests put off for now, whether a test may stand before the next wire, and the program on show
     function btn(attr, label, cls) { return '<button type="button" class="' + (cls || 'btn ghost small') + '" ' + attr + '>' + label + '</button>'; }
     function part(id) { return store.d.parts.filter(function (p) { return p.id === id; })[0]; }
@@ -212,8 +282,8 @@
       var T0 = E.terms(p), used = {};
       (store.d.wires || []).forEach(function (w) { [w.a, w.b].forEach(function (e) { if (e[0] === p.id) used[e[1]] = (used[e[1]] || 0) + 1; }); });
       function one(id) {
-        var t = T0[id], cur = W.from && W.from[0] === p.id && W.from[1] === id, must = !used[id] && (t.want || t.sig || t.coil || E.kindOf(p) === 'motor');
-        return '<button type="button" class="rw-t' + (cur ? ' on' : '') + (used[id] ? ' used' : must ? ' must' : '') + '" data-wterm="' + p.id + '|' + id + '">' + (t.pin ? '<small>' + t.pin + '</small> ' : '') + '<span dir="auto">' + esc(T(E.L2(t.n))) + '</span></button>';
+        var t = T0[id], me = measuring(), on = function (e) { return e && e[0] === p.id && e[1] === id; }, cur = on(W.from), must = !me && !used[id] && (t.want || t.sig || t.coil || E.kindOf(p) === 'motor');
+        return '<button type="button" class="rw-t' + (cur ? ' on' : '') + (me ? (on(W.lab.r) ? ' lb-r' : on(W.lab.b) ? ' lb-b' : '') : used[id] ? ' used' : must ? ' must' : '') + '" data-wterm="' + p.id + '|' + id + '">' + (t.pin ? '<small>' + t.pin + '</small> ' : '') + '<span dir="auto">' + esc(T(E.L2(t.n))) + '</span></button>';
       }
       if (E.kindOf(p) === 'pico') {                 // the two rows of the board, as it looks from above with the USB up
         var rows = '';
@@ -281,7 +351,7 @@
         return '<div class="card rw-step rb-test' + (bad ? ' bad' : '') + '"><small class="muted">' + T(t.live ? L.liveH : L.testOf) + '</small><h3>' + T(L.test) + ': <span>' + esc(T(P.robotCode.MODE[t.mode])) + '</span></h3>' +
           (t.mode === 'look' ? '<div class="rw-end"><small>' + T(L.what) + '</small><b>' + esc(T(t.a)) + '</b><span>' + esc(T(t.b)) + '</span></div>' : '<div class="rw-end"><small>' + T(L.p1) + '</small><b>' + esc(T(t.a)) + '</b></div><div class="rw-end"><small>' + T(L.p2) + '</small><b>' + esc(T(t.b)) + '</b></div>') +
           '<div class="rw-end rb-want"><small>' + T(L.expect) + '</small><b>' + esc(T(t.want)) + '</b></div>' + (bad ? '<p class="callout"><b>' + T(L.fixIt) + ':</b> ' + esc(T(t.bad)) + '</p>' : '') +
-          '<div class="rf-acts">' + btn('data-wtest="' + t.key + '|1"', '✔ ' + T(bad ? L.again : L.pass), 'btn small') + (bad ? '' : btn('data-wtest="' + t.key + '|-1"', T(L.fail))) + btn('data-wtest="' + t.key + '|0"', T(L.later)) + '</div></div>';
+          '<div class="rf-acts">' + btn('data-wtest="' + t.key + '|1"', '✔ ' + T(bad ? L.again : L.pass), 'btn small') + (bad ? '' : btn('data-wtest="' + t.key + '|-1"', T(L.fail))) + btn('data-wtest="' + t.key + '|0"', T(L.later)) + (lab.can(t.key) ? btn('data-wreal="' + t.key + '"', '📟 ' + T(L.tryIt)) : '') + '</div></div>';
       }
       function testList() { return '<h3>' + T(L.testsH) + ' (' + ts.filter(function (t) { return res[t.key] === 1; }).length + '/' + ts.length + ')</h3><ul class="rw-list">' + ts.map(function (t) { return '<li><button type="button" data-wtest="' + t.key + '|2">' + (res[t.key] === 1 ? '<i class="rw-ok">✔</i>' : res[t.key] === -1 ? '<i class="rb-bad">✘</i>' : '<i class="rb-no"></i>') + '<span>' + esc(T(t.a)) + (T(t.b) ? ' ⇄ ' + esc(T(t.b)) : '') + '</span></button></li>'; }).join('') + '</ul>'; }
       var tools = '<div class="rf-acts">' + btn('data-wact="labels"', T(L.label)) + '</div><p class="muted" style="font-size:.85rem">' + T(L.labelT) + '</p>';
@@ -318,7 +388,8 @@
     }
     function html() {
       if (!E.hasElec(store.d)) return '<p>' + T(L.intro) + '</p><p class="muted">' + T(L.how) + '</p><div class="rf-acts">' + btn('data-wact="load"', T(L.load), 'btn') + '</div><p class="muted" style="font-size:.85rem">' + T(L.loadNote) + '</p>' + (store.sel && part(store.sel) && E.kindOf(part(store.sel)) ? joinHtml() : '');
-      return '<div class="chips rw-views">' + Object.keys(L.views).map(function (v) { return btn('data-wview="' + v + '"', T(L.views[v]), 'chip' + (W.view === v ? ' on' : '')); }).join('') + '</div>' + ({ join: joinHtml, power: powerHtml, build: buildHtml, code: codeHtml })[W.view]();
+      if (lab.full()) return '<div class="lb-tabs">' + ['power', 'meter', 'fault'].map(function (v) { return btn('data-wview="' + v + '"', T(L.tabs[v]), 'lb-tab' + (W.view === v ? ' on' : '')); }).join('') + btn('data-wview="join" aria-label="' + T(L.toWire) + '" title="' + T(L.toWire) + '"', '↩', 'lb-tab lb-out') + '</div>' + lab.html(W.view);
+      return '<div class="chips rw-views">' + Object.keys(L.views).map(function (v) { return btn('data-wview="' + v + '"', T(L.views[v]), 'chip' + (W.view === v ? ' on' : '')); }).join('') + '</div>' + ({ join: joinHtml, power: function () { return lab.html('power'); }, build: buildHtml, code: codeHtml, meter: function () { return lab.html('meter'); }, fault: function () { return lab.html('fault'); } })[W.view]();
     }
 
     function copyOld(t) { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) { /* the text can still be selected by hand */ } a.remove(); }
@@ -327,6 +398,7 @@
     function cancel() { W.from = null; W.via = []; h.hint(null); h.render(); }
     /* a terminal was chosen, on the model or in the list: the first end, or the second */
     function terminal(e) {
+      if (measuring()) return lab.probe(e);
       if (!W.from) return begin(e);
       if (W.from[0] === e[0] && W.from[1] === e[1]) return cancel();
       var no = E.joinError(store.d, W.from, e), from = W.from, via = W.via, id;
@@ -340,7 +412,9 @@
     function goStep(by) { var st = E.steps(store.d, store.A.G), i = st.map(function (s) { return s.w.id; }).indexOf(W.cur); i = Math.max(0, Math.min(st.length - 1, i + by)); W.cur = st[i] && st[i].w.id; h.render(); h.card(); h.focusWire(W.cur); }
     function click(b) {
       var v;
-      if ((v = b.getAttribute('data-wview'))) { W.view = v; h.top(); W.from = null; W.via = []; W.flash = []; h.render(); if (v === 'build' && W.cur && (W.ready || (store.d.wires || []).some(function (w) { return w.ok; }))) h.focusWire(W.cur); else h.plate(); return true; }
+      if (lab.click(b)) return true;
+      if ((v = b.getAttribute('data-wreal'))) { lab.real(v); return true; }
+      if ((v = b.getAttribute('data-wview'))) { setView(v); if (v === 'build' && W.cur && (W.ready || (store.d.wires || []).some(function (w) { return w.ok; }))) h.focusWire(W.cur); else h.plate(); return true; }
       if ((v = b.getAttribute('data-wterm'))) { terminal(v.split('|')); return true; }
       if ((v = b.getAttribute('data-wsel'))) { W.sel = W.sel === v ? null : v; store.sel = null; W.flash = []; h.render(); if (W.sel) h.focusWire(W.sel); return true; }
       if ((v = b.getAttribute('data-wprog'))) { W.prog = +v; h.render(); return true; }
@@ -392,6 +466,6 @@
       return '<h3>' + T(L.buyH) + '</h3><table class="tbl"><tbody>' + Object.keys(sh.wire).sort().map(function (k) { var q = k.split('|'); return '<tr><td>' + sw(q[1]) + '<span class="ltr">' + E.GAUGES[q[0]].name + '</span>, ' + T(E.COLORS[q[1]].name) + '</td><td class="ltr">' + (Math.round(sh.wire[k]) / 100).toFixed(2) + ' m</td></tr>'; }).join('') +
         Object.keys(sh.ends).map(function (k) { var q = k.split('|'); return '<tr><td>' + esc(T(E.FITS[q[0]].name)) + (q[1] ? ' (<span class="ltr">' + E.GAUGES[q[1]].name + '</span>)' : '') + '</td><td class="ltr">' + sh.ends[k] + '</td></tr>'; }).join('') + '</tbody></table>';
     }
-    return { html: html, click: click, terminal: terminal, clip: clip, cancel: cancel, sheet: sheet, buy: function () { return (store.d.wires || []).length ? buy() : ''; } };
+    return { lab: lab, view: function (v) { setView(v); h.plate(); }, html: html, click: click, terminal: terminal, clip: clip, cancel: cancel, sheet: sheet, buy: function () { return (store.d.wires || []).length ? buy() : ''; } };
   };
 })(window.PICO);

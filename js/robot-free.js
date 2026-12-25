@@ -82,7 +82,8 @@
     views: { iso: B('מבט כללי', 'Overview'), front: B('חזית', 'Front'), side: B('צד', 'Side'), top: B('מעל', 'Top') },
     idle: B('גררו חלק מהארגז אל המודל, או לחצו על חלק כדי לבחור אותו. גררו על מקום ריק כדי לסובב את המבט, וגללו כדי לקרב אל הסמן. הכפתור ? מציג את כל הקיצורים.', 'Drag a part from the box onto the model, or click a part to select it. Drag on an empty spot to turn the view, and scroll to zoom towards the pointer. The ? button lists all the shortcuts.'),
     wireTip: B('לחצו על הדק ואז על ההדק השני, ונוצר כבל ביניהם. לחצו על כבל כדי לבחור אותו.', 'Click a terminal and then the other one, and a wire joins them. Click a wire to select it.'),
-    powerTip: B('הדליקו, שחררו את לחצן החירום ולחצו על "קדימה". ברובוט המלא לוחצים קודם על ההתנעה.', 'Switch on, release the emergency stop and press "Forward". On the full robot press start first.'),
+    powerTip: B('החיצים בכבלים מראים לאן הזרם זורם. לחצו על כבל כדי לראות כמה.', 'The arrows in the wires show where the current goes. Tap a wire to see how much.'),
+    meterTip: B('לחצו על הדק אחד ואז על הדק שני. החוד האדום ראשון, והשחור אחריו.', 'Tap one terminal and then another. The red probe first, and the black one after it.'),
     stepTip: B('החלק המסומן הוא של השלב הזה. סובבו את המודל כדי לראות אותו מכל צד.', 'The marked part belongs to this step. Turn the model to see it from every side.'),
     sizeTip: B('כותבים את המידה שנמדדה, והמודל משתנה מיד.', 'Write the size you measured, and the model changes at once.'), drillTip: B('החורים מסומנים גם על הפלטה במודל.', 'The holes are marked on the plate of the model too.'),
     cutTip: B('המספרים על הפרופילים הם אותם מספרים שבתוכנית החיתוך.', 'The numbers on the profiles are the same as in the cutting plan.'), moveTip: B('החלק העליון של העמדה הוא הצד הימני של הרובוט.', 'The upper part of the stand is the right side of the robot.'),
@@ -148,6 +149,7 @@
     wides: { x: B('קדימה', 'Forward'), y: B('למעלה', 'Up'), z: B('הצידה', 'Sideways') }, inch: B('אינץ\x27', 'in'),
     used: B('בשימוש', 'used'), ofTable: B('בטבלה', 'in the table'),
     handsS: B('בונים', 'Build'), handsTip: B('בונים את מה שעל הבמה בסדנה, צעד אחר צעד', 'Build what is on the stage in the workshop, step by step'),
+    wayLab: B('מבינים את החשמל', 'Understand the electricity'), wayLabT: B('רואים את הזרם רץ בכבלים, מודדים במולטימטר ומוצאים תקלות.', 'See the current run in the wires, measure with a multimeter and find faults.'), labS: B('חשמל', 'Electricity'),
     waysH: B('בונים צעד אחר צעד', 'Build step by step'), wayRobot: B('בונים את הרובוט', 'Build the robot'), wayRobotT: B('סדנה עם שולחן וכלים. גוררים כל חלק למקום, מהדקים ברגים ומחברים כבלים. בלי ידע קודם.', 'A workshop with a bench and tools. Drag every part to its place, tighten bolts and join wires. No experience needed.'),
     wayBench: B('בונים את עמדת הניסוי', 'Build the test stand'), wayBenchT: B('קצר יותר: מנוע אחד, שתי שרשראות ולוח בקרה.', 'Shorter: one motor, two chains and a control board.'), freeH: B('או מתכננים לבד', 'Or design your own'),
     startH: B('נקודת התחלה', 'Where to start'), startEmpty: B('במה ריקה', 'Empty stage'), startFrame: B('שלדה בסיסית', 'Basic frame'), startWired: B('הרובוט עם החיווט', 'The wired robot'), startBench: B('עמדת ניסוי', 'Test stand'), startRobot: B('הרובוט לדוגמה', 'The example robot'),
@@ -391,7 +393,7 @@
     store.dragEnd = function () { P.robotElec.fast = false; if (st.changed) { remember(st.base.d); persist(); render(); } st.base = null; };
     /* a mark on the design that moves nothing: a step that was done, a test that passed. It is not a change to undo */
     store.mark = function (fn) { var n = D.clone(store.d); fn(n); store.d = n; persist(); };
-    store.select = function (id) { if (store.build.on) { if (id && store.build.view === 'steps') buildPanel.pick(id); return; } store.sel = id; st.confirmDel = false; st.hint = null; store.wire.flash = []; if (id) store.wire.sel = null; if (id && st.tab !== 'wiring') st.tab = null; render(); };
+    store.select = function (id) { if (id && wirePanel.lab.full()) { store.sel = store.sel === id ? null : id; store.wire.sel = null; render(); panel.scrollTop = 0; if (store.sel) { var kp = D.find(store.d, id); if (kindOfElec(kp)) view.facePart(id); else { store.sel = null; render(); } } else wiringView(); return; } if (store.build.on) { if (id && store.build.view === 'steps') buildPanel.pick(id); return; } store.sel = id; st.confirmDel = false; st.hint = null; store.wire.flash = []; if (id) store.wire.sel = null; if (id && st.tab !== 'wiring') st.tab = null; render(); };
     /* ---------- the "Build it" tab (robot-build-ui.js) ---------- */
     /* the card of the current step back into sight, after the button at its end was pressed */
     function showCard() { var c = panel.querySelector('.rw-step'), r = c && c.getBoundingClientRect(), q = panel.getBoundingClientRect(); if (r && (r.top < q.top || r.bottom > q.bottom)) panel.scrollTop += r.top - q.top - 8; }
@@ -405,7 +407,7 @@
     var hands = P.robotPlayUi ? P.robotPlayUi(store, {
       engine: function () { return view && view.play; }, thumb: function (k) { return THUMBS && THUMBS[k]; }, ui: function () { return ui; }, saveUi: function (u) { ls('pico.robot.ui', u); },
       touch: function () { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }, refresh: function () { if (view) view.refresh(); },
-      closed: function () { render(); if (view) view.fit(); }, drive: function () { setDrive(true); }, real: function () { store.build.view = 'steps'; openTab('build'); }
+      closed: function () { render(); if (view) view.fit(); }, drive: function () { setDrive(true); }, real: function () { store.build.view = 'steps'; openTab('build'); }, volt: function () { openLab(); }
     }, stage) : null;
     /* `kind`: load this example first. Without it the design on the stage is built */
     function openHands(kind) {
@@ -417,12 +419,15 @@
       store.tool = null; store.sel = null; store.picking = null; store.run = false; st.tab = null; store.wire.from = null; st.wantHands = false; render();
       if (!hands.open()) st.wantHands = true;        // the 3D part is still loading: it opens as soon as it is there
     }
+    function kindOfElec(p) { return P.robotElec.kindOf(p); }
     /* ---------- the wiring tab (robot-wire.js) ---------- */
     var wirePanel = P.robotWirePanel(store, {
       render: function () { render(); }, hint: function (t, ok) { store.hint(t, ok); },
+      lab: function () { return (ls('pico.robot') || {}).lab; }, saveLab: function (x) { var cur = ls('pico.robot') || {}; cur.lab = x; ls('pico.robot', cur); },
       load: function () { start('wired'); }, top: function () { panel.scrollTop = 0; }, card: showCard, file: saveFile, print: function (html, page) { paper(html, page); },
-      plate: function () { wiringView(); }, focusWire: function (id) { if (view) view.focusWire(id); }, focusPart: function (id) { if (view) view.focusPart(id); }
+      plate: function () { wiringView(); }, focusWire: function (id) { if (view) view.focusWire(id); }, focusPart: function (id) { if (view) { if (wirePanel.lab.full()) view.facePart(id); else view.focusPart(id); } }
     });
+    store.wireLab = wirePanel.lab; store.wireScene = wirePanel.lab.scene;
     store.wireTerminal = wirePanel.terminal; store.wireClip = wirePanel.clip;
     store.wirePick = function (id) { store.wire.sel = store.wire.sel === id ? null : id; store.sel = null; if (store.wire.view === 'build' && id) store.wire.cur = id; render(); };
     /* the tab decides what the model shows: terminals to click, live wires and turning motors, or one wire at a time */
@@ -433,7 +438,9 @@
       if (store.build.on !== bon) { store.build.on = bon; if (bon) { store.sel = null; if (store.tool) setTool(null); if (store.drive) setDrive(false); } }
       buildPanel.sync();
       stage.classList.toggle('rf-wiring', on || bon); stage.classList.toggle('rf-wide', bon || (on && W.view !== 'join' && !store.tool));
-      store.motorDir = on && W.view === 'power' ? P.robotElec.power(store.d, W.sw).motors : null;
+      var full = wirePanel.lab.full(); stage.classList.toggle('rf-lab', full); if (!(hands && hands.isOpen())) document.body.classList.toggle('rp-on', full);
+      var turn = on && /^(power|meter|fault)$/.test(W.view) ? wirePanel.lab.motors() || (W.view === 'power' ? P.robotElec.power(store.d, W.sw).motors : null) : null;
+      store.motorDir = turn && Object.keys(turn).some(function (k) { return turn[k]; }) ? turn : null;
     }
     store.rotate = function (k, dir) {
       var id = store.sel, p = id && D.find(store.d, id), g = p && store.A.G[id];
@@ -511,7 +518,7 @@
     function renderBar() {
       var chip = function (id, label, on, dis) { return '<button type="button" class="chip' + (on ? ' on' : '') + '" id="' + id + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>'; };
       var n = store.A.blocks.length + store.A.issues.length;
-      bar.innerHTML = '<div class="rf-grp">' + chip('rf-tour-btn', '🎓 ' + T(L.tourS), tour && tour.isOpen()) + (hands && store.d.parts.length ? chip('rf-hands', '🛠️ ' + T(L.handsS)) : '') + (P.robotFilms ? '<button type="button" class="chip" data-film="">🎬 ' + T(B('סרטונים', 'Films')) + '</button>' : '') + '</div><div class="rf-grp">' +
+      bar.innerHTML = '<div class="rf-grp">' + chip('rf-tour-btn', '🎓 ' + T(L.tourS), tour && tour.isOpen()) + (hands && store.d.parts.length ? chip('rf-hands', '🛠️ ' + T(L.handsS)) : '') + (P.robotFilms ? '<button type="button" class="chip" data-film="">🎬 ' + T(B('סרטונים', 'Films')) + '</button>' : '') + (P.robotElec.hasElec(store.d) ? '<button type="button" class="chip" data-lab="1">⚡ ' + T(L.labS) + '</button>' : '') + '</div><div class="rf-grp">' +
         chip('rf-undo', '↶ ' + T(L.undo), false, !st.hist.length) + chip('rf-redo', '↷ ' + T(L.redo), false, !st.fut.length) + '<span class="rf-sep"></span>' +
         chip('rf-mirror', '⇋ ' + T(L.mirrorS)) + chip('rf-drop', '⤓ ' + T(L.dropS)) + chip('rf-measure', T(L.measure), store.tool && store.tool.type === 'measure') + '<span class="rf-sep"></span>' +
         chip('rf-run', '▶ ' + T(L.runS), store.run) + chip('rf-drive', T(L.driveS), store.drive) + chip('rf-bed', T(L.bed), store.bed) + chip('rf-person', T(L.person), store.person) + chip('rf-names', T(L.names), store.names) + '</div><div class="rf-grp">' +
@@ -523,7 +530,7 @@
       if (h && h.t) { text = T(h.t); cls = h.ok ? ' ok' : ' bad'; }
       else if (t) text = T(dragT && dragT.live ? L.dragTip : L.tool[(t.type === 'chain' || t.type === 'coupling' || t.type === 'brace' || t.type === 'belt' || t.type === 'track') && view && view.chainPicked() ? t.type + '2' : t.type] || L.tool.elec);
       else if (store.build.on && store.d.parts.length) text = T(store.build.view === 'steps' ? L.stepTip : L[{ sizes: 'sizeTip', cut: 'cutTip', move: 'moveTip' }[store.build.view] || 'drillTip']);
-      else if (store.wire.on && !store.sel) text = T(store.wire.view === 'join' ? L.wireTip : store.wire.view === 'power' ? L.powerTip : store.wire.view === 'code' ? L.codeTip : L.buildTip);
+      else if (store.wire.on && !store.sel) text = T(store.wire.view === 'join' ? L.wireTip : store.wire.view === 'power' ? L.powerTip : store.wire.view === 'meter' || store.wire.view === 'fault' ? L.meterTip : store.wire.view === 'code' ? L.codeTip : L.buildTip);
       else text = T(store.sel ? L.selTip : L.idle);
       if (st.measured && t && t.type === 'measure') text += ' ' + T(L.measured) + ': X ' + f1(st.measured[0]) + ' · Y ' + f1(st.measured[1]) + ' · Z ' + f1(st.measured[2]) + ' ' + T(L.cm);
       hintEl.hidden = !(h && h.t) && !t && !store.sel && !store.d.parts.length && !store.build.on && !store.wire.on;      // the first cards already say how to begin
@@ -683,7 +690,8 @@
     }
     /* the ways in: building with the hands comes first, for someone who has never built anything */
     function ways() {
-      return '<div class="rf-ways">' + [['robot', '🤖', L.wayRobot, L.wayRobotT, ' main'], ['bench', '🔧', L.wayBench, L.wayBenchT, '']].map(function (q) { return '<button type="button" class="rf-way' + q[4] + '" data-hands="' + q[0] + '"><i>' + q[1] + '</i><span><b>' + T(q[2]) + '</b><small>' + T(q[3]) + '</small></span></button>'; }).join('') + (P.robotFilms ? '<button type="button" class="rf-way" data-film=""><i>🎬</i><span><b>' + T(P.robotFilms.text.lib) + '</b><small>' + T(P.robotFilms.text.way) + '</small></span></button>' : '') + '</div>';
+      var volt = '<button type="button" class="rf-way" data-lab="1"><i>⚡</i><span><b>' + T(L.wayLab) + '</b><small>' + T(L.wayLabT) + '</small></span></button>';
+      return '<div class="rf-ways">' + [['robot', '🤖', L.wayRobot, L.wayRobotT, ' main'], ['bench', '🔧', L.wayBench, L.wayBenchT, '']].map(function (q) { return '<button type="button" class="rf-way' + q[4] + '" data-hands="' + q[0] + '"><i>' + q[1] + '</i><span><b>' + T(q[2]) + '</b><small>' + T(q[3]) + '</small></span></button>'; }).join('') + volt + (P.robotFilms ? '<button type="button" class="rf-way" data-film=""><i>🎬</i><span><b>' + T(P.robotFilms.text.lib) + '</b><small>' + T(P.robotFilms.text.way) + '</small></span></button>' : '') + '</div>';
     }
     function startButtons() { return '<div class="rf-acts">' + [['wired', L.startWired], ['bench', L.startBench], ['robot', L.startRobot], ['frame', L.startFrame], ['empty', L.startEmpty]].map(function (q, i) { return '<button type="button" class="btn small' + (i ? ' ghost' : '') + '" data-start="' + q[0] + '">' + T(q[1]) + '</button>'; }).join('') + '</div>'; }
     /* the small panel beside the model: the selected part, the options of the part being placed, or the first steps */
@@ -991,6 +999,11 @@
       if (kind === 'wired') { st.tab = 'wiring'; store.wire.view = 'join'; store.wire.sel = store.wire.cur = null; render(); wiringView(); }
     }
     store.shortName = function (p) { var k = kindOf(p), q = PALETTE.filter(function (x) { return x[1] === k; })[0]; return p.name || (q ? T(q[2]) : ''); };
+    /* the current, the multimeter and the faults: on the design that stands here, or on the wired example when nothing does */
+    function openLab() {
+      if (!P.robotElec.hasElec(store.d)) { replace(D.wired(RB.DEFAULTS, T)); store.wire.sw = { breaker: false, estop: true, go: 0 }; }
+      if (store.tool) setTool(null); store.sel = null; store.run = false; st.tab = 'wiring'; render(); wirePanel.view('power');
+    }
     /* turn the view to the plate that carries the electronics */
     function wiringView() {
       var n = {}, best = null;
@@ -1057,6 +1070,7 @@
       else if ((v = b.getAttribute('data-rot'))) store.rotate(+v, e.shiftKey ? -1 : 1);
       else if ((v = b.getAttribute('data-face'))) store.edit(function (n) { D.find(n, store.sel).on.f = v; });
       else if ((v = b.getAttribute('data-act'))) act(v);
+      else if (b.hasAttribute('data-lab')) openLab();
       else if ((v = b.getAttribute('data-hands'))) openHands(v === 'this' ? null : v);
       else if ((v = b.getAttribute('data-start'))) start(v);
       else if ((v = b.getAttribute('data-goal'))) { setText('meta.goal', v === 'free' ? 'free' : ''); renderPanel(); }
