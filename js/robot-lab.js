@@ -1,13 +1,24 @@
-/* The robot workshop: understanding the electricity. Three views of the "Wiring" tab:
+/* The robot workshop: understanding the electricity. The exercises of the "Wiring" tab, and the list that opens them:
+   - home    the list, with what was done in each
    - power   the current that runs in the wires, step by step or freely
+   - what    "What if": mistakes made on purpose (robot-what.js)
    - meter   a multimeter: a red and a black probe on any two terminals, and measurements to practise
    - fault   "Find the fault": something is wrong, and the multimeter finds it
-   The electricity is worked out in robot-volt.js, and robot-wire.js draws the wires, the arrows and the probes.
-   Progress: the field `lab` of pico.robot = { t: { task: 1 }, f: { fault: 1 }, n: faults found } */
+   - run     the program, running line by line with a remote on the screen (robot-run.js)
+   - ends    making a good end on a wire (robot-ends.js)
+   - solo    "Wire it alone": the test before the real robot (robot-solo.js)
+   The electricity is worked out in robot-volt.js, and robot-wire.js draws the wires, the arrows, the probes and the smoke.
+   Progress: the field `lab` of pico.robot = { p: the story was seen, t: { task: 1 }, f: { fault: 1 }, n: faults found, and s, o, w, r, e of the files above } */
 (function (P) {
   'use strict';
   var E = P.robotElec, V = P.robotVolt, B = function (he, en) { return { he: he, en: en }; };
+  var ALL = /^(home|power|meter|fault|solo|what|run|ends)$/;
   var L = {
+    listT: B('לא רואים את הרכיב? בחרו מהרשימה', 'Cannot see the part? Choose it from the list'),
+    /* the list */
+    homeH: B('מבינים את החשמל', 'Understand the electricity'), homeT: B('שבעה תרגולים, מהקל לקשה. האחרון הוא המבחן: חיווט של הרובוט בלי עזרה.', 'Seven exercises, from easy to hard. The last one is the test: wiring the robot with no help.'), nextH: B('הבא בתור', 'Next'),
+    names: { power: B('רואים את הזרם', 'See the current'), meter: B('מולטימטר', 'Multimeter'), fault: B('מצאו את התקלה', 'Find the fault') },
+    about: { power: B('מה קורה בכבלים כשמדליקים', 'What happens in the wires at switch-on'), what: B('עושים טעות בכוונה, ורואים מה נשרף', 'Make a mistake on purpose, and see what burns'), meter: B('מודדים מתח וחיבורים, כמו על הרובוט', 'Measure voltage and joints, as on the robot'), fault: B('משהו מקולקל. מצאו מה', 'Something is broken. Find what'), run: B('מזיזים סטיק, ורואים איזו שורת קוד רצה', 'Move the stick, and see which line of code runs'), ends: B('מפשיטים, לוחצים ומושכים', 'Strip, crimp and pull'), solo: B('מחברים את הרובוט בלי עזרה', 'Join the robot with no help') },
     /* power */
     storyH: B('מה קורה כשמדליקים?', 'What happens at switch-on?'), storyT: B('שמונה צעדים קצרים. בכל צעד המתח מתקדם עוד קצת, ורואים אותו רץ בכבלים.', 'Short steps. In each one the voltage gets a little further, and you see it run in the wires.'), begin: B('התחילו', 'Begin'), next: B('הבא', 'Next'), prev: B('הקודם', 'Back'), endS: B('סיימתי, אני אנסה לבד', 'Done, let me try alone'), again: B('שוב מההתחלה', 'From the start again'), step: B('צעד', 'Step'), of: B('מתוך', 'of'),
     free: B('נסו לבד', 'Try it yourself'), layH: B('איזה מעגל להראות?', 'Which circuit to show?'), sees: B('מה פועל עכשיו', 'What works now'),
@@ -65,8 +76,8 @@
 
   P.robotLab = function (store, h) {
     var T = P.t, esc = P.esc, W = store.wire, WL = P.robotWireText;
-    var S = W.lab = { layer: 'all', step: -1, mode: 'volt', r: null, b: null, act: 'r', pin: null, task: null, real: null, hunt: null, lvl: 1, sw: null, wave: null, res: null };
-    var saved = h.lab() || {}; saved.t = saved.t || {}; saved.f = saved.f || {};
+    var S = W.lab = { layer: 'all', step: -1, mode: 'volt', r: null, b: null, act: 'r', pin: null, task: null, real: null, hunt: null, lvl: 1, sw: null, wave: null, res: null, fx: null };
+    var more = {}, was = null, saved = h.lab() || {}; saved.t = saved.t || {}; saved.f = saved.f || {};
     function keep() { h.saveLab(saved); }
     function btn(attr, label, cls) { return '<button type="button" class="' + (cls || 'btn ghost small') + '" ' + attr + '>' + label + '</button>'; }
     function part(id) { return store.d.parts.filter(function (p) { return p.id === id; })[0]; }
@@ -75,11 +86,11 @@
     function whole() { return !!(store.d.wires || []).length && !(store.A.elec || []).some(function (c) { return c.lvl === 'err' || c.lvl === 'todo'; }) && !!V.tasks(store.d).length; }
     /* the switches of the view, the circuit that is really there, and the program that was written for the healthy one */
     function sw() { return W.view === 'power' ? W.sw : (S.sw = S.sw || V.stand(store.d, {})); }
-    function circuit() { return W.view === 'fault' && S.hunt ? S.hunt.x.d : store.d; }
-    function opt() { return W.view === 'fault' && S.hunt ? { prog: S.hunt.x.prog } : {}; }
+    function circuit() { var v = more[W.view]; return W.view === 'fault' && S.hunt ? S.hunt.x.d : v && v.design && v.design() || store.d; }
+    function opt() { var v = more[W.view], q = v && v.prog && v.prog(); return W.view === 'fault' && S.hunt ? { prog: S.hunt.x.prog } : q ? { prog: q } : {}; }
     var memo = null;
     function now() {                                   // solved once for every state
-      var d = circuit(), s = sw(), k = JSON.stringify([s.off, s.breaker, s.estop, s.start, s.go, s.hold, s.coils]);
+      var d = circuit(), s = sw(), k = JSON.stringify([s.off, s.breaker, s.estop, s.start, s.go, s.hold, s.coils, s.by, d.wires.length]);
       if (memo && memo.k === k && memo.d === d && memo.from === store.d) return memo.s;
       var r = V.solve(d, s, opt()); memo = { k: k, d: d, from: store.d, s: r };
       return r;
@@ -135,7 +146,7 @@
     /* ---------- pieces of the panel ---------- */
     function tile(k, on, text, attr, cls) { return '<button type="button" class="lb-tile' + (on ? ' on' : '') + (cls ? ' ' + cls : '') + '" ' + attr + '><small>' + T(k === 'breaker' && !has('breaker') ? L.sw.psu : L.sw[k]) + '</small><b>' + text + '</b></button>'; }
     function switches() {
-      var s = sw(), v = L.sv, free = W.view !== 'power', html = '';
+      var s = sw(), v = L.sv, free = W.view === 'meter' || W.view === 'fault', html = '';
       if (free && has('xt90')) html += tile('off', !s.off, T(v.off[s.off ? 1 : 0]), 'data-lsw="off"');
       html += tile('breaker', s.breaker, T(v.breaker[s.breaker ? 1 : 0]), 'data-lsw="breaker"');
       if (has('estop')) html += tile('estop', s.estop, T(v.estop[s.estop ? 1 : 0]), 'data-lsw="estop"', 'stop');
@@ -167,6 +178,10 @@
       return p && E.kindOf(p) ? '<div class="card lb-part"><div class="lb-ph"><b>' + esc(T(E.nameOf(store.d, p))) + '</b>' + btn('data-lact="far"', T(L.far), 'btn ghost small') + '</div>' + h.terms(p) + '</div>' : '';
     }
 
+    /* every part by its name: the buttons and the motors are not on the plate, and are hard to tap */
+    function picks(open) {
+      return '<details class="lb-pick"' + (open ? ' open' : '') + '><summary>' + T(L.listT) + '</summary><div class="chips">' + store.d.parts.filter(function (p) { return E.kindOf(p) && Object.keys(E.terms(p)).length; }).map(function (p) { return btn('data-lpart="' + p.id + '"', esc(short(p)), 'chip'); }).join('') + '</div></details>';
+    }
     /* what a chosen part is for, beside the current that runs through it */
     function about() {
       var p = store.sel && part(store.sel), k = p && E.kindOf(p); if (!k) return '';
@@ -178,11 +193,12 @@
       var st = story(); if (!st) return;
       if (i < 0 || i >= st.length) { S.step = -1; h.render(); return; }
       if (i !== S.step + 1 || i === 0) { var set = {}; for (var q = 0; q <= i; q++) { Object.keys(st[q].set).forEach(function (k) { set[k] = st[q].set[k]; }); if (q < i || i === 0) { if (q === 0) { W.sw = { breaker: false, estop: true, go: 0, coils: {} }; memo = null; S.lastGo = 0; } Object.keys(st[q].set).forEach(function (k) { W.sw[k] = st[q].set[k]; }); memo = null; W.sw.coils = now().coils; } } }
+      if (i === st.length - 1 && !saved.p) { saved.p = 1; keep(); }
       S.step = i; if (i) change(function (s) { Object.keys(st[i].set).forEach(function (k) { s[k] = st[i].set[k]; }); }); else S.wave = null;
       h.render(); h.top();
     }
     function wireInfo() {
-      var w = W.sel && (store.d.wires || []).filter(function (x) { return x.id === W.sel; })[0], r = now(); if (!w) return '<p class="muted lb-small">' + T(L.wireTip || L.wireT) + '</p>';
+      var w = W.sel && (circuit().wires || []).filter(function (x) { return x.id === W.sel; })[0], r = now(); if (!w) return '<p class="muted lb-small">' + T(L.wireTip || L.wireT) + '</p>';
       var no = store.d.wires.indexOf(w) + 1, i = r.amps[w.id], a = Math.abs(i), v = r.look[w.id], u = r.at(w.a[0] + '.' + w.a[1]), to = i > 0 ? w.b : w.a, isSig = v === 'sig' || (v === 'off' && a < 0.002);
       return '<div class="card lb-wire"><b>' + T(L.inWire) + ' (' + no + ')</b><p>' + esc(T(E.endName(store.d, w.a))) + ' ⇄ ' + esc(T(E.endName(store.d, w.b))) + '</p><div class="lb-nums"><span class="ltr">' + (v === '0' || v === 'off' ? '0' : u.toFixed(1)) + ' V</span><span class="ltr">' + (a < 1e-5 ? '0 A' : a < 0.001 ? '&lt; 1 mA' : a < 1 ? Math.round(a * 1000) + ' mA' : a.toFixed(1) + ' A') + '</span></div>' +
         (a >= 1e-5 ? '<p>' + T(L.flows) + ' <b>' + esc(T(E.endName(store.d, to))) + '</b>' + (isSig ? ' (' + T(L.cmd) + ')' : '') + '</p>' : '<p>' + T(L.none) + '</p>') + (v === '0' ? '<p class="muted">' + T(L.minusW) + '</p>' : '') + '</div>';
@@ -191,7 +207,7 @@
       if (!whole()) return '<p class="callout">' + T(L.todo) + '</p>' + h.old();
       var st = story(), html = '';
       if (st) html += S.step < 0 ? '<div class="card lb-story"><h3>⚡ ' + T(L.storyH) + '</h3><p>' + T(B(L.storyT.he.replace('שמונה', { 5: 'חמישה', 8: 'שמונה' }[st.length] || st.length), L.storyT.en)) + '</p>' + btn('data-lstep="0"', T(L.begin), 'btn') + '</div>'
-        : '<div class="card lb-story on"><small class="muted">' + T(L.step) + ' ' + (S.step + 1) + ' ' + T(L.of) + ' ' + st.length + '</small><h3>' + T(st[S.step].t) + '</h3><p>' + T(st[S.step].p) + '</p><div class="rf-acts">' + (S.step < st.length - 1 ? btn('data-lstep="' + (S.step + 1) + '"', T(L.next), 'btn') : btn('data-lstep="-1"', T(L.endS), 'btn')) + (S.step ? btn('data-lstep="' + (S.step - 1) + '"', T(L.prev)) : '') + '</div></div>';
+        : '<div class="card lb-story on"><small class="muted">' + T(L.step) + ' ' + (S.step + 1) + ' ' + T(L.of) + ' ' + st.length + '</small><h3>' + T(st[S.step].t) + '</h3><p>' + T(st[S.step].p) + '</p><div class="rf-acts">' + (S.step < st.length - 1 ? btn('data-lstep="' + (S.step + 1) + '"', T(L.next), 'btn') : btn('data-lstep="-1"', T(L.endS), 'btn') + btn('data-wview="home"', T(P.robotWireText.allLabs))) + (S.step ? btn('data-lstep="' + (S.step - 1) + '"', T(L.prev)) : '') + '</div></div>';
       html += '<h3>' + T(L.layH) + '</h3><div class="chips rw-views">' + Object.keys(V.LAYERS).map(function (k) { return btn('data-llay="' + k + '"', T(V.LAYERS[k]), 'chip' + (S.layer === k ? ' on' : '')); }).join('') + '</div><p class="muted lb-small">' + T(L.layT[S.layer]) + '</p>';
       html = about() + html;
       if (S.step < 0) html += '<h3>' + T(L.free) + '</h3>' + switches();
@@ -226,7 +242,7 @@
       if (!whole()) return '<p class="callout">' + T(L.todo) + '</p>' + h.example();
       var ts = tasks(), n = ts.filter(function (t) { return saved.t[t.key]; }).length;
       if (S.task === null && !S.real) S.task = (ts.filter(function (t) { return !saved.t[t.key]; })[0] || { key: '-' }).key;
-      return taskCard() + (many() ? device() + terms() : terms() + device()) + switches() + '<p class="muted lb-small">' + (store.sel ? '' : T(L.pickT) + ' ') + T(L.pinT) + '</p><p class="rw-note">' + T(L.safe) + '</p><h3>' + T(L.tasksH) + ' <small class="muted ltr">' + n + '/' + ts.length + '</small></h3><p class="muted lb-small">' + T(n === ts.length ? L.allT : L.tasksT) + '</p>' + (n === ts.length ? '<div class="rf-acts">' + btn('data-wview="fault"', T(L.toF), 'btn small') + '</div>' : '') +
+      return taskCard() + (many() ? device() + terms() : terms() + device()) + switches() + (store.sel ? '' : picks()) + '<p class="muted lb-small">' + (store.sel ? '' : T(L.pickT) + ' ') + T(L.pinT) + '</p><p class="rw-note">' + T(L.safe) + '</p><h3>' + T(L.tasksH) + ' <small class="muted ltr">' + n + '/' + ts.length + '</small></h3><p class="muted lb-small">' + T(n === ts.length ? L.allT : L.tasksT) + '</p>' + (n === ts.length ? '<div class="rf-acts">' + btn('data-wview="fault"', T(L.toF), 'btn small') + '</div>' : '') +
         '<ul class="rw-list">' + ts.map(function (t) { return '<li><button type="button" data-ltask="' + t.key + '"' + (S.task === t.key ? ' class="on"' : '') + '>' + (saved.t[t.key] ? '<i class="rw-ok">✔</i>' : '<i class="rb-no"></i>') + '<span>' + T(t.t) + '</span></button></li>'; }).join('') + '</ul>';
     }
 
@@ -284,13 +300,15 @@
       return '<div class="card lb-story"><small class="muted">' + T(L.says) + ' · ' + T(L.lv[f.lvl]) + '</small><p class="lb-say">' + T(L.say[H.c]) + '</p>' + (H.hint ? '<p class="rw-note">💡 ' + T(H.hint === 1 ? L.h1[H.c] : H.hint === 2 ? L.h2 : L.h3) + (H.hint === 2 ? ' <b>' + T(V.LAYERS[layerOf(x)]) + '</b>' : '') + '</p>' : '') +
         (H.pick ? '<h3>' + T(L.what) + '</h3>' + (H.wrong ? '<p class="callout">' + T(L.no) + ' ' + H.wrong + '</p>' : '') + '<div class="lb-opts">' + choices().map(function (q, i) { return '<button type="button" data-lpick="' + i + '"' + (H.tried && H.tried[q.k] ? ' disabled' : '') + '>' + T(q.f.n) + '</button>'; }).join('') + '</div><div class="rf-acts">' + btn('data-lhunt="more"', T(L.more)) + '</div>'
           : '<div class="rf-acts">' + btn('data-lhunt="know"', '✋ ' + T(L.know), 'btn small') + (H.hint < 3 ? btn('data-lhunt="hint"', '💡 ' + T(L.hint)) : btn('data-lhunt="quit"', T(L.quit))) + '</div>') + '</div>' +
-        (H.pick ? '' : (many() ? device() + terms() + switches() + lamps(true) : terms() + switches() + lamps(true) + device()) + '<p class="muted lb-small">' + (store.sel ? '' : T(L.pickT) + ' ') + T(L.pinT) + '</p>');
+        (H.pick ? '' : (many() ? device() + terms() + switches() + lamps(true) : terms() + switches() + lamps(true) + device()) + (store.sel ? '' : picks()) + '<p class="muted lb-small">' + (store.sel ? '' : T(L.pickT) + ' ') + T(L.pinT) + '</p>');
     }
     function bar(n, of) { return '<div class="rf-tour-bar"><i style="width:' + Math.round(n / of * 100) + '%"></i></div>'; }
 
     /* ---------- the clicks ---------- */
     function click(b) {
       var v, H = S.hunt;
+      if ((v = b.getAttribute('data-lpart'))) { if (store.sel !== v) store.select(v); return true; }
+      if (more[W.view] && more[W.view].click(b)) return true;
       function a(n) { return (v = b.getAttribute('data-' + n)) !== null; }
       if (a('lsw')) {
         if (v === 'press') { change(function (s) { s.start = true; }); var w = S.wave; W.sw.start = false; memo = null; W.sw.coils = now().coils; S.wave = w; }
@@ -324,21 +342,49 @@
       return false;
     }
 
+    /* ---------- the other exercises, each in a file of its own ---------- */
+    var cx = {
+      S: S, W: W, T: T, esc: esc, btn: btn, store: store, h: h, saved: saved, keep: keep, part: part, has: has, now: now, forget: function () { memo = null; }, switches: switches, lamps: lamps, picks: picks
+    };
+    more = { solo: P.robotSolo(cx), what: P.robotWhat(cx), run: P.robotRun(cx), ends: P.robotEnds(cx) };
+    var ORDER = ['power', 'what', 'meter', 'fault', 'run', 'ends', 'solo'], ICON = { power: '⚡', what: '💥', meter: '📟', fault: '🔍', run: '💻', ends: '🔧', solo: '✍️' };
+    function title(v) { return T(more[v] ? more[v].title : L.names[v]); }
+    function progress(v) {
+      if (v === 'power') return [saved.p ? 1 : 0, 1]; if (more[v]) return [more[v].done(), more[v].of()];
+      var l = v === 'meter' ? tasks().map(function (t) { return saved.t[t.key]; }) : faults().map(function (x) { return saved.f[x.k]; }); return [l.filter(Boolean).length, l.length];
+    }
+    function homeHtml() {
+      var ok = whole(), next = null, rows = ORDER.map(function (v) {
+        var can = ok || v === 'ends', p = can ? progress(v) : [0, 0], full = p[1] && p[0] >= p[1]; if (can && !full && !next) next = v;
+        return '<button type="button" class="lh-row' + (next === v ? ' next' : '') + '" data-wview="' + v + '"' + (can ? '' : ' disabled') + '><i>' + ICON[v] + '</i><span><b>' + title(v) + '</b><small>' + T(L.about[v]) + '</small>' + (p[1] > 1 ? '<u class="lh-bar"><s style="width:' + Math.round(p[0] / p[1] * 100) + '%"></s></u>' : '') + '</span><em class="ltr">' + (full ? '✔' : p[1] > 1 ? p[0] + '/' + p[1] : '') + '</em></button>';
+      });
+      return '<div class="lh"><p class="muted lb-small">' + T(L.homeT) + '</p>' + (ok ? '' : '<p class="callout">' + T(L.todo) + '</p>' + h.example()) + '<div class="lh-list">' + rows.join('') + '</div></div>';
+    }
+
     return {
-      html: function (v) { if (v !== 'power') read(false); return v === 'power' ? powerHtml() : v === 'meter' ? meterHtml() : faultHtml(); },
+      html: function (v) { if (v === 'home') return homeHtml(); if (more[v]) return whole() || v === 'ends' ? more[v].html() : '<p class="callout">' + T(L.todo) + '</p>' + h.example(); if (v !== 'power') read(false); return v === 'power' ? powerHtml() : v === 'meter' ? meterHtml() : faultHtml(); },
+      has: function (v) { return ALL.test(v); }, name: function (v) { return v === 'home' ? '⚡ ' + T(L.homeH) : ICON[v] + ' ' + title(v); },
+      join: function (e) { more.solo.join(e); }, wires: function () { return W.view === 'solo' ? more.solo.wires() : null; }, more: more,
       click: click, probe: probe,
-      open: function (v) { memo = null; S.wave = null; if (v !== 'fault' || !S.hunt) W.flash = []; if (v === 'power') { W.sw.start = false; W.sw.coils = now().coils; S.lastGo = W.sw.go; } else { S.lastGo = 0; if (v === 'meter') { S.sw = V.stand(store.d, {}); S.layer = 'all'; if (!S.keep) { S.r = S.b = null; S.act = 'r'; } } else if (S.hunt) S.sw = V.stand(S.hunt.x.d, {}, { prog: S.hunt.x.prog }); S.res = null; } S.keep = false; if (v !== 'meter') S.real = null; },
+      open: function (v) {
+        Object.keys(more).forEach(function (k) { if (k !== v && k === was && more[k].leave) more[k].leave(); }); was = v; memo = null; S.wave = null; S.fx = null;
+        if (v === 'home' || more[v]) { W.flash = []; W.sel = null; S.layer = 'all'; if (more[v] && whole()) more[v].open(); else if (v === 'ends') more.ends.open(); return; }
+        if (v !== 'fault' || !S.hunt) W.flash = []; if (v === 'power') { W.sw.start = false; W.sw.coils = now().coils; S.lastGo = W.sw.go; } else { S.lastGo = 0; if (v === 'meter') { S.sw = V.stand(store.d, {}); S.layer = 'all'; if (!S.keep) { S.r = S.b = null; S.act = 'r'; } } else if (S.hunt) S.sw = V.stand(S.hunt.x.d, {}, { prog: S.hunt.x.prog }); S.res = null; } S.keep = false; if (v !== 'meter') S.real = null; },
       /* one test of the real robot, first here: from the step by step view */
       real: function (key) { var t = V.preset(store.d, key); if (!t) return; h.view('meter'); S.real = key; S.mode = t.mode; S.r = t.a; S.b = t.b; S.act = 'r'; S.sw = V.stand(store.d, t.set); settle(); h.render(); h.focusPart(t.a[0]); },
       hunt: function (k) { startHunt(faults().filter(function (x) { return x.k === k; })[0]); }, faults: function () { return faults().map(function (x) { return x.k; }); },
-      full: function () { return W.on && /^(power|meter|fault)$/.test(W.view) && whole(); },       // the whole screen, without the tools of the workshop
+      full: function () { return W.on && ALL.test(W.view) && (whole() || W.view === 'home' || W.view === 'ends'); },       // the whole screen, without the tools of the workshop
       can: function (key) { return whole() && !!V.preset(store.d, key); },
-      motors: function () { if (!whole()) return null; var m = now().motors; return Object.keys(m).some(function (k) { return m[k]; }) ? m : null; },
+      motors: function () {
+        var v = more[W.view]; if (W.view === 'home' || !whole() || (v && !v.runs()) || W.view === 'run') return W.view === 'run' ? store.motorDir : null;
+        var m = now().motors, stuck = v && v.stuck && v.stuck(); if (stuck) { m = Object.assign({}, m); m[stuck] = 0; }
+        return Object.keys(m).some(function (k) { return m[k]; }) ? m : null; },
       /* for the drawing: null while the wiring is not whole. The hunt shows no voltages: finding them is the exercise */
       scene: function () {
         if (!whole()) return null;
+        if (more[W.view]) return more[W.view].scene(now());
         var r = now(), hunt = W.view === 'fault' && S.hunt, m = W.view !== 'power';
-        return { look: m ? null : r.look, amps: m ? null : r.amps, layer: S.layer === 'all' ? null : S.layer, layers: layers(), wave: m ? null : S.wave, r: m ? S.r : null, b: m ? S.b : null, act: S.act, lost: hunt && hunt.end && hunt.x.wire };
+        return { spots: m, look: m ? null : r.look, amps: m ? null : r.amps, layer: S.layer === 'all' ? null : S.layer, layers: layers(), wave: m ? null : S.wave, r: m ? S.r : null, b: m ? S.b : null, act: S.act, lost: hunt && hunt.end && hunt.x.wire };
       }
     };
   };

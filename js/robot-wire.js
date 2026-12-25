@@ -5,6 +5,7 @@
 (function (P) {
   'use strict';
   var E = P.robotElec, B = function (he, en) { return { he: he, en: en }; };
+  var LAB = /^(power|meter|fault|solo|what|run)$/;        // the views of robot-lab.js that change the drawing
 
   /* ================= drawing ================= */
   P.robotWires = function (THREE, kit, store) {
@@ -12,6 +13,7 @@
     var flow = new THREE.Group(), beads = [], lit = [], geoTip = new THREE.ConeGeometry(1, 2.4, 8); geoTip.translate(0, 0.2, 0);
     G.add(marks); G.add(live); G.add(flow);
     var cables = new THREE.Group(); G.add(cables);
+    var fxG = new THREE.Group(), fx = null, puffTex = null; G.add(fxG);
     var spots = [], routes = {};
     function mat(hex, o) {
       var k = hex + '|' + (o || '');
@@ -19,6 +21,8 @@
       var m = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: o === 'metal' ? 0.85 : 0 });
       if (o === 'glow') { m.emissive = new THREE.Color(hex); m.emissiveIntensity = 0.55; }
       if (o === 'volt') { m.color.convertSRGBToLinear(); m.emissive = m.color.clone(); m.emissiveIntensity = 0.45; }          // a wire with voltage: a deep colour, so that the arrows on it stand out
+      if (o === 'hot') { m.color.set('#7a1600'); m.emissive = new THREE.Color('#ff5a00'); m.emissiveIntensity = 1; }
+      if (o === 'burnt') { m.color.set('#17120f'); m.roughness = 1; }
       if (o === 'dim') { m.transparent = true; m.opacity = 0.16; m.depthWrite = false; }
       return (mats[k] = m);
     }
@@ -71,10 +75,11 @@
     }
     function draw() {
       empty(cables); empty(marks); empty(live); empty(flow); spots = []; routes = {}; beads = []; lit = [];
-      var d = store.d, A = store.A, W = store.wire;
+      var A = store.A, W = store.wire, hands = store.hands && store.hands.on() ? store.hands : null;
+      var lab = !hands && W.on && LAB.test(W.view) && store.wireScene ? store.wireScene() : null, dimmed = lab && lab.layer ? {} : null;
+      var d = lab && lab.d || store.d;               // "Wire it alone" and "What if" show other wires between the same parts
+      effects(lab && lab.fx, A);
       if (!d.wires && !W.on) return;
-      var hands = store.hands && store.hands.on() ? store.hands : null;
-      var lab = !hands && W.on && /^(power|meter|fault)$/.test(W.view) && store.wireScene ? store.wireScene() : null, dimmed = lab && lab.layer ? {} : null;
       if (dimmed) (d.wires || []).forEach(function (w) { if (lab.layers[w.id] && lab.layers[w.id][lab.layer]) dimmed[w.id] = 1; });
       var sim = lab ? (lab.look || dimmed ? { wires: lab.look || {}, dim: dimmed } : null) : !hands && W.on && W.view === 'power' ? E.power(d, W.sw) : null, order = !hands && W.on && W.view === 'build' ? { cur: W.cur } : null, parts = {};
       d.parts.forEach(function (p) { parts[p.id] = p; });
@@ -86,6 +91,9 @@
         var m = look(w, sim, order), wait = lab && lab.wave && lab.wave.at[w.id] !== undefined ? lab.wave.t + lab.wave.at[w.id] : 0, then = m;
         if (lab && W.sel === w.id && lab.look) m = mat(own(w), 'glow');
         if (lab && lab.lost === w.id) m = mat('#ff3b30', 'glow');
+        if (lab && lab.mark && lab.mark.indexOf(w.id) >= 0 && !(lab.fx && lab.fx.hot)) m = mat(own(w), 'glow');
+        if (lab && lab.fx && lab.fx.hot && lab.fx.hot.indexOf(w.id) >= 0) m = mat('#7a1600', 'hot');
+        if (lab && lab.burnt && lab.burnt.indexOf(w.id) >= 0) m = mat('#17120f', 'burnt');
         if (wait > performance.now()) m = look(w, { wires: lab.wave.look, dim: dimmed }, null); else wait = 0;
         var g = new THREE.Group(), me = new THREE.Mesh(tube(r.pts, E.GAUGES[w.g].r, w.g === '10' || w.g === '14' ? 9 : 6), m), dim = (order && order.cur !== w.id && !w.ok) || (dimmed && !dimmed[w.id]);
         me.userData.own = true; me.castShadow = !dim; g.userData.wire = w.id; g.add(me);
@@ -96,7 +104,7 @@
         if (lab && lab.amps && !(dimmed && !dimmed[w.id])) arrows(w, r, lab, wait);
         if (order && order.cur === w.id) current(w, r, parts, own(w));
       });
-      if (W.on && (W.view === 'join' || (lab && !lab.look))) terminals(d, A, lab);
+      if (W.on && (W.view === 'join' || (lab && lab.spots))) terminals(d, A, lab);
       if (lab) { [['r', '#e0222b'], ['b', '#2b2f34']].forEach(function (q) { if (lab[q[0]]) needle(lab[q[0]], q[1], q[0] === 'r' ? 1 : -1, A, parts); }); flowing(); }
     }
     /* ---------- the current: small arrows that run along the wire, the way the current goes ---------- */
@@ -131,8 +139,48 @@
     function tick(now) {
       if (lit.length) lit = lit.filter(function (q) { if (now < q.at) return true; q.g.traverse(function (o) { if (o.material === q.from) o.material = q.to; }); return false; });
       if (tips && beads.length) move(now);
-      return !!(lit.length || (tips && beads.length));
+      if (fx) smoulder(now);
+      return !!(lit.length || fx || (tips && beads.length));
     }
+    /* ---------- "What if": sparks, smoke, a wire that glows and a fuse that melts ---------- */
+    function puff() {
+      if (puffTex) return puffTex; var c = document.createElement('canvas'), x, g; c.width = c.height = 64; x = c.getContext('2d'); g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+      g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.5, 'rgba(255,255,255,.72)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+      return (puffTex = new THREE.CanvasTexture(c));
+    }
+    function sprite(hex, o, add) { var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff(), color: hex, transparent: true, opacity: o, depthTest: false, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); s.renderOrder = add ? 46 : 44; s.raycast = function () { }; fxG.add(s); return s; }
+    function clearFx() { while (fxG.children.length) { var c = fxG.children[0]; fxG.remove(c); if (c.material) { if (c.material.map && c.material.map !== puffTex) c.material.map.dispose(); c.material.dispose(); } } fx = null; }
+    /* in front of a part, on the side it faces */
+    function front(A, id, by) { var g = A.G[id], b = g && !g.bad && g.box; if (!b) return null; var n = g.ez || [0, 0, 1], c = [0, 1, 2].map(function (k) { return (b.min[k] + b.max[k]) / 2 + n[k] * ((b.max[k] - b.min[k]) / 2 + (by || 0)); }); return { p: c, size: Math.max(2.4, Math.min(7, Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) * 0.6)) }; }
+    function effects(f, A) {
+      if (fx && f && fx.f === f) return; clearFx(); if (!f) return;
+      fx = { f: f, smoke: [], spark: [] };
+      (f.smoke || []).forEach(function (id) { var q = front(A, id, 0.6), i; if (q) for (i = 0; i < 16; i++) fx.smoke.push({ s: sprite(i % 3 ? 0x33363a : 0x7b8085, 0), q: q, i: i, big: 1 }); });
+      (f.hot || []).slice(0, 5).forEach(function (id) { var r = routes0(id), i; if (r) for (i = 0; i < 5; i++) fx.smoke.push({ s: sprite(0x83878b, 0), q: { p: r[Math.floor((i + 0.5) / 5 * (r.length - 1))], size: 1.5 }, i: i * 2, big: 0.7 }); });
+      (f.spark || []).concat(f.pop || []).concat(f.smoke || []).forEach(function (id) {
+        var q = front(A, id, 0.8), i; if (!q) return; fx.spark.push({ s: sprite(0xfff2b0, 0, true), q: q, core: 1 });
+        for (i = 0; i < 9; i++) { var a = i / 9 * 6.283 + 0.4; fx.spark.push({ s: sprite(0xffc23a, 0, true), q: q, v: [Math.cos(a) * (1 + i % 3 * 0.5), Math.sin(a) * (1 + i % 2 * 0.7) + 0.8, Math.sin(a * 2.3) * 0.7] }); }
+      });
+      (f.dead || []).concat(f.pop || []).forEach(function (id) { if (!f.end) return; var q = front(A, id, 1), t; if (!q) return; t = kit.textSprite('✘ ' + P.t((f.pop || []).indexOf(id) >= 0 ? L.popped : L.burned), 1, '#c62f37'); t.scale.multiplyScalar(0.42); t.position.set(q.p[0], q.p[1] + 3.4, q.p[2]); t.renderOrder = 48; t.raycast = function () { }; fxG.add(t); });
+      if (calm) fx.calm = 1;
+    }
+    function routes0(id) { var d = store.d, i = -1; (d.wires || []).forEach(function (w, q) { if (w.id === id) i = q; }); var r = i >= 0 && E.route(d, store.A.G, d.wires[i], i); return r && r.pts; }
+    function smoulder(now) {
+      var t = (now - fx.f.t) / 1000, f = fx.f, hot = mats['#7a1600|hot'];
+      if (hot) hot.emissiveIntensity = 0.35 + 0.75 * Math.min(1, Math.max(0, t) / 1.6) + (fx.calm ? 0 : 0.18 * Math.sin(t * 9));
+      fx.smoke.forEach(function (m) {
+        var life = 2.4, a = t - 0.2 - m.i * 0.15, u = a < 0 ? -1 : (a % life) / life, k = m.q.size * m.big, fade = f.end ? 0.55 : 1;
+        if (u < 0) { m.s.material.opacity = 0; return; }
+        m.s.position.set(m.q.p[0] + Math.sin(m.i * 2.1 + u * 3) * k * 0.34, m.q.p[1] + u * k * 2.6, m.q.p[2] + Math.cos(m.i * 1.7) * k * 0.24); m.s.scale.setScalar(k * (0.55 + u * 1.7)); m.s.material.opacity = fade * 0.9 * Math.min(1, u * 6) * (1 - u * u);
+      });
+      fx.spark.forEach(function (m) {
+        if (f.end) { m.s.material.opacity = 0; return; } var u = (t % 0.9) / 0.42, on = t >= 0 && t < 1.8 && u < 1;
+        if (!on) { m.s.material.opacity = 0; return; }
+        if (m.core) { m.s.position.set(m.q.p[0], m.q.p[1], m.q.p[2]); m.s.scale.setScalar(m.q.size * (1.1 + 1.5 * u)); m.s.material.opacity = (fx.calm ? 0.35 : 0.95) * (1 - u); }
+        else { m.s.position.set(m.q.p[0] + m.v[0] * u * m.q.size, m.q.p[1] + (m.v[1] * u - u * u * 1.4) * m.q.size, m.q.p[2] + m.v[2] * u * m.q.size); m.s.scale.setScalar(0.75); m.s.material.opacity = fx.calm ? 0 : 1 - u * 0.8; }
+      });
+    }
+    var calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     /* a probe of the multimeter, with its point on the terminal */
     function needle(e, hex, side, A, parts) {
       var g = A.G[e[0]], at = g && !g.bad && E.place(g, e[1]); if (!at) return;
@@ -157,7 +205,7 @@
     }
     /* a dot on every terminal: orange must still be connected, green is connected, grey is optional */
     function terminals(d, A, lab) {
-      var used = {}, need = {};
+      var used = {}, need = {}, W = store.wire;
       (d.wires || []).forEach(function (w) { used[w.a.join('.')] = used[w.b.join('.')] = 1; });
       d.parts.forEach(function (p) {
         var k = E.kindOf(p), g = A.G[p.id];
@@ -166,7 +214,7 @@
           var at = E.place(g, t), x = E.term(p, t);
           if (!at) return;
           var small = x.fit === 'pin', u = used[p.id + '.' + t], must = !u && (x.want || x.sig || x.coil || k === 'motor');
-          spots.push({ e: [p.id, t], p: at.p, r: (lab ? 1.3 : 1) * (small ? 0.13 : x.fit === 'lever' || x.fit === 'lead' ? 0.22 : 0.36), c: lab ? (is(lab.r) ? 0xe0222b : is(lab.b) ? 0x111418 : 0x35c3ff) : u ? 0x2ecc71 : must ? 0xff8a00 : 0xdfe5ea });
+          spots.push({ e: [p.id, t], p: at.p, r: (lab ? 1.3 : 1) * (small ? 0.13 : x.fit === 'lever' || x.fit === 'lead' ? 0.22 : 0.36), c: lab && lab.solo ? (is(W.from) ? 0x1f6feb : u ? 0x2ecc71 : 0xf4f6f8) : lab ? (is(lab.r) ? 0xe0222b : is(lab.b) ? 0x111418 : 0x35c3ff) : u ? 0x2ecc71 : must ? 0xff8a00 : 0xdfe5ea });
           function is(e) { return e && e[0] === p.id && e[1] === t; }
         });
       });
@@ -190,8 +238,9 @@
         var x = r.left + (v3.x + 1) / 2 * r.width, y = r.top + (1 - v3.y) / 2 * r.height, dd = Math.hypot(x - e.clientX, y - e.clientY);
         /* the reach shrinks with the view, so that from afar the middle of a part still selects the part */
         var k = cm / away, reach = touch ? Math.max(9, Math.min(26, k * 0.9 + 5)) : Math.max(5, Math.min(15, k * 0.5 + 2));
-        if (/^(meter|fault)$/.test(store.wire.view) && s.e[0] !== store.sel && k < (touch ? 17 : 8)) return;
-        if (dd < reach && dd < bd && away < depth + 2.5) { bd = dd; best = s; }
+        if (/^(meter|fault|solo)$/.test(store.wire.view) && s.e[0] !== store.sel && k < (touch || store.wire.view === 'solo' ? 17 : 8)) return;
+        /* the dots of the chosen part are drawn over everything, so they can be tapped through whatever stands in front */
+        if (dd < reach && dd < bd && (away < depth + 2.5 || (s.e[0] === store.sel && /^(meter|fault|solo)$/.test(store.wire.view)))) { bd = dd; best = s; }
       });
       return best;
     }
@@ -216,14 +265,15 @@
     return {
       group: G, tube: tube, draw: draw, tick: tick, pick: pick, hitWire: hitWire, hover: hover, clearHover: function () { empty(live); },
       box: function (id) { var r = routes[id]; if (!r) return null; var lo = r.pts[0].slice(), hi = r.pts[0].slice(); r.pts.forEach(function (p) { for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } }); return { lo: lo, hi: hi }; },
-      dispose: function () { empty(cables); empty(marks); empty(live); empty(flow); geoTip.dispose(); Object.keys(mats).forEach(function (k) { mats[k].dispose(); }); [geoSleeve, geoBox, geoDot, geoRing].forEach(function (g) { g.dispose(); }); }
+      dispose: function () { clearFx(); if (puffTex) puffTex.dispose(); empty(cables); empty(marks); empty(live); empty(flow); geoTip.dispose(); Object.keys(mats).forEach(function (k) { mats[k].dispose(); }); [geoSleeve, geoBox, geoDot, geoRing].forEach(function (g) { g.dispose(); }); }
     };
   };
 
   /* ================= the "Wiring" tab ================= */
   var L = {
-    views: { join: B('חיבורים', 'Connect'), build: B('שלב אחרי שלב', 'Step by step'), power: B('⚡ רואים את הזרם', '⚡ See the current'), meter: B('📟 מולטימטר', '📟 Multimeter'), fault: B('🔍 מצאו את התקלה', '🔍 Find the fault'), code: B('תוכנית', 'Program') },
-    tabs: { power: B('⚡ זרם', '⚡ Current'), meter: B('📟 מולטימטר', '📟 Meter'), fault: B('🔍 תקלה', '🔍 Fault') }, toWire: B('חזרה לחיווט', 'Back to the wiring'),
+    views: { join: B('חיבורים', 'Connect'), build: B('שלב אחרי שלב', 'Step by step'), code: B('תוכנית', 'Program'), home: B('⚡ מבינים את החשמל', '⚡ Understand the electricity') },
+    popped: B('נשרף', 'melted'), burned: B('נשרף', 'burned'),
+    allLabs: B('כל התרגולים', 'All the exercises'), toWire: B('חזרה לחיווט', 'Back to the wiring'),
     intro: B('כאן מחברים את האלקטרוניקה כמו במציאות: לכל רכיב יש את ההדקים האמיתיים שלו, וכל כבל מקבל עובי, צבע, אורך וסוג קצה.', 'Here the electronics are wired as in reality: every part has its real terminals, and every wire gets a size, a colour, a length and the right end.'),
     how: B('הניחו פלטה ועליה רכיבים מהקבוצה "אלקטרוניקה" בארגז. אחר כך לחצו על הדק אחד ועל הדק שני, ונוצר כבל. לחיצה על פרופיל או על פלטה באמצע הדרך מוסיפה קליפס שהכבל עובר דרכו.', 'Put a plate on the frame, and parts from the "Electronics" group on it. Then click one terminal and another, and a wire is made. A click on a profile or a plate on the way adds a clip the wire runs through.'),
     load: B('טענו את הרובוט המחווט לדוגמה', 'Load the wired example robot'), loadNote: B('הטעינה מחליפה את מה שעל הבמה. "בטלו" מחזיר אותו.', 'Loading replaces what is on the stage. "Undo" brings it back.'),
@@ -265,12 +315,14 @@
   P.robotWirePanel = function (store, h) {
     var T = P.t, esc = P.esc, W = store.wire;
     var lab = P.robotLab(store, {
-      lab: h.lab, saveLab: h.saveLab, render: h.render, top: h.top, plate: h.plate, focusWire: h.focusWire, focusPart: h.focusPart,
+      lab: h.lab, saveLab: h.saveLab, render: h.render, wiring: h.wiring, top: h.top, plate: h.plate, focusWire: h.focusWire, focusPart: h.focusPart,
       terms: function (p) { return termButtons(p); }, old: function () { return powerHtml(); }, example: function () { return '<div class="rf-acts">' + btn('data-wact="load"', T(L.load), 'btn') + '</div><p class="muted" style="font-size:.85rem">' + T(L.loadNote) + '</p>'; },
       view: function (v) { setView(v); }
     });
     function setView(v) { W.view = v; h.top(); W.from = null; W.via = []; W.flash = []; lab.open(v); h.render(); }
     function measuring() { return W.view === 'meter' || W.view === 'fault'; }
+    /* the wires that are on show: in "Wire it alone" the ones of the student */
+    function wires() { return (lab.wires && lab.wires()) || store.d.wires || []; }
     W.later = {}; W.gate = true; W.go = false; W.prog = 1;            // tests put off for now, whether a test may stand before the next wire, and the program on show
     function btn(attr, label, cls) { return '<button type="button" class="' + (cls || 'btn ghost small') + '" ' + attr + '>' + label + '</button>'; }
     function part(id) { return store.d.parts.filter(function (p) { return p.id === id; })[0]; }
@@ -280,9 +332,9 @@
 
     function termButtons(p) {
       var T0 = E.terms(p), used = {};
-      (store.d.wires || []).forEach(function (w) { [w.a, w.b].forEach(function (e) { if (e[0] === p.id) used[e[1]] = (used[e[1]] || 0) + 1; }); });
+      wires().forEach(function (w) { [w.a, w.b].forEach(function (e) { if (e[0] === p.id) used[e[1]] = (used[e[1]] || 0) + 1; }); });
       function one(id) {
-        var t = T0[id], me = measuring(), on = function (e) { return e && e[0] === p.id && e[1] === id; }, cur = on(W.from), must = !me && !used[id] && (t.want || t.sig || t.coil || E.kindOf(p) === 'motor');
+        var t = T0[id], me = measuring(), on = function (e) { return e && e[0] === p.id && e[1] === id; }, cur = on(W.from), must = !me && W.view !== 'solo' && !used[id] && (t.want || t.sig || t.coil || E.kindOf(p) === 'motor');
         return '<button type="button" class="rw-t' + (cur ? ' on' : '') + (me ? (on(W.lab.r) ? ' lb-r' : on(W.lab.b) ? ' lb-b' : '') : used[id] ? ' used' : must ? ' must' : '') + '" data-wterm="' + p.id + '|' + id + '">' + (t.pin ? '<small>' + t.pin + '</small> ' : '') + '<span dir="auto">' + esc(T(E.L2(t.n))) + '</span></button>';
       }
       if (E.kindOf(p) === 'pico') {                 // the two rows of the board, as it looks from above with the USB up
@@ -388,8 +440,8 @@
     }
     function html() {
       if (!E.hasElec(store.d)) return '<p>' + T(L.intro) + '</p><p class="muted">' + T(L.how) + '</p><div class="rf-acts">' + btn('data-wact="load"', T(L.load), 'btn') + '</div><p class="muted" style="font-size:.85rem">' + T(L.loadNote) + '</p>' + (store.sel && part(store.sel) && E.kindOf(part(store.sel)) ? joinHtml() : '');
-      if (lab.full()) return '<div class="lb-tabs">' + ['power', 'meter', 'fault'].map(function (v) { return btn('data-wview="' + v + '"', T(L.tabs[v]), 'lb-tab' + (W.view === v ? ' on' : '')); }).join('') + btn('data-wview="join" aria-label="' + T(L.toWire) + '" title="' + T(L.toWire) + '"', '↩', 'lb-tab lb-out') + '</div>' + lab.html(W.view);
-      return '<div class="chips rw-views">' + Object.keys(L.views).map(function (v) { return btn('data-wview="' + v + '"', T(L.views[v]), 'chip' + (W.view === v ? ' on' : '')); }).join('') + '</div>' + ({ join: joinHtml, power: function () { return lab.html('power'); }, build: buildHtml, code: codeHtml, meter: function () { return lab.html('meter'); }, fault: function () { return lab.html('fault'); } })[W.view]();
+      if (lab.full()) return '<div class="lb-tabs">' + (W.view === 'home' ? '' : btn('data-wview="home" title="' + T(L.allLabs) + '"', '☰ ' + T(L.allLabs), 'lb-tab lb-all')) + '<b class="lb-name">' + lab.name(W.view) + '</b>' + btn('data-wview="join" aria-label="' + T(L.toWire) + '" title="' + T(L.toWire) + '"', '↩', 'lb-tab lb-out') + '</div>' + lab.html(W.view);
+      return '<div class="chips rw-views">' + Object.keys(L.views).map(function (v) { return btn('data-wview="' + v + '"', T(L.views[v]), 'chip' + (W.view === v || (v === 'home' && lab.has(W.view)) ? ' on' : '')); }).join('') + '</div>' + ({ join: joinHtml, build: buildHtml, code: codeHtml }[W.view] || function () { return lab.html(W.view); })();
     }
 
     function copyOld(t) { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) { /* the text can still be selected by hand */ } a.remove(); }
@@ -399,6 +451,7 @@
     /* a terminal was chosen, on the model or in the list: the first end, or the second */
     function terminal(e) {
       if (measuring()) return lab.probe(e);
+      if (W.view === 'solo') return lab.join(e);
       if (!W.from) return begin(e);
       if (W.from[0] === e[0] && W.from[1] === e[1]) return cancel();
       var no = E.joinError(store.d, W.from, e), from = W.from, via = W.via, id;

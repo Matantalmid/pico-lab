@@ -756,7 +756,7 @@
     var ghostPend = null, hoverPend = null, spotLast = false;
     /* the terminal under the pointer, in the wiring tab */
     function spotAt(e) {
-      if (!store.wire.on || !/^(join|meter|fault)$/.test(store.wire.view)) return null;
+      if (!store.wire.on || !/^(join|meter|fault|solo)$/.test(store.wire.view)) return null;
       var hit = ray.intersectObjects(partsG.children, true)[0];
       return wires.pick(e, el, cam, hit ? hit.distance : Infinity, touchy);
     }
@@ -764,7 +764,7 @@
     function wireClick(e) {
       var W = store.wire, s = spotAt(e), hit, g, hw;
       if (s) { wires.clearHover(); store.wireTerminal(s.e); return true; }
-      if (W.from) {
+      if (W.from && W.view !== 'solo') {
         hit = hitPart(); g = hit && hit.id && store.A.G[hit.id];
         if (g && (g.type === 'profile' || g.type === 'plate')) {
           var f = D.faceAt(g, hit.pt), q = hit.pt.slice(); q[f.k] += f.sg * 0.5;
@@ -836,7 +836,7 @@
     function spin() {
       var A = store.A, bodies = A.drive.bodies;
       /* switched on in the wiring tab: every train turns the way its own motor is wired */
-      function ratio(body) { var b = bodies[body], r = b && b.rpm ? b.rpm / RB.MOTOR_RPM : 0; return store.motorDir ? r * (b && b.motor && A.G[b.motor] ? (store.motorDir[b.motor] || 0) * (A.G[b.motor].out || 1) : 0) : r; }
+      function ratio(body) { var b = bodies[body], r = b && b.rpm ? b.rpm / RB.MOTOR_RPM : 0; return store.motorDir ? r * (b && b.motor && A.G[b.motor] ? (store.motorPhase ? (store.motorPhase[b.motor] || 0) / (theta || 1) : store.motorDir[b.motor] || 0) * (A.G[b.motor].out || 1) : 0) : r; }
       Object.keys(byId).forEach(function (id) {
         var m = byId[id], gg = A.G[id], zc = gg && gg.c ? gg.c[2] : gg && gg.A && gg.A.c ? gg.A.c[2] : 0;
         var th = rig ? sideT[zc >= 0 ? '1' : '-1'] : theta;       // on a drive each side of the robot turns at its own pace
@@ -873,7 +873,11 @@
       if (!host.isConnected) { wires.dispose(); kit.dispose(); renderer.dispose(); return; }       // the page was left
       var gap = now - last, dt = Math.min(0.05, gap / 1000); last = now;
       if (rig) { jointT += dt; driveStep(dt); spin(); applyJoints(); if (rig.dl !== undefined) steerAt(rig.dl); dirty = true; }
-      else if (store.motorDir) { theta += dt * 3.2; spin(); dirty = true; }
+      else if (store.motorDir) {
+        theta += dt * 3.2;
+        if (store.motorPhase) Object.keys(store.motorDir).forEach(function (m) { store.motorPhase[m] = (store.motorPhase[m] || 0) + dt * 3.2 * store.motorDir[m]; });        // a speed that changes: every motor keeps its own angle
+        spin(); dirty = true;
+      }
       else if (store.run) { jointT += dt; theta += dt * 3.2; spin(); applyJoints(); dirty = true; }
       C.tick(now);
       flushDrag();
@@ -909,6 +913,7 @@
     requestAnimationFrame(frame);
 
     api = {
+      wiring: function () { wires.draw(); dirty = true; },
       refresh: refresh, setView: setView, play: play, focus: function (ids) { focus(ids); }, fit: function () { C.animateTo(fitView()); },
       /* the selected part to the middle of the view, or the whole robot when nothing is selected */
       focusSel: function () { if (store.sel && store.A.G[store.sel]) focus([store.sel], true); else C.animateTo(fitView()); },
@@ -918,7 +923,7 @@
       },
       /* bring a wire to the middle of the view, seen from the side its terminals face */
       focusWire: function (id) {
-        var b = wires.box(id), w = (store.d.wires || []).filter(function (x) { return x.id === id; })[0];
+        var b = wires.box(id), w = ((store.wireLab && store.wireLab.wires()) || store.d.wires || []).filter(function (x) { return x.id === id; })[0];
         if (!b || !w) return;
         var g = [w.a, w.b].map(function (e) { return store.A.G[e[0]]; }), on = g.filter(function (x) { return x && x.part.type === 'elec' && x.k !== 1; })[0], v = on && FACEV(on), both = g[0].part.on && g[1].part.on && g[0].part.on.id === g[1].part.on.id;
         C.animateTo(fitTo(b.lo, b.hi, v ? v[0] + (both ? 0.18 : 0.55) : orb.th, v ? v[1] - (both ? 0.08 : 0.4) : orb.ph, 44));

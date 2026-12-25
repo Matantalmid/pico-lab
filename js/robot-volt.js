@@ -4,7 +4,8 @@
    - meter(d, sw, mode, a, b)   what a multimeter shows between two terminals
    - FAULTS, spoil()         one hidden fault in a design that works, for "Find the fault"
    - tasks(d)                the measurements to practise. They are the ones that are done later on the real robot (robot-code.js)
-   sw: { off: the XT90 is open, breaker, estop, start, go: -1 | 0 | 1, hold, coils: the coils that were closed a moment ago } */
+   sw: { off: the XT90 is open, breaker, estop, start, go: -1 | 0 | 1, hold, coils: the coils that were closed a moment ago,
+         by: { motor: -1..1 }, in place of go: the command that the program gives to every motor } */
 (function (P) {
   'use strict';
   var E = P.robotElec, B = function (he, en) { return { he: he, en: en }; };
@@ -30,7 +31,7 @@
     var W = E.wiring(d), out = [];
     W.drivers.forEach(function (q) {
       if (!q.motors.length) return;
-      q.c.sig.forEach(function (t) { var g = q.s[t].io[0]; if (g) out.push({ pin: [g.part, g.t], to: [q.id, t], as: q.c.pwm.indexOf(t) >= 0 ? 'pwm' + (q.c.dir ? '' : q.c.pwm.indexOf(t)) : t === q.c.dir ? 'dir' : 'en' }); });
+      q.c.sig.forEach(function (t) { var g = q.s[t].io[0]; if (g) out.push({ pin: [g.part, g.t], to: [q.id, t], m: q.motors[0], as: q.c.pwm.indexOf(t) >= 0 ? 'pwm' + (q.c.dir ? '' : q.c.pwm.indexOf(t)) : t === q.c.dir ? 'dir' : 'en' }); });
     });
     W.receivers.forEach(function (r) { r.ibus.forEach(function (g) { out.push({ pin: [g.part, g.t], from: [r.id, 'IBUSS'], as: 'bus' }); }); });
     return out;
@@ -116,14 +117,15 @@
         if (!i) load(t('BP'), t('BM'), on.cold ? 2e4 : 3000);
         if (!i && E.term(p, 'VCC')) load(t('VCC'), t('GND'), on.cold ? 2e4 : 1000);
         c.sig.forEach(function (s) { load(t(s), t('GND'), 1e4); });
-        if (q.on) { source(t(c.m[0]), t('BM'), q.way > 0 ? DUTY * q.vb : 0, 0.02, 'out'); source(t(c.m[1]), t('BM'), q.way < 0 ? DUTY * q.vb : 0, 0.02, 'out'); if (q.way && q.amp) load(t('BP'), t('BM'), q.vb / (DUTY * q.amp)); }
+        if (q.on) { source(t(c.m[0]), t('BM'), q.way > 0 ? q.duty * q.vb : 0, 0.02, 'out'); source(t(c.m[1]), t('BM'), q.way < 0 ? q.duty * q.vb : 0, 0.02, 'out'); if (q.way && q.amp) load(t('BP'), t('BM'), q.vb / (q.duty * q.amp)); }
         else { load(t(c.m[0]), t('BM'), 4.7e4); load(t(c.m[1]), t('BM'), 4.7e4); }
       });
     });
     if (!on.cold) prog.forEach(function (r) {
       var p = by[r.pin[0]]; if (!p || !on[p.id]) return;
       if (r.as === 'bus') { load(key(p.id, r.pin[1]), key(p.id, gndOf(p)), 4.7e4); return; }
-      var go = on.go || 0, v = r.as === 'en' ? 3.3 : r.as === 'dir' ? (go > 0 ? 3.3 : 0) : r.as === 'pwm' ? (go ? 3.3 * DUTY : 0) : r.as === 'pwm0' ? (go > 0 ? 3.3 * DUTY : 0) : go < 0 ? 3.3 * DUTY : 0;
+      var each = on.go && typeof on.go === 'object', go = each ? on.go[r.m] || 0 : on.go || 0, du = 3.3 * (each ? Math.min(1, Math.abs(go)) : DUTY);
+      var v = r.as === 'en' ? (each && !on.go.en ? 0 : 3.3) : r.as === 'dir' ? (go > 0 ? 3.3 : 0) : r.as === 'pwm' ? (go ? du : 0) : r.as === 'pwm0' ? (go > 0 ? du : 0) : go < 0 ? du : 0;
       source(key(p.id, r.pin[1]), key(p.id, gndOf(p)), v, 50, 'sig');
     });
     return out;
@@ -143,16 +145,17 @@
         if (k === 'contactor' && bad[id] !== 'coil' && v(id, 'A1', 'A2') > 16) nc[id] = true;
         if (k === 'relay' && bad[id] !== 'coil' && Math.abs(v(id, 'A1', 'A2')) > 16) nc[id] = true;
         if (k === 'buck' && !bad[id] && v(id, 'INP', 'INM') > 8) next[id] = true;
-        if (k === 'pico' && Math.max(v(id, 'P39', gndOf(p)), v(id, 'P40', gndOf(p))) > 4) next[id] = true;
-        if (k === 'receiver' && v(id, 'CH1P', 'CH1M') > 4) next[id] = true;
+        if (k === 'pico' && !bad[id] && Math.max(v(id, 'P39', gndOf(p)), v(id, 'P40', gndOf(p))) > 4) next[id] = true;
+        if (k === 'receiver' && !bad[id] && v(id, 'CH1P', 'CH1M') > 4) next[id] = true;
       });
       /* the stick reaches the program only when the receiver is awake and its signal wire is whole */
       var heard = prog.some(function (r) { return r.as === 'bus' && next[r.pin[0]] && next[r.from[0]] && C.same(key(r.pin[0], r.pin[1]), key(r.from[0], r.from[1])); });
-      next.go = heard ? sw.go || 0 : 0;
+      next.go = sw.by ? (heard ? sw.by : {}) : heard ? sw.go || 0 : 0;
       d.parts.forEach(function (p) {
         (E.CHANNELS[E.kindOf(p)] || []).forEach(function (c, i) {
           var id = p.id, vb = v(id, 'BP', 'BM'), q = { on: vb > 7 && (!E.term(p, 'VCC') || v(id, 'VCC', 'GND') > 3) && c.en.every(function (t) { return v(id, t, 'GND') > 2; }), vb: vb, way: 0, amp: 0 };
-          function high(t) { return v(id, t, 'GND') > 0.7; }
+          function high(t) { return v(id, t, 'GND') > (sw.by && c.pwm.indexOf(t) >= 0 ? 0.03 : 0.7); }
+          q.duty = sw.by ? Math.min(1, Math.max.apply(null, c.pwm.map(function (t) { return v(id, t, 'GND'); })) / 3.28) : DUTY;
           if (q.on) q.way = c.dir ? (high(c.pwm[0]) && !(sw.hold) ? (high(c.dir) ? 1 : -1) : 0) : high(c.pwm[0]) ? 1 : high(c.pwm[1]) ? -1 : 0;
           if (q.way) { var o = on[id + '#' + i], amp = 0; C.items.forEach(function (x) { if (x.tag === 'out' && x.a === key(id, c.m[q.way > 0 ? 0 : 1])) amp = Math.max(0, -x.amp); }); q.amp = o && o.way === q.way ? amp : 0; }
           next[id + '#' + i] = q;
@@ -162,10 +165,11 @@
       moved = sig !== last; last = sig; coils = nc; on = next;
     }
     var amps = share(d, joins, C), motors = {}, look = {}, short = false;
-    C.items.forEach(function (q) { var t = q.tag || ''; if (t.indexOf('motor:') === 0) motors[t.slice(6)] = Math.abs(q.v) > 2 ? Math.sign(q.v) : 0; if (t === 'src' && q.i === q.j) short = true; });
-    var g = C.ground;
+    C.items.forEach(function (q) { var t = q.tag || ''; if (t.indexOf('motor:') === 0) motors[t.slice(6)] = sw.by ? (Math.abs(q.v) > 0.4 ? Math.round(q.v / 2.64) / 10 : 0) : Math.abs(q.v) > 2 ? Math.sign(q.v) : 0; if (t === 'src' && q.i === q.j) short = true; });
+    var g = C.ground, run = {}; if (sw.by) C.items.forEach(function (q) { if ((q.tag || '').indexOf('motor:') === 0) run[C.root(q.a)] = run[C.root(q.b)] = 1; });
     (d.wires || []).forEach(function (w) {
       var k = key(w.a[0], w.a[1]), u = C.at(k);
+      if (run[C.root(k)]) { look[w.id] = u > 0.4 ? 'mot' : Math.abs(amps[w.id]) > 1e-3 ? '0' : 'off'; return; }
       look[w.id] = short && C.root(k) === g ? 'short' : u > 15 ? '24' : u > 7 ? 'mot' : u > 4 ? '5' : u > 0.7 ? 'sig' : g !== null && C.root(k) === g || Math.abs(amps[w.id]) > 1e-3 ? '0' : 'off';
     });
     return { at: C.at, same: C.same, coils: coils, on: on, start: !!sw.start, amps: amps, motors: motors, look: look, short: short, steady: !moved, joins: joins, prog: prog, items: C.items };
@@ -330,5 +334,13 @@
     return back && t.mode === 'volt' ? 'back' : 'ok';
   }
 
-  P.robotVolt = { LOOSE: LOOSE, solve: solve, meter: meter, depth: depth, layers: layers, LAYERS: LAYERS, FAULTS: FAULTS, spoil: spoil, signs: signs, tasks: tasks, taskDone: taskDone, preset: preset, stand: stand, roles: roles, BAT: BAT };
+  /* are two terminals on one line? Only wires, splitters and fuses join here: every switch is open */
+  function joined(d) {
+    var f = finder(), sw = {}; d.parts.forEach(function (p) { if (/^(estop|relay)$/.test(E.kindOf(p))) sw[p.id] = 1; });
+    contacts(d, { estop: true }, {}).forEach(function (j) { if (!sw[j.part]) f.tie(j.a, j.b); });
+    (d.wires || []).forEach(function (w) { f.tie(key(w.a[0], w.a[1]), key(w.b[0], w.b[1])); });
+    return function (a, b) { return f.root(key(a[0], a[1])) === f.root(key(b[0], b[1])); };
+  }
+
+  P.robotVolt = { joined: joined, copy: copy, wireOf: wireOf, sideOf: sideOf, all: all, LOOSE: LOOSE, solve: solve, meter: meter, depth: depth, layers: layers, LAYERS: LAYERS, FAULTS: FAULTS, spoil: spoil, signs: signs, tasks: tasks, taskDone: taskDone, preset: preset, stand: stand, roles: roles, BAT: BAT };
 })(window.PICO);

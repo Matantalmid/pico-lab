@@ -149,7 +149,7 @@
     wides: { x: B('קדימה', 'Forward'), y: B('למעלה', 'Up'), z: B('הצידה', 'Sideways') }, inch: B('אינץ\x27', 'in'),
     used: B('בשימוש', 'used'), ofTable: B('בטבלה', 'in the table'),
     handsS: B('בונים', 'Build'), handsTip: B('בונים את מה שעל הבמה בסדנה, צעד אחר צעד', 'Build what is on the stage in the workshop, step by step'),
-    wayLab: B('מבינים את החשמל', 'Understand the electricity'), wayLabT: B('רואים את הזרם רץ בכבלים, מודדים במולטימטר ומוצאים תקלות.', 'See the current run in the wires, measure with a multimeter and find faults.'), labS: B('חשמל', 'Electricity'),
+    wayLab: B('מבינים את החשמל', 'Understand the electricity'), wayLabT: B('רואים את הזרם, מודדים, מוצאים תקלות, ולבסוף מחווטים לבד.', 'See the current, measure, find faults, and finally wire it alone.'), labS: B('חשמל', 'Electricity'),
     waysH: B('בונים צעד אחר צעד', 'Build step by step'), wayRobot: B('בונים את הרובוט', 'Build the robot'), wayRobotT: B('סדנה עם שולחן וכלים. גוררים כל חלק למקום, מהדקים ברגים ומחברים כבלים. בלי ידע קודם.', 'A workshop with a bench and tools. Drag every part to its place, tighten bolts and join wires. No experience needed.'),
     wayBench: B('בונים את עמדת הניסוי', 'Build the test stand'), wayBenchT: B('קצר יותר: מנוע אחד, שתי שרשראות ולוח בקרה.', 'Shorter: one motor, two chains and a control board.'), freeH: B('או מתכננים לבד', 'Or design your own'),
     startH: B('נקודת התחלה', 'Where to start'), startEmpty: B('במה ריקה', 'Empty stage'), startFrame: B('שלדה בסיסית', 'Basic frame'), startWired: B('הרובוט עם החיווט', 'The wired robot'), startBench: B('עמדת ניסוי', 'Test stand'), startRobot: B('הרובוט לדוגמה', 'The example robot'),
@@ -407,7 +407,7 @@
     var hands = P.robotPlayUi ? P.robotPlayUi(store, {
       engine: function () { return view && view.play; }, thumb: function (k) { return THUMBS && THUMBS[k]; }, ui: function () { return ui; }, saveUi: function (u) { ls('pico.robot.ui', u); },
       touch: function () { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }, refresh: function () { if (view) view.refresh(); },
-      closed: function () { render(); if (view) view.fit(); }, drive: function () { setDrive(true); }, real: function () { store.build.view = 'steps'; openTab('build'); }, volt: function () { openLab(); }
+      closed: function () { render(); if (view) view.fit(); }, drive: function () { setDrive(true); }, real: function () { store.build.view = 'steps'; openTab('build'); }, volt: function () { openLab('power'); }
     }, stage) : null;
     /* `kind`: load this example first. Without it the design on the stage is built */
     function openHands(kind) {
@@ -422,7 +422,7 @@
     function kindOfElec(p) { return P.robotElec.kindOf(p); }
     /* ---------- the wiring tab (robot-wire.js) ---------- */
     var wirePanel = P.robotWirePanel(store, {
-      render: function () { render(); }, hint: function (t, ok) { store.hint(t, ok); },
+      render: function () { render(); }, hint: function (t, ok) { store.hint(t, ok); }, wiring: function () { if (view) view.wiring(); },
       lab: function () { return (ls('pico.robot') || {}).lab; }, saveLab: function (x) { var cur = ls('pico.robot') || {}; cur.lab = x; ls('pico.robot', cur); },
       load: function () { start('wired'); }, top: function () { panel.scrollTop = 0; }, card: showCard, file: saveFile, print: function (html, page) { paper(html, page); },
       plate: function () { wiringView(); }, focusWire: function (id) { if (view) view.focusWire(id); }, focusPart: function (id) { if (view) { if (wirePanel.lab.full()) view.facePart(id); else view.focusPart(id); } }
@@ -433,13 +433,13 @@
     /* the tab decides what the model shows: terminals to click, live wires and turning motors, or one wire at a time */
     function syncWire() {
       var W = store.wire, on = st.tab === 'wiring';
-      if (W.on !== on) { W.on = on; W.from = null; W.via = []; W.flash = []; if (on && store.drive) setDrive(false); }
+      if (W.on !== on) { if (!on && wirePanel.lab.has(W.view)) { wirePanel.lab.open('home'); W.view = 'home'; } W.on = on; W.from = null; W.via = []; W.flash = []; if (on && store.drive) setDrive(false); }
       var bon = st.tab === 'build';
       if (store.build.on !== bon) { store.build.on = bon; if (bon) { store.sel = null; if (store.tool) setTool(null); if (store.drive) setDrive(false); } }
       buildPanel.sync();
       stage.classList.toggle('rf-wiring', on || bon); stage.classList.toggle('rf-wide', bon || (on && W.view !== 'join' && !store.tool));
       var full = wirePanel.lab.full(); stage.classList.toggle('rf-lab', full); if (!(hands && hands.isOpen())) document.body.classList.toggle('rp-on', full);
-      var turn = on && /^(power|meter|fault)$/.test(W.view) ? wirePanel.lab.motors() || (W.view === 'power' ? P.robotElec.power(store.d, W.sw).motors : null) : null;
+      var turn = on && wirePanel.lab.has(W.view) ? wirePanel.lab.motors() || (W.view === 'power' ? P.robotElec.power(store.d, W.sw).motors : null) : null;
       store.motorDir = turn && Object.keys(turn).some(function (k) { return turn[k]; }) ? turn : null;
     }
     store.rotate = function (k, dir) {
@@ -1000,9 +1000,9 @@
     }
     store.shortName = function (p) { var k = kindOf(p), q = PALETTE.filter(function (x) { return x[1] === k; })[0]; return p.name || (q ? T(q[2]) : ''); };
     /* the current, the multimeter and the faults: on the design that stands here, or on the wired example when nothing does */
-    function openLab() {
+    function openLab(v) {
       if (!P.robotElec.hasElec(store.d)) { replace(D.wired(RB.DEFAULTS, T)); store.wire.sw = { breaker: false, estop: true, go: 0 }; }
-      if (store.tool) setTool(null); store.sel = null; store.run = false; st.tab = 'wiring'; render(); wirePanel.view('power');
+      if (store.tool) setTool(null); store.sel = null; store.run = false; st.tab = 'wiring'; render(); wirePanel.view(v || 'home');
     }
     /* turn the view to the plate that carries the electronics */
     function wiringView() {
@@ -1017,6 +1017,7 @@
       else if (b.getAttribute('data-tab')) { var tb = b.getAttribute('data-tab'); st.tab = st.tab === tb ? null : tb; panel.scrollTop = 0; if (tb === 'wiring' || tb === 'build' || store.wire.on || store.build.on) { render(); if (st.tab === 'wiring') wiringView(); else if (st.tab === 'build') buildPanel.look(); } else { renderBar(); renderPanel(); } }
       else if (b.id === 'rf-run') { store.run = !store.run; render(); }
       else if (b.id === 'rf-drive') setDrive(!store.drive);
+      else if (b.hasAttribute('data-lab')) openLab();
       else if (b.id === 'rf-hands') openHands();
       else if (b.id === 'rf-bed') { store.bed = !store.bed; render(); }
       else if (b.id === 'rf-names') { store.names = !store.names; ui.names = store.names; ls('pico.robot.ui', ui); render(); }
