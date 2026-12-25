@@ -27,7 +27,7 @@
     var fill = new THREE.DirectionalLight(0xffffff, 0.2); fill.position.set(-160, 80, -120); scene.add(fill);
 
     /* ---------- the place: a work pad in a field, crop rows, a barn, trees, hills and sky ---------- */
-    var PAD = 220, bed = new THREE.Group(), fieldG = new THREE.Group(), shopG = null; scene.add(fieldG);
+    var PAD = 220, fieldG = new THREE.Group(), shopG = null; scene.add(fieldG);
     (function () {
       function S(color) { return new THREE.MeshStandardMaterial({ color: color, roughness: 1 }); }
       function add(geo, mat, x, y, z, parent) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); (parent || fieldG).add(m); return m; }
@@ -55,7 +55,7 @@
       flat(PAD * 2, PAD * 2, S(0xd0b27c), -0.06);
       var grid = new THREE.GridHelper(PAD * 2, PAD * 2 / 5, 0x8a6f3c, 0xb5935a); grid.position.y = 0.02; grid.material.transparent = true; grid.material.opacity = 0.5; fieldG.add(grid);
       fieldG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-PAD, 0.06, 0), new THREE.Vector3(PAD, 0.06, 0)]), new THREE.LineBasicMaterial({ color: 0xff4d6d })));
-      /* crop rows across the field; the middle row is the bed the robot drives over */
+      /* crop rows across the field, far from the robot */
       var soil = S(0x6b4a2c), leafGeo = new THREE.IcosahedronGeometry(1, 0), leafMat = S(0xffffff), moundGeo = new THREE.BoxGeometry(1, 1, 1), zs = [], dm = new THREE.Object3D(), col = new THREE.Color(), n = 0, zi;
       for (zi = 4; zi <= 12; zi++) { zs.push(zi * 70 - 10); zs.push(-(zi * 70 - 10)); }
       var plants = new THREE.InstancedMesh(leafGeo, leafMat, zs.length * 96);
@@ -68,12 +68,6 @@
         }
       });
       fieldG.add(plants);
-      var bedMound = add(moundGeo, soil, 0, 3.5, 0, bed); bedMound.scale.set(2400, 7, 22); bedMound.receiveShadow = true;
-      var bedPlants = new THREE.InstancedMesh(new THREE.ConeGeometry(5, 13, 7), S(0x2f7d3a), 110);
-      for (zi = 0; zi < 110; zi++) { dm.position.set(-1190 + zi * 21.8, 13.5, (zi % 2) * 2 - 1); dm.scale.set(1, 1, 1); dm.rotation.y = 0; dm.updateMatrix(); bedPlants.setMatrixAt(zi, dm.matrix); }
-      bedPlants.castShadow = true; bed.add(bedPlants);
-      var tunnel = add(new THREE.BoxGeometry(360, D.BED.h, D.BED.w), new THREE.MeshBasicMaterial({ color: 0x3fb950, transparent: true, opacity: 0.13, depthWrite: false }), 0, D.BED.h / 2, 0, bed);
-      tunnel.renderOrder = 5; fieldG.add(bed);
       /* a fence around the field */
       var wood = S(0x8a6a44), posts = new THREE.InstancedMesh(new THREE.BoxGeometry(7, 70, 7), wood, 120), pn = 0;
       [[-1250, -950, 1, 0, 2500], [-1250, 950, 1, 0, 2500], [-1250, -950, 0, 1, 1900], [1250, -950, 0, 1, 1900]].forEach(function (f) {
@@ -152,29 +146,10 @@
       }
     }
 
-    /* a person 175 cm tall beside the robot, for a sense of size. Not a part of the design */
-    var person = new THREE.Group();
-    (function () {
-      var body = new THREE.MeshStandardMaterial({ color: 0x5b7c99, roughness: 0.9, transparent: true, opacity: 0.88 });
-      function limb(geo, x, y, z) { var m = new THREE.Mesh(geo, body); m.position.set(x, y, z); m.castShadow = true; person.add(m); }
-      limb(new THREE.SphereGeometry(11, 16, 12), 0, 164, 0);
-      limb(new THREE.CylinderGeometry(4, 5, 8, 10), 0, 150, 0);
-      limb(new THREE.BoxGeometry(22, 56, 40), 0, 119, 0);
-      [-1, 1].forEach(function (s) {
-        limb(new THREE.CylinderGeometry(4.5, 3.8, 62, 10), 0, 114, s * 25);
-        limb(new THREE.CylinderGeometry(7, 5, 91, 10), 0, 45.5, s * 10);
-      });
-      scene.add(person);
-    })();
     function designBox() {
       var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], any = false;
       store.d.parts.forEach(function (p) { var g = store.A.G[p.id]; if (g && g.box) { any = true; for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], g.box.min[k]); hi[k] = Math.max(hi[k], g.box.max[k]); } } });
       return any ? { lo: lo, hi: hi } : null;
-    }
-    function placePerson() {
-      var b = designBox();
-      person.visible = !!store.person;
-      person.position.set(b ? (b.lo[0] + b.hi[0]) / 2 : 0, 0, b ? b.hi[2] + 45 : 110);
     }
 
     /* ---------- drawing the design ---------- */
@@ -260,7 +235,7 @@
       clear(marksG);
       drawHoles(A, stepV, hands ? play.drilled : null);
       later.forEach(function (g) { outline(g, laterMat); });
-      if (hands) { clear(blockG); clear(hoverG); clear(handlesG); handles = []; hoverId = null; setting(); person.visible = false; bed.visible = false; glassy(); scene.updateMatrixWorld(true); dirty = true; return; }
+      if (hands) { clear(blockG); clear(hoverG); clear(handlesG); handles = []; hoverId = null; setting(); glassy(); scene.updateMatrixWorld(true); dirty = true; return; }
       if (stepV) Object.keys(stepV).forEach(function (id) { if (stepV[id] === 2 && A.G[id] && !A.G[id].bad) outline(A.G[id], pickMat); });
       /* the number written on every profile */
       if (store.build.nums) Object.keys(store.build.nums).forEach(function (id) {
@@ -301,10 +276,9 @@
         marksG.add(tag);
       });
       clear(blockG); clear(hoverG); hoverId = null;
-      setting(); placePerson(); if (inside) person.visible = false;
+      setting();
       buildHandles(sg && !sg.bad ? sg : null);
       hScale();
-      bed.visible = !!store.bed && !inside;
       scene.updateMatrixWorld(true);                 // so the very next pointer event hits the new meshes
       if (store.run || rig || store.motorDir) spin();
       dirty = true;
@@ -507,10 +481,6 @@
     function FACEV(g) { return g.k !== undefined && g.k !== 1 && VIEWS[g.k === 0 ? (g.sg > 0 ? 'front' : 'back') : g.sg > 0 ? 'right' : 'left']; }
     function fitView() {
       var b = designBox();
-      if (b && store.person) {                        // the person is part of the picture when shown
-        var px = person.position.x, pz = person.position.z;
-        b = { lo: [Math.min(b.lo[0], px - 12), 0, Math.min(b.lo[2], pz - 30)], hi: [Math.max(b.hi[0], px + 12), Math.max(b.hi[1], 175), Math.max(b.hi[2], pz + 30)] };
-      }
       return b ? C.boxView(b.lo, b.hi) : { t: [0, 20, 0], r: 220 };
     }
     function setView(name) {

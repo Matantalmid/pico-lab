@@ -13,7 +13,6 @@
     box: B('ארגז חלקים', 'Parts box'), boxTip: B('גררו חלק אל המודל', 'Drag a part onto the model'),
     home: B('מבט כללי', 'Overview'), zin: B('קירוב', 'Zoom in'), zout: B('הרחקה', 'Zoom out'),
     cube: { px: B('חזית', 'Front'), nx: B('גב', 'Back'), pz: B('ימין', 'Right'), nz: B('שמאל', 'Left'), py: B('מעל', 'Top'), ny: B('מתחת', 'Under') },
-    person: B('אדם', 'Person'), personTip: B('דמות אדם בגובה 175 ס"מ ליד הרובוט, כדי לראות את הגודל האמיתי שלו', 'A person 175 cm tall beside the robot, to show its real size'),
     copied: B('הועתק. Ctrl+V מדביק עותק.', 'Copied. Ctrl+V pastes a copy.'), pasted: B('הודבק עותק ליד המקור.', 'A copy was pasted beside the original.'),
     pasteNone: B('עדיין לא הועתק חלק. בחרו חלק ולחצו Ctrl+C.', 'Nothing has been copied yet. Select a part and press Ctrl+C.'),
     pasteNo: B('את החלק הזה אי אפשר להדביק. הניחו חלק חדש מהארגז.', 'This part cannot be pasted. Put down a new one from the box.'),
@@ -77,7 +76,7 @@
     metaH: B('על התכנון', 'About the design'), metaName: B('שם הרובוט', 'Robot name'), metaBy: B('מי תכנן', 'Designed by'), metaNotes: B('הרעיון בכמה מילים', 'The idea in a few words'),
     metaLead: B('הפרטים האלה נשמרים עם התכנון ומופיעים בדף הבנייה.', 'These details are saved with the design and appear on the build sheet.'),
     byW: B('תכנון', 'Designed by'),
-    undo: B('בטלו', 'Undo'), redo: B('בצעו שוב', 'Redo'), run: B('הפעלת מנועים', 'Run the motors'), bed: B('ערוגה', 'Crop bed'), measure: B('מדידה', 'Measure'),
+    undo: B('בטלו', 'Undo'), redo: B('בצעו שוב', 'Redo'), run: B('הפעלת מנועים', 'Run the motors'), measure: B('מדידה', 'Measure'),
     drop: B('הנמיכו לקרקע', 'Drop to ground'), mirror: B('שיקוף לצד השני', 'Mirror to the other side'),
     views: { iso: B('מבט כללי', 'Overview'), front: B('חזית', 'Front'), side: B('צד', 'Side'), top: B('מעל', 'Top') },
     idle: B('גררו חלק מהארגז אל המודל, או לחצו על חלק כדי לבחור אותו. גררו על מקום ריק כדי לסובב את המבט, וגללו כדי לקרב אל הסמן. הכפתור ? מציג את כל הקיצורים.', 'Drag a part from the box onto the model, or click a part to select it. Drag on an empty spot to turn the view, and scroll to zoom towards the pointer. The ? button lists all the shortcuts.'),
@@ -328,7 +327,7 @@
 
     var saved = ls('pico.robot.free'), d0 = valid(saved) ? saved : D.newDesign();
     var ui = ls('pico.robot.ui') || {};              // how the workshop looks on this computer; not a part of the design
-    var store = { d: d0, A: D.analyse(d0), sel: null, tool: null, run: false, bed: true, person: ui.person === true, names: ui.names !== false, label: T(L.canvasLabel),
+    var store = { d: d0, A: D.analyse(d0), sel: null, tool: null, run: false, names: ui.names !== false, label: T(L.canvasLabel),
       wire: { on: false, view: 'join', from: null, via: [], sel: null, cur: null, flash: [], sw: { breaker: false, estop: true, go: 0 } }, motorDir: null,
       build: { on: false, view: 'steps', cur: null, all: false, vis: null, nums: null, open: null } };
     var dragT = null;
@@ -522,9 +521,9 @@
       bar.innerHTML = '<div class="rf-grp">' + chip('rf-tour-btn', '🎓 ' + T(L.tourS), tour && tour.isOpen()) + (hands && store.d.parts.length ? chip('rf-hands', '🛠️ ' + T(L.handsS)) : '') + (P.robotFilms ? '<button type="button" class="chip" data-film="">🎬 ' + T(B('סרטונים', 'Films')) + '</button>' : '') + (P.robotElec.hasElec(store.d) ? '<button type="button" class="chip" data-lab="1">⚡ ' + T(L.labS) + '</button>' : '') + '</div><div class="rf-grp">' +
         chip('rf-undo', '↶ ' + T(L.undo), false, !st.hist.length) + chip('rf-redo', '↷ ' + T(L.redo), false, !st.fut.length) + '<span class="rf-sep"></span>' +
         chip('rf-mirror', '⇋ ' + T(L.mirrorS)) + chip('rf-drop', '⤓ ' + T(L.dropS)) + chip('rf-measure', T(L.measure), store.tool && store.tool.type === 'measure') + '<span class="rf-sep"></span>' +
-        chip('rf-run', '▶ ' + T(L.runS), store.run) + chip('rf-drive', T(L.driveS), store.drive) + chip('rf-bed', T(L.bed), store.bed) + chip('rf-person', T(L.person), store.person) + chip('rf-names', T(L.names), store.names) + '</div><div class="rf-grp">' +
+        chip('rf-run', '▶ ' + T(L.runS), store.run) + chip('rf-drive', T(L.driveS), store.drive) + chip('rf-names', T(L.names), store.names) + '</div><div class="rf-grp">' +
         Object.keys(L.tabs).map(function (t) { return '<button type="button" class="chip' + (st.tab === t ? ' on' : '') + '" data-tab="' + t + '">' + T(L.tabs[t]) + (t === 'checks' && n ? ' <span class="rf-count">' + n + '</span>' : '') + '</button>'; }).join('') + '</div>';
-      [['rf-hands', L.handsTip], ['rf-mirror', L.mirror], ['rf-drop', L.drop], ['rf-run', L.run], ['rf-person', L.personTip], ['rf-names', L.namesTip], ['rf-drive', L.driveTip]].forEach(function (q) { var b = document.getElementById(q[0]); if (b) b.title = T(q[1]); });
+      [['rf-hands', L.handsTip], ['rf-mirror', L.mirror], ['rf-drop', L.drop], ['rf-run', L.run], ['rf-names', L.namesTip], ['rf-drive', L.driveTip]].forEach(function (q) { var b = document.getElementById(q[0]); if (b) b.title = T(q[1]); });
     }
     function renderHint() {
       var h = st.hint, t = store.tool, text, cls = '';
@@ -1020,9 +1019,7 @@
       else if (b.id === 'rf-drive') setDrive(!store.drive);
       else if (b.hasAttribute('data-lab')) openLab();
       else if (b.id === 'rf-hands') openHands();
-      else if (b.id === 'rf-bed') { store.bed = !store.bed; render(); }
       else if (b.id === 'rf-names') { store.names = !store.names; ui.names = store.names; ls('pico.robot.ui', ui); render(); }
-      else if (b.id === 'rf-person') { store.person = !store.person; ui.person = store.person; ls('pico.robot.ui', ui); render(); if (view) view.fit(); }
       else if (b.id === 'rf-measure') setTool(store.tool && store.tool.type === 'measure' ? null : 'measure');
       else if (b.id === 'rf-drop') { store.note('drop'); store.edit(function (n) { D.dropToGround(n, store.A); }); }
       else if (b.id === 'rf-tour-btn') { if (tour) tour.toggle(); }

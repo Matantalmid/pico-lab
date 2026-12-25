@@ -992,10 +992,10 @@
   }
 
   /* ---------- goals for the students, checked automatically ---------- */
-  var BED = { w: 30, h: 30 };
+  var BED = { w: 30, h: 30 };                       // the free way under the robot, in cm
   var MISSIONS = [
     /* `farm` marks the goals of the farm carrier robot; a free concept (design.meta.goal === 'free') is not measured by them */
-    { farm: true, t: B('הרובוט עובר מעל ערוגה ברוחב ' + BED.w + ' ס"מ ובגובה ' + BED.h + ' ס"מ', 'The robot clears a crop bed ' + BED.w + ' cm wide and ' + BED.h + ' cm high'), test: function (d, A) {
+    { farm: true, t: B('מתחת לרובוט יש מעבר פנוי ברוחב ' + BED.w + ' ס"מ ובגובה ' + BED.h + ' ס"מ, כדי לעבור מעל צמחים', 'Under the robot there is a free way ' + BED.w + ' cm wide and ' + BED.h + ' cm high, to pass over plants'), test: function (d, A) {
       var tunnel = { min: [-1e4, 0, -BED.w / 2], max: [1e4, BED.h, BED.w / 2] }, any = false, hit = false;
       d.parts.forEach(function (p) { var g = A.G[p.id]; if (g.bad || !g.box) return; any = true; if (overlap(g.box, tunnel, 0.05)) hit = true; });
       return any && !hit && A.stand.contact >= 3;
