@@ -69,6 +69,7 @@
     function act(t, say, o) {
       var a = { t: t, say: say }; Object.keys(o || {}).forEach(function (k) { a[k] = o[k]; });
       var k = a.kind0 || (t === 'bolts' && !a.sort ? 'bolt' : a.id ? kind(a.id) : a.ids ? kind(a.ids[0]) : null);
+      a.kind = t === 'wire' ? 'wire' : k;             // its film is in js/robot-films.js
       if (k && !seen[k] && t !== 'move' && t !== 'tag') { var w = what(k, a.id || (a.ids && a.ids[0])); if (w) { seen[k] = 1; a.fresh = w; } }
       return a;
     }

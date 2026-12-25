@@ -15,9 +15,9 @@
   P.robotPlayText = L;
 
   P.robotPlayUi = function (store, h, stage) {
-    var T = P.t, esc = P.esc, root = document.createElement('div'), eng = null, mode = null, info = {}, note = null, noteT = 0, details = false, count = null, listOn = false, lastGood = 0;
+    var T = P.t, esc = P.esc, F = P.robotFilms, root = document.createElement('div'), eng = null, mode = null, info = {}, note = null, noteT = 0, details = false, count = null, listOn = false, lastGood = 0;
     root.className = 'rp'; root.hidden = true;
-    root.innerHTML = '<div class="rp-head"><button type="button" class="rp-ic" data-rp="exit"></button><div class="rp-prog" role="img"></div><button type="button" class="rp-ic" data-rp="sound"></button><button type="button" class="rp-ic" data-rp="list">☰</button></div><section class="rp-card" aria-live="polite"></section><div class="rp-list" hidden></div><div class="rp-cheer" hidden></div>';
+    root.innerHTML = '<div class="rp-head"><button type="button" class="rp-ic" data-rp="exit"></button><div class="rp-prog" role="img"></div>' + (F ? '<button type="button" class="rp-ic" data-film="" title="' + T(F.text.lib) + '" aria-label="' + T(F.text.lib) + '">🎬</button>' : '') + '<button type="button" class="rp-ic" data-rp="sound"></button><button type="button" class="rp-ic" data-rp="list">☰</button></div><section class="rp-card" aria-live="polite"></section><div class="rp-list" hidden></div><div class="rp-cheer" hidden></div>';
     stage.appendChild(root);
     var card = root.querySelector('.rp-card'), prog = root.querySelector('.rp-prog'), listEl = root.querySelector('.rp-list'), cheer = root.querySelector('.rp-cheer');
     function btn(k, label, cls) { return '<button type="button" class="' + (cls || 'btn ghost small') + '" data-rp="' + k + '">' + label + '</button>'; }
@@ -50,17 +50,17 @@
         return;
       }
       if (mode === 'open') {
-        var g = PL.stages[st.stage]; card.innerHTML = '<div class="rp-ico">' + g.icon + '</div><h3>' + esc(T(g.name)) + '</h3><p>' + esc(T(g.intro)) + '</p><div class="rp-acts">' + btn('begin', T(s.i ? L.goOn : L.go), 'btn') + '</div><small class="rp-touch">' + T(h.touch() ? L.touch2 : L.touch) + '</small>';
+        var g = PL.stages[st.stage]; card.innerHTML = '<div class="rp-ico">' + g.icon + '</div><h3>' + esc(T(g.name)) + '</h3><p>' + esc(T(g.intro)) + '</p>' + (F && F.stage[st.stage] ? F.card(F.stage[st.stage], 'row') : '') + '<div class="rp-acts">' + btn('begin', T(s.i ? L.goOn : L.go), 'btn') + '</div><small class="rp-touch">' + T(h.touch() ? L.touch2 : L.touch) + '</small>';
         return;
       }
-      var n = st.acts.length;
-      html = '<div class="rp-top"><small>' + T(L.step) + ' ' + (s.i + 1) + ' ' + T(L.of) + ' ' + PL.steps.length + '</small>' + (n > 1 && n < 12 ? '<span class="rp-dots">' + st.acts.map(function (x, i) { return '<i class="' + (i < s.k ? 'ok' : i === s.k ? 'on' : '') + '"></i>'; }).join('') + '</span>' : n > 1 ? '<small>' + (s.k + 1) + '/' + n + '</small>' : '') + '</div>';
+      var n = st.acts.length, films = F ? F.of(a.kind) : [];
+      html = '<div class="rp-top"><small>' + T(L.step) + ' ' + (s.i + 1) + ' ' + T(L.of) + ' ' + PL.steps.length + '</small>' + (n > 1 && n < 12 ? '<span class="rp-dots">' + st.acts.map(function (x, i) { return '<i class="' + (i < s.k ? 'ok' : i === s.k ? 'on' : '') + '"></i>'; }).join('') + '</span>' : n > 1 ? '<small>' + (s.k + 1) + '/' + n + '</small>' : '') + (films.length && !a.fresh ? F.btn(films[0], 'mini') : '') + '</div>';
       html += '<h3>' + esc(T(st.title)) + (st.sub ? ' <small>' + esc(T(st.sub)) + '</small>' : '') + '</h3>';
       if (a.t === 'wire') html += '<p class="rp-say">' + T(B('לחצו על ההדק הזוהר, ואז על השני', 'Press the glowing terminal, and then the second one')) + '</p><div class="rp-wire" style="--wire:' + P.robotElec.COLORS[a.c].hex + '"><span><i>1</i>' + esc(T(a.names[0])) + '</span><b></b><span><i>2</i>' + esc(T(a.names[1])) + '</span></div><p class="rp-meta">' + T(P.robotElec.COLORS[a.c].name) + ' · <span class="ltr">' + P.robotElec.GAUGES[a.g].name + '</span> · ' + T(L.cut) + ' <b class="ltr">' + a.len + '</b> ' + T(L.cm) + '</p>';
       else html += '<p class="rp-say">' + esc(T(a.say)) + '</p>';
       html += '<div class="rp-note" hidden></div>';
       if (a.t === 'bolts' || a.t === 'many' || a.t === 'drill' || a.t === 'tag' || a.t === 'wrap') html += '<div class="rp-cnt">' + (a.tool ? '<span class="rp-tool">' + esc(T(a.tool.name)) + '</span>' : '') + '<div class="rp-bar"><u></u></div><b class="ltr"></b></div>';
-      if (a.fresh) { var im = h.thumb(a.fresh.kind); html += '<div class="rp-new">' + (im ? '<img src="' + im + '" alt="">' : '') + '<div><small>' + T(L.fresh) + '</small><b>' + esc(T(a.fresh.name)) + '</b><p>' + esc(T(a.fresh.text)) + '</p></div></div>'; }
+      if (a.fresh) { var im = h.thumb(a.fresh.kind); html += '<div class="rp-new">' + (im ? '<img src="' + im + '" alt="">' : '') + '<div><small>' + T(L.fresh) + '</small><b>' + esc(T(a.fresh.name)) + '</b><p>' + esc(T(a.fresh.text)) + '</p></div></div>' + (F ? F.btns(films, 2) : ''); }
       var real = realHtml(st, a);
       html += '<div class="rp-acts">' + (a.t === 'check' ? btn('ok', '✔ ' + T(L.equal), 'btn') : btn('show', '👀 ' + T(L.show), 'btn ghost small')) + (a.t === 'check' ? '' : btn('skip', T(L.skip))) + (real ? btn('info', (details ? '▾ ' : '▸ ') + T(L.real), 'btn ghost small rp-i') : '') + '</div>' + (details ? real : '');
       card.innerHTML = html; tally();

@@ -287,7 +287,7 @@
       var tools = '<div class="rf-acts">' + btn('data-wact="labels"', T(L.label)) + '</div><p class="muted" style="font-size:.85rem">' + T(L.labelT) + '</p>';
       if (due) due = testCard(due);
       function ul(a) { return '<ol class="rf-tips">' + a.map(function (x) { return '<li>' + esc(T(x)) + '</li>'; }).join('') + '</ol>'; }
-      if (!done && !W.ready) return html + '<div class="card"><b>' + T(L.before) + '</b>' + ul(L.beforeL) + '</div><div class="rf-acts">' + btn('data-wact="ready"', T(L.ready), 'btn') + '</div>' + tools;
+      if (!done && !W.ready) return html + '<div class="card"><b>' + T(L.before) + '</b>' + ul(L.beforeL) + (P.robotFilms ? P.robotFilms.btns(['cables']) : '') + '</div><div class="rf-acts">' + btn('data-wact="ready"', T(L.ready), 'btn') + '</div>' + tools;
       if (due && (i < 0 || W.gate)) return html + due + testList() + tools;
       var passed = ts.length && ts.every(function (t) { return res[t.key] === 1; });
       /* the wires are in: what to do before power, then the live tests one by one, then driving */
@@ -297,6 +297,7 @@
       html += '<div class="card rw-step"><small class="muted">' + esc(T(E.STAGES[s.stage])) + '</small><h3>' + sw(w.c) + T(L.step) + ' ' + s.no + '</h3><p class="rw-cut">' + T(L.cutTo) + ' <b class="ltr">' + s.len + '</b> ' + T(L.cm) + ', <span class="ltr">' + E.GAUGES[w.g].name + '</span>, ' + T(E.COLORS[w.c].name) + '</p>' +
         [[L.endA, s.a], [L.endB, s.b]].map(function (q) { return '<div class="rw-end"><small>' + T(q[0]) + '</small><b>' + esc(T(q[1].name)) + '</b><span>' + esc(q[1].fit ? T(q[1].fit) : '') + '</span></div>'; }).join('') +
         s.notes.map(function (n) { return '<p class="rw-note">' + esc(T(n)) + '</p>'; }).join('') +
+        (P.robotFilms ? P.robotFilms.btns(P.robotFilms.ofAll([w.a, w.b].map(function (q) { return E.kindOf(P.robotDesign.find(store.d, q[0])) || ''; })), 3) : '') +
         '<div class="rf-acts">' + (w.ok ? btn('data-wact="undone"', T(L.undone)) : btn('data-wact="done"', '✔ ' + T(L.done), 'btn small')) + btn('data-wact="prev"', T(L.prev)) + btn('data-wact="next"', T(L.next)) + '</div></div>';
       var lastS = -1;
       html += '<ul class="rw-list">' + st.map(function (x) { var hd = x.stage !== lastS ? '<li class="rw-h">' + esc(T(E.STAGES[x.stage])) + '</li>' : ''; lastS = x.stage; return hd + '<li><button type="button" data-wstep="' + x.w.id + '"' + (x.w.id === W.cur ? ' class="on"' : '') + '>' + (x.w.ok ? '<i class="rw-ok">✔</i>' : sw(x.w.c)) + '<b>' + x.no + '</b> <span>' + esc(T(x.a.name)) + ' ⇄ ' + esc(T(x.b.name)) + '</span></button></li>'; }).join('') + '</ul>';

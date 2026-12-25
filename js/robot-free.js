@@ -511,7 +511,7 @@
     function renderBar() {
       var chip = function (id, label, on, dis) { return '<button type="button" class="chip' + (on ? ' on' : '') + '" id="' + id + '"' + (dis ? ' disabled' : '') + '>' + label + '</button>'; };
       var n = store.A.blocks.length + store.A.issues.length;
-      bar.innerHTML = '<div class="rf-grp">' + chip('rf-tour-btn', '🎓 ' + T(L.tourS), tour && tour.isOpen()) + (hands && store.d.parts.length ? chip('rf-hands', '🛠️ ' + T(L.handsS)) : '') + '</div><div class="rf-grp">' +
+      bar.innerHTML = '<div class="rf-grp">' + chip('rf-tour-btn', '🎓 ' + T(L.tourS), tour && tour.isOpen()) + (hands && store.d.parts.length ? chip('rf-hands', '🛠️ ' + T(L.handsS)) : '') + (P.robotFilms ? '<button type="button" class="chip" data-film="">🎬 ' + T(B('סרטונים', 'Films')) + '</button>' : '') + '</div><div class="rf-grp">' +
         chip('rf-undo', '↶ ' + T(L.undo), false, !st.hist.length) + chip('rf-redo', '↷ ' + T(L.redo), false, !st.fut.length) + '<span class="rf-sep"></span>' +
         chip('rf-mirror', '⇋ ' + T(L.mirrorS)) + chip('rf-drop', '⤓ ' + T(L.dropS)) + chip('rf-measure', T(L.measure), store.tool && store.tool.type === 'measure') + '<span class="rf-sep"></span>' +
         chip('rf-run', '▶ ' + T(L.runS), store.run) + chip('rf-drive', T(L.driveS), store.drive) + chip('rf-bed', T(L.bed), store.bed) + chip('rf-person', T(L.person), store.person) + chip('rf-names', T(L.names), store.names) + '</div><div class="rf-grp">' +
@@ -672,6 +672,7 @@
       if (p.type === 'motor') { var mo = D.motorOf(p); html += '<p class="muted rf-role"><b>' + esc(T(mo.name)) + '</b><br>' + T(L.motorFacts) + ' <span class="ltr">' + mo.rpm + '</span> ' + T(L.rpm) + ' · ' + T(L.watt) + ' <span class="ltr">' + mo.w + ' W</span> · ' + T(L.volt) + ' <span class="ltr">' + mo.v + ' V</span> · <span class="ltr">' + f1(mo.kg) + '</span> ' + T(L.kg) + '</p>'; }
       if (p.type === 'wheel') { var wr = D.wheelR(p); html += '<p class="muted rf-role">' + T(L.wheelFacts) + ' <span class="ltr">' + f1(wr * 2) + '</span> ' + T(L.cm) + ' · ' + T(L.perTurn) + ' <span class="ltr">' + f1(2 * Math.PI * wr) + '</span> ' + T(L.cm) + '</p>'; }
       if (info && !(p.type === 'motor' && p.model && p.model !== 'my1016')) html += '<p class="muted rf-role">' + esc(T(info.role)) + ' ' + esc(T(info.to)) + '</p>';
+      if (P.robotFilms) html += P.robotFilms.btns(P.robotFilms.of(p.type === 'elec' ? p.kind : p.type), 2);
       if (p.p) html += motionHtml(p);
       /* what the student adds to any part: a name, a note and a colour */
       if (p.type !== 'label') html += '<div class="rf-own">' + text(L.sf.name, 'name', p.name) + text(L.sf.note, 'note', p.note, 120) + colour('color', p.color, !!p.color && p.type !== 'shape') + '</div>';
@@ -682,7 +683,7 @@
     }
     /* the ways in: building with the hands comes first, for someone who has never built anything */
     function ways() {
-      return '<div class="rf-ways">' + [['robot', '🤖', L.wayRobot, L.wayRobotT, ' main'], ['bench', '🔧', L.wayBench, L.wayBenchT, '']].map(function (q) { return '<button type="button" class="rf-way' + q[4] + '" data-hands="' + q[0] + '"><i>' + q[1] + '</i><span><b>' + T(q[2]) + '</b><small>' + T(q[3]) + '</small></span></button>'; }).join('') + '</div>';
+      return '<div class="rf-ways">' + [['robot', '🤖', L.wayRobot, L.wayRobotT, ' main'], ['bench', '🔧', L.wayBench, L.wayBenchT, '']].map(function (q) { return '<button type="button" class="rf-way' + q[4] + '" data-hands="' + q[0] + '"><i>' + q[1] + '</i><span><b>' + T(q[2]) + '</b><small>' + T(q[3]) + '</small></span></button>'; }).join('') + (P.robotFilms ? '<button type="button" class="rf-way" data-film=""><i>🎬</i><span><b>' + T(P.robotFilms.text.lib) + '</b><small>' + T(P.robotFilms.text.way) + '</small></span></button>' : '') + '</div>';
     }
     function startButtons() { return '<div class="rf-acts">' + [['wired', L.startWired], ['bench', L.startBench], ['robot', L.startRobot], ['frame', L.startFrame], ['empty', L.startEmpty]].map(function (q, i) { return '<button type="button" class="btn small' + (i ? ' ghost' : '') + '" data-start="' + q[0] + '">' + T(q[1]) + '</button>'; }).join('') + '</div>'; }
     /* the small panel beside the model: the selected part, the options of the part being placed, or the first steps */

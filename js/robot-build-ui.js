@@ -71,6 +71,7 @@
         html += '<div class="card rw-step"><small class="muted">' + s.no + '. ' + esc(T(M.STAGES[s.stage])) + '</small><h3>' + esc(T(s.title)) + '</h3><ul class="rb-lines">' + lis(s.lines) + '</ul>' +
           (s.bolts.length ? '<div class="rw-end"><small>' + T(L.bolts) + '</small>' + s.bolts.map(function (b) { return '<b>' + esc(T(b)) + '</b>'; }).join('') + '</div>' : '') +
           s.notes.map(function (x) { return '<p class="rw-note">' + esc(T(x)) + '</p>'; }).join('') +
+          (P.robotFilms ? P.robotFilms.btns(P.robotFilms.ofAll(s.ids.map(function (id) { var p = D.find(store.d, id); return !p ? '' : p.type === 'elec' ? p.kind : p.type; })), 3) : '') +
           '<div class="rf-acts">' + (isDone(s) ? btn('data-bact="undone"', T(L.undone)) : btn('data-bact="done"', '✔ ' + T(L.done), 'btn small')) + btn('data-bact="prev"' + (i ? '' : ' disabled'), T(L.prev)) + btn('data-bact="next"' + (i < n - 1 ? '' : ' disabled'), T(L.next)) + (s.template ? btn('data-bview="drill"', T(L.toDrill)) : '') + '</div></div>' +
           '<label class="rb-all"><input type="checkbox" id="rb-all"' + (W.all ? ' checked' : '') + '> ' + T(L.all) + '</label><p class="muted" style="font-size:.85rem">' + T(L.click) + '</p>';
       }
