@@ -139,7 +139,7 @@
       var hold = new THREE.Group(), wrap = new THREE.Group(), gh = new THREE.Group(), b = boxW(ids), c = b.lo.clone().add(b.hi).multiplyScalar(0.5), size = b.hi.clone().sub(b.lo);
       hold.matrixAutoUpdate = wrap.matrixAutoUpdate = gh.matrixAutoUpdate = false; wrap.matrix.copy(W); gh.matrix.copy(W); hold.add(wrap);
       ids.forEach(function (id) { var g = geoOf(id); if (!g || g.bad) return; wrap.add(kit.mesh(g, opts(id))); if (!o || !o.noGhost) gh.add(kit.mesh(g, { mat: ghostMat })); });
-      wrap.traverse(function (q) { if (q.isMesh) { q.castShadow = true; } });
+      wrap.traverse(function (q) { if (q.isMesh && !q.userData.line) { q.castShadow = true; } });
       var line = new THREE.LineSegments(edgeGeo, edges); line.position.copy(c); line.scale.set(size.x + 0.6, size.y + 0.6, size.z + 0.6); line.renderOrder = 40; if (!o || !o.noGhost) { G.add(gh); if (ids.length < 3) G.add(line); }
       G.add(hold);
       var m = { ids: ids, hold: hold, ghost: gh, line: line, c: c, size: size, box: b, delta: new V3(), d0: 1, q0: new THREE.Quaternion() }, q = new THREE.Quaternion(), t1 = new THREE.Matrix4(), t2 = new THREE.Matrix4(), id1 = new THREE.Quaternion();
@@ -546,7 +546,7 @@
       var ids = a.ids.slice().map(function (id, i) { return { id: id, no: a.labels[i], len: geoOf(id).len || 4 }; }).sort(function (x, y) { return y.len - x.len; }), n = ids.length, k = 0, rows = Math.ceil(n / 2), lo = new V3(1e9, 0, 1e9), hi = new V3(-1e9, 4, -1e9);
       ids.forEach(function (q, i) {
         var g = geoOf(q.id), col = i % 2, z = (Math.floor(i / 2) - (rows - 1) / 2) * 7.4, x = (col ? 1 : -1) * 42, w = new THREE.Group(), m = kit.mesh(g), ax = new V3().setComponent(g.ax, 1);
-        w.quaternion.setFromUnitVectors(ax, new V3(1, 0, 0)); w.position.copy(v3(g.c).applyQuaternion(w.quaternion).negate()).add(new V3(x, 2.05, z)); w.add(m); w.traverse(function (o) { if (o.isMesh) { o.castShadow = true; } }); G.add(w);
+        w.quaternion.setFromUnitVectors(ax, new V3(1, 0, 0)); w.position.copy(v3(g.c).applyQuaternion(w.quaternion).negate()).add(new V3(x, 2.05, z)); w.add(m); w.traverse(function (o) { if (o.isMesh && !o.userData.line) { o.castShadow = true; } }); G.add(w);
         q.c = new V3(x, 4.2, z); q.half = q.len / 2; q.ring = sprite(ringT, 3); q.ring.position.copy(q.c); G.add(q.ring); lo.min(new V3(x - q.half, 0, z - 3)); hi.max(new V3(x + q.half, 4, z + 3));
       });
       look(lo, hi, 0.0, 0.62, 90);
@@ -645,12 +645,12 @@
     }
     function tick(now) {
       if (!on) return false;
-      var busy = false, list = fx; fx = [];
+      var busy = false, glow = false, list = fx; fx = [];
       list.forEach(function (f) { if (now < f.t) { fx.push(f); busy = true; return; } var k = Math.min(1, (now - f.t) / f.ms); f.fn(k); busy = true; if (k < 1) fx.push(f); else if (f.end) f.end(); });
       if (R && R.frame) { R.frame(now); busy = true; }
-      if (R && !R.over && R.ghosting !== false) { var pulse = 0.72 + 0.28 * Math.sin(now / 260); edges.opacity = pulse; busy = true; }
+      if (R && !R.over && R.ghosting !== false) { var pulse = 0.72 + 0.28 * Math.sin(now / 260); edges.opacity = pulse; glow = true; }
       showHand(now);
-      return busy;
+      return busy || (glow && 'glow');          // only the marks glow: the picture is drawn again, but nothing moved and the shadows stay
     }
 
     return {

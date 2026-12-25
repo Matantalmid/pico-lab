@@ -248,7 +248,7 @@
     THUMBS = {};
     try {
       var D = P.robotDesign, S = 160, r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), kit = P.robotKit(THREE);
-      r.setSize(S, S, false);
+      r.setSize(S, S, false); kit.look.light(r); kit.look.size(S, 1);
       if (THREE.sRGBEncoding) r.outputEncoding = THREE.sRGBEncoding;
       var d = D.template(P.robot.DEFAULTS), A = D.analyse(d), pick = {}, small = D.newDesign();
       D.push(small, { type: 'profile', p: [0, 2, 0], ax: 'x', len: 26 });

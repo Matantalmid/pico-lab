@@ -18,7 +18,7 @@
     if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
     host.appendChild(renderer.domElement);
     var el = renderer.domElement, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, 2, 14000), kit = P.robotKit(THREE);
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; kit.look.light(renderer);
     scene.fog = new THREE.Fog(0xdcebf3, 1500, 5600);
     scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x8a7a5a, 0.62));
     var sun = new THREE.DirectionalLight(0xfff4dd, 0.72); sun.position.set(190, 340, 250); scene.add(sun);
@@ -126,7 +126,7 @@
     var stretchMat = new THREE.MeshBasicMaterial({ color: 0xf2994a, depthTest: false, transparent: true, opacity: 0.95 });
 
     var arcMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false }), rotGeos = [];
-    var play = null, api = null, dirty = true, theta = 0, focusIds = [], chainFirst = null, measurePts = [], handles = [], byId = {}, touchy = false, hoverId = null;
+    var play = null, api = null, dirty = true, turned = false, glow = false, theta = 0, focusIds = [], chainFirst = null, measurePts = [], handles = [], byId = {}, touchy = false, hoverId = null;
     /* marks that come and go without redrawing the design: the part under the pointer, and the part that blocks a move */
     var hoverG = new THREE.Group(), blockG = new THREE.Group();
     scene.add(hoverG); scene.add(blockG);
@@ -243,7 +243,7 @@
         if (p.type === 'cover' && p.kind === 'lid' && store.wire.on && !hands) return;      // the box is open while wiring
         if (p.type === 'deck' && store.wire.on && !hands) return;            // the deck and crates stand aside while wiring, so the electronics are seen from above too
         var m = kit.mesh(g, hands ? play.opts(p.id) : null);
-        m.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        m.traverse(function (o) { if (o.isMesh && !o.userData.line) { o.castShadow = true; o.receiveShadow = true; } });
         m.updateMatrix(); m.userData.rest = m.matrix.clone();      // where it stands when no joint has moved it
         byId[p.id] = m; partsG.add(m);
       });
@@ -473,7 +473,7 @@
 
     /* ---------- camera ---------- */
     /* the orbit camera (robot-cam.js): it glides to a new view, and remembers the last one */
-    var C = P.robotCam(THREE, cam, { target: [0, 36, 0], th: 0.9, ph: 1.18, r: 300, key: 'pico.robot.cam.free', onMove: function (k) { if (store.note) store.note(k); }, onPlace: function () { dirty = true; hScale(); if (store.camMoved) store.camMoved(orb.th, orb.ph); } });
+    var C = P.robotCam(THREE, cam, { target: [0, 36, 0], th: 0.9, ph: 1.18, r: 300, key: 'pico.robot.cam.free', onMove: function (k) { if (store.note) store.note(k); }, onPlace: function () { turned = true; hScale(); if (store.camMoved) store.camMoved(orb.th, orb.ph); } });
     var target = C.target, orb = C.orb, VIEWS = P.robotCam.VIEWS;
     function placeCam() { C.place(); }
     /* the part of the canvas that no panel covers: its centre and size, as fractions of the canvas */
@@ -851,28 +851,40 @@
     function size() {
       var w = host.clientWidth, h = host.clientHeight;
       if (!w || !h) return;
-      renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true;
+      renderer.setSize(w, h, false); kit.look.size(h * renderer.getPixelRatio(), renderer.getPixelRatio()); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true;
     }
     if (window.ResizeObserver) new ResizeObserver(size).observe(host); else window.addEventListener('resize', size);
+
+    /* one picture. The shadows are worked out again only when something moved, not when the student only looks around.
+       A weak device gets fewer pixels first, and after that no lines while the view moves; they come back when it rests */
+    var tired = 0, weak = 0, went = false, bare = false;
+    function paint(gap) {
+      var go = dirty || turned || glow;
+      if (!go && !bare) { went = false; return; }
+      if (went && go) { tired = gap > 62 ? tired + 1 : Math.max(0, tired - 1); if (tired > 24 && weak < 2) { weak++; tired = 0; if (weak === 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() * 0.7)); size(); } } }
+      if (weak > 1 && turned !== bare) { bare = turned; kit.look.show(!bare); }
+      if (dirty) renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, cam); dirty = turned = glow = false; went = go;
+    }
 
     var last = performance.now();
     function frame(now) {
       if (!host.isConnected) { wires.dispose(); kit.dispose(); renderer.dispose(); return; }       // the page was left
-      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      var gap = now - last, dt = Math.min(0.05, gap / 1000); last = now;
       if (rig) { jointT += dt; driveStep(dt); spin(); applyJoints(); if (rig.dl !== undefined) steerAt(rig.dl); dirty = true; }
       else if (store.motorDir) { theta += dt * 3.2; spin(); dirty = true; }
       else if (store.run) { jointT += dt; theta += dt * 3.2; spin(); applyJoints(); dirty = true; }
       C.tick(now);
       flushDrag();
-      if (play && play.tick(now)) dirty = true;
+      var t = play && play.tick(now); if (t === 'glow') glow = true; else if (t) dirty = true;
       if (ghostPend) { var ga = ghostPend; ghostPend = null; if (store.tool) showGhost(ga); }
       if (hoverPend) { var ha = hoverPend; hoverPend = null; if (!store.tool && !rig && !Object.keys(ptrs).length) doHover(ha); }
-      if (dirty) { renderer.render(scene, cam); dirty = false; }
+      paint(gap);
       requestAnimationFrame(frame);
     }
     /* ---------- building with the hands (robot-play.js) ---------- */
     var glassIds = null, glassMat = new THREE.MeshStandardMaterial({ color: 0xc9d6de, transparent: true, opacity: 0.22, depthWrite: false, roughness: 0.4 });
-    function glassy() { if (!glassIds) return; glassIds.forEach(function (id) { var m = byId[id]; if (m) m.traverse(function (o) { if (o.isMesh) { o.material = glassMat; o.castShadow = false; } }); }); }
+    function glassy() { if (!glassIds) return; glassIds.forEach(function (id) { var m = byId[id]; if (m) m.traverse(function (o) { if (o.isMesh && !o.userData.line) { o.material = glassMat; o.castShadow = false; } }); }); }
     if (P.robotPlay) play = P.robotPlay(THREE, {
       scene: scene, cam: cam, C: C, kit: kit, store: store, el: el, aim: aim, ray: ray, fitTo: fitTo, free: freeArea, tie: tieMesh, tube: wires.tube, wires: wires.draw,
       boxFor: function (g) { return boxFor(g, store.A); }, refresh: function () { refresh(); }, dirty: function () { dirty = true; },
@@ -942,16 +954,16 @@
       ghostAt: showGhost, dropAt: clickTool, clearGhost: function () { clear(ghostG); dirty = true; },
       chainPicked: function () { return chainFirst || (braceFirst ? 'brace' : null); },
       toolChanged: function () { chainFirst = null; measurePts = []; braceFirst = null; if (store.tool && store.tool.opts) delete store.tool.opts.a; clear(ghostG); clear(measureG); refresh(); },
-      snapshot: function () { renderer.render(scene, cam); return el.toDataURL('image/png'); },
+      snapshot: function () { kit.look.show(true); renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam); return el.toDataURL('image/png'); },
       /* a small picture of the view, for the list of saved designs */
       thumb: function () {
-        renderer.render(scene, cam);
+        renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
         var c = document.createElement('canvas');
         c.width = 220; c.height = Math.max(1, Math.round(220 * el.height / (el.width || 1)));
         c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
         return c.toDataURL('image/jpeg', 0.7);
       },
-      _free: freeArea, _dbg: { scene: scene, cam: cam, orb: orb, target: target, place: placeCam, el: el, byId: function () { return byId; } }
+      _free: freeArea, _dbg: { renderer: renderer, kit: kit, scene: scene, cam: cam, orb: orb, target: target, place: placeCam, el: el, byId: function () { return byId; } }
     };
     return api;
   };

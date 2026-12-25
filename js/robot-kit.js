@@ -8,46 +8,78 @@
   var RB = P.robot, R = RB.R, BEAR_H = RB.BEAR_H, pd = RB.pd;
 
   P.robotKit = function (THREE) {
-    function M(color, metal, rough) { return new THREE.MeshStandardMaterial({ color: color, metalness: metal, roughness: rough, side: THREE.DoubleSide }); }
+    var look = P.robotLook(THREE);                   // the lines on the edges, and the light that the metals reflect (js/robot-look.js)
+    function M(color, metal, rough) { return look.adopt(new THREE.MeshStandardMaterial({ color: color, metalness: metal, roughness: rough, side: THREE.DoubleSide })); }
     var mat = {
       alu: M(0xc9ced3, 0.55, 0.42), slot: M(0x3a4247, 0.3, 0.7), steel: M(0xaab2b8, 0.8, 0.3), dark: M(0x2a3136, 0.5, 0.5),
       cast: M(0x2c4a5e, 0.35, 0.6), rubber: M(0x17191b, 0.0, 0.95), rim: M(0xbfc5ca, 0.7, 0.35), chain: M(0x6f777d, 0.8, 0.35),
       motor: M(0x1d2023, 0.4, 0.5), black: M(0x15171a, 0.1, 0.7), red: M(0xd9262c, 0.1, 0.5), yellow: M(0xf2c230, 0.1, 0.6),
       grey: M(0x7d868c, 0.2, 0.7), wood: M(0x9a7748, 0.0, 0.9), woodD: M(0x6e5332, 0.0, 0.9), green: M(0x3fb950, 0.0, 0.6), plastic: M(0x7f97a8, 0.05, 0.45), guard: M(0xf0b429, 0.25, 0.5), strap: M(0x23272b, 0.0, 0.95), brass: M(0xc9a24a, 0.7, 0.35)
     };
+    if (THREE.sRGBEncoding) ['alu', 'steel', 'rim'].forEach(function (n) { mat[n].color.convertSRGBToLinear(); });
     mat.clear = new THREE.MeshStandardMaterial({ color: 0xbfe3f5, metalness: 0.0, roughness: 0.08, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
     /* the detailed models (js/robot-meshes.js, in mm): unpacked the first time each one is needed */
     var models = {}, modelMats = {}, creased = Math.cos(38 * Math.PI / 180);
     function bytes(b64) { var s = atob(b64), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a.buffer; }
     /* every corner gets the average direction of the faces around it, but only of those that meet at a soft angle: edges stay sharp */
     function unpack(b) {
-      var p = new Int16Array(bytes(b.p)), ix = new Uint16Array(bytes(b.i)), nf = ix.length / 3, fn = new Float32Array(nf * 3), at = {}, i, k, f;
-      function v(q, c) { return p[ix[q] * 3 + c] * b.s; }
+      var p = new Int16Array(bytes(b.p)), ix = new Uint16Array(bytes(b.i)), n = ix.length, nf = n / 3, N = p.length / 3, w = new Float32Array(p.length), fn = new Float32Array(n), fl = new Float32Array(nf), at = new Uint32Array(N + 1), list = new Uint32Array(n), i, k, f;
+      for (i = 0; i < p.length; i++) w[i] = p[i] * b.s / 10;                                    // mm to cm
       for (f = 0; f < nf; f++) {
-        var a = f * 3, ux = v(a + 1, 0) - v(a, 0), uy = v(a + 1, 1) - v(a, 1), uz = v(a + 1, 2) - v(a, 2), wx = v(a + 2, 0) - v(a, 0), wy = v(a + 2, 1) - v(a, 1), wz = v(a + 2, 2) - v(a, 2);
-        fn[a] = uy * wz - uz * wy; fn[a + 1] = uz * wx - ux * wz; fn[a + 2] = ux * wy - uy * wx;
-        for (k = 0; k < 3; k++) (at[ix[a + k]] = at[ix[a + k]] || []).push(f);
+        var a = f * 3, A = ix[a] * 3, B = ix[a + 1] * 3, C = ix[a + 2] * 3, ux = w[B] - w[A], uy = w[B + 1] - w[A + 1], uz = w[B + 2] - w[A + 2], wx = w[C] - w[A], wy = w[C + 1] - w[A + 1], wz = w[C + 2] - w[A + 2];
+        fn[a] = uy * wz - uz * wy; fn[a + 1] = uz * wx - ux * wz; fn[a + 2] = ux * wy - uy * wx; fl[f] = Math.hypot(fn[a], fn[a + 1], fn[a + 2]) || 1;
       }
-      var pos = new Float32Array(nf * 9), nor = new Float32Array(nf * 9);
-      for (i = 0; i < nf * 3; i++) {
-        f = Math.floor(i / 3) * 3; var l0 = Math.hypot(fn[f], fn[f + 1], fn[f + 2]) || 1, n = [0, 0, 0], list = at[ix[i]];
-        for (k = 0; k < list.length; k++) { var g = list[k] * 3, l1 = Math.hypot(fn[g], fn[g + 1], fn[g + 2]) || 1; if ((fn[f] * fn[g] + fn[f + 1] * fn[g + 1] + fn[f + 2] * fn[g + 2]) / l0 / l1 >= creased) { n[0] += fn[g]; n[1] += fn[g + 1]; n[2] += fn[g + 2]; } }
-        var ln = Math.hypot(n[0], n[1], n[2]) || 1;
-        for (k = 0; k < 3; k++) { pos[i * 3 + k] = v(i, k) / 10; nor[i * 3 + k] = n[k] / ln; }      // mm to cm
+      for (i = 0; i < n; i++) at[ix[i] + 1]++;                                                 // the faces around every corner, one after the other in one list
+      for (i = 0; i < N; i++) at[i + 1] += at[i];
+      var fill = at.slice(); for (i = 0; i < n; i++) list[fill[ix[i]]++] = Math.floor(i / 3);
+      var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+      for (i = 0; i < n; i++) {
+        f = Math.floor(i / 3); var o = f * 3, x = 0, y = 0, z = 0, v = ix[i];
+        for (k = at[v]; k < at[v + 1]; k++) { var g = list[k], q = g * 3; if ((fn[o] * fn[q] + fn[o + 1] * fn[q + 1] + fn[o + 2] * fn[q + 2]) / fl[f] / fl[g] >= creased) { x += fn[q]; y += fn[q + 1]; z += fn[q + 2]; } }
+        var ln = Math.hypot(x, y, z) || 1;
+        pos[i * 3] = w[v * 3]; pos[i * 3 + 1] = w[v * 3 + 1]; pos[i * 3 + 2] = w[v * 3 + 2]; nor[i * 3] = x / ln; nor[i * 3 + 1] = y / ln; nor[i * 3 + 2] = z / ln;
       }
       var geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.userData.topo = { p: w, ix: ix };
       return geo;
     }
     function modelMat(b) {
       var k = [b.c, b.m, b.r, b.o].join('|');
-      if (!modelMats[k]) { modelMats[k] = new THREE.MeshStandardMaterial({ color: new THREE.Color(b.c), metalness: b.m, roughness: b.r, side: THREE.DoubleSide }); if (THREE.sRGBEncoding) modelMats[k].color.convertSRGBToLinear(); if (b.o) { modelMats[k].transparent = true; modelMats[k].opacity = b.o; } }
+      if (!modelMats[k]) { modelMats[k] = look.adopt(new THREE.MeshStandardMaterial({ color: new THREE.Color(b.c), metalness: b.m, roughness: b.r, side: THREE.DoubleSide })); if (THREE.sRGBEncoding) modelMats[k].color.convertSRGBToLinear(); if (b.o) { modelMats[k].transparent = true; modelMats[k].opacity = b.o; } }
       return modelMats[k];
     }
     function model(id) {
       var src = P.robotMeshes && P.robotMeshes[id];
       if (!src) return null;
-      return models[id] || (models[id] = src.map(function (b) { return { geo: unpack(b), mat: modelMat(b) }; }));
+      return models[id] || (models[id] = src.map(function (b) { return { geo: unpack(b), mat: modelMat(b), print: b.f }; }));
+    }
+    /* the lines of a whole detailed model in one piece. Print on a label gets none */
+    var inks = {};
+    function ink(id, from, to) {
+      var key = id + '|' + (from || 0) + '|' + (to || '');
+      return inks[key] || (inks[key] = look.lines(model(id).slice(from || 0, to).filter(function (b) { return !b.print; }).map(function (b) { return b.geo; })));
+    }
+    function inkOf(geo, hardOnly) { return geo.userData.ink || (geo.userData.ink = look.lines([geo], false, hardOnly)); }
+    /* the section of an aluminium profile, 1 cm long: a T slot in every 4 cm (or 2 cm) of a side, a hole through the middle, and one in every corner of the 40 series */
+    var bars = {};
+    function bar(hy, hz, pitch) {
+      var key = [hy, hz, pitch].join('|');
+      if (bars[key]) return bars[key];
+      var big = pitch > 3, k = pitch / 2, lip = big ? [[0, 0.41], [0.45, 0.41], [0.45, 1], [0.7, 1], [1.2, 0.5]] : [[0, 0.31], [0.2, 0.31], [0.2, 0.55], [0.36, 0.55], [0.62, 0.29]], r = big ? 0.15 : 0.1, out = [];
+      [[1, 0, hy, hz], [0, 1, hz, hy], [-1, 0, hy, hz], [0, -1, hz, hy]].forEach(function (q) {      // the four sides, each from its first corner to the next one
+        var nx = q[0], ny = q[1], tx = -ny, ty = nx, n = Math.round(2 * q[3] / pitch);
+        function pt(dep, t) { out.push([nx * (q[2] - dep) + tx * t, ny * (q[2] - dep) + ty * t]); }
+        for (var c = 0; c < n; c++) { var m = (c - (n - 1) / 2) * pitch; lip.forEach(function (l) { pt(l[0], m - l[1]); }); lip.slice().reverse().forEach(function (l) { pt(l[0], m + l[1]); }); }
+        for (var a = 0; a <= 3; a++) { var w = a * Math.PI / 6; pt(r - r * Math.cos(w), q[3] - r + r * Math.sin(w)); }
+      });
+      var sh = new THREE.Shape(out.map(function (q) { return new THREE.Vector2(q[0], q[1]); })), ny0 = Math.round(2 * hy / pitch), nz0 = Math.round(2 * hz / pitch);
+      function hole(x, y, d) { var h = new THREE.Path(); for (var i = 0; i < 12; i++) { var w = -i * Math.PI / 6; h[i ? 'lineTo' : 'moveTo'](x + d * Math.cos(w), y + d * Math.sin(w)); } h.closePath(); sh.holes.push(h); }
+      for (var i = 0; i < ny0; i++) for (var j = 0; j < nz0; j++) hole((i - (ny0 - 1) / 2) * pitch, (j - (nz0 - 1) / 2) * pitch, big ? 0.34 : 0.21);
+      if (big) [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q) { hole(q[0] * (hy - k + 1.56), q[1] * (hz - k + 1.56), 0.25); });
+      var g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, steps: 1 }); g.translate(0, 0, -0.5);
+      g.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));      // the section lies in y and z, and the profile runs along x
+      inkOf(g).userData.crowd = big ? 0.9 : 1.8;
+      return (bars[key] = g);
     }
 
     var unitBox = new THREE.BoxGeometry(1, 1, 1), unitCyl = new THREE.CylinderGeometry(1, 1, 1, 24), hex = new THREE.CylinderGeometry(1, 1, 1, 6);
@@ -99,7 +131,7 @@
       var over = opts.mat || (p && p.color && g.type !== 'shape' && g.type !== 'label' ? tint(p.color) : null);      // a part the student painted is drawn in one colour
       grp.userData.id = g.id; grp.userData.spins = spins;
       function m(name) { return over || mat[name]; }
-      function put(geo, name, x, y, z, parent) { var me = new THREE.Mesh(geo, m(name)); me.position.set(x || 0, y || 0, z || 0); (parent || grp).add(me); return me; }
+      function put(geo, name, x, y, z, parent) { var me = new THREE.Mesh(geo, m(name)); me.position.set(x || 0, y || 0, z || 0); if (!opts.mat && name !== 'clear' && geo.type !== 'SphereGeometry') me.add(look.drawn(inkOf(geo), geo === unitBox || geo === unitCyl || geo === hex)); (parent || grp).add(me); return me; }
       function box(w, h, dp, name, x, y, z, parent) { var me = put(unitBox, name, x, y, z, parent); me.scale.set(w, h, dp); return me; }
       function cylY(r, len, name, x, y, z, parent, geo) { var me = put(geo || unitCyl, name, x, y, z, parent); me.scale.set(r, len, r); return me; }
       function cylZ(r, len, name, x, y, z, parent, geo) { var me = cylY(r, len, name, x, y, z, parent, geo); me.rotation.x = Math.PI / 2; return me; }
@@ -116,6 +148,7 @@
         var md = model(id);
         if (!md) return false;
         md.forEach(function (b) { (parent || grp).add(new THREE.Mesh(b.geo, over || b.mat)); });
+        if (!opts.mat) (parent || grp).add(look.drawn(ink(id)));
         return true;
       }
       /* stand an electrical part in the frame that robot-design.js worked out for it */
@@ -132,7 +165,7 @@
       var t = g.type, c = g.c, s, i;
       if (t === 'profile') {
         place(c, (g.ax + 1) % 3, 1, (g.ax + 2) % 3, 1);
-        var hy = g.h ? g.h[(g.ax + 1) % 3] : 2, hz = g.h ? g.h[(g.ax + 2) % 3] : 2, pitch = 2 * Math.min(hy, hz), sw = pitch < 3 ? 0.55 : 0.9, q;
+        var hy = g.h ? g.h[(g.ax + 1) % 3] : 2, hz = g.h ? g.h[(g.ax + 2) % 3] : 2, pitch = 2 * Math.min(hy, hz);
         if (g.cube) {                                // a corner cube: a solid block with a round hole on each face
           box(2 * hy, 2 * hy, 2 * hy, 'cast');
           [[0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]].forEach(function (v) {
@@ -140,15 +173,7 @@
             if (v[0]) hl.rotation.z = Math.PI / 2; else if (v[2]) hl.rotation.x = Math.PI / 2;
           });
         } else {
-          box(g.len, 2 * hy, 2 * hz, 'alu');
-          for (q = 0; q < Math.round(2 * hz / pitch); q++) {            // the slots: one per 2 cm on the 20 series, one per 4 cm on the 40 series
-            var oz = (q - (Math.round(2 * hz / pitch) - 1) / 2) * pitch;
-            box(g.len - 0.1, 0.03, sw, 'slot', 0, hy + 0.01, oz); box(g.len - 0.1, 0.03, sw, 'slot', 0, -hy - 0.01, oz);
-          }
-          for (q = 0; q < Math.round(2 * hy / pitch); q++) {
-            var oy = (q - (Math.round(2 * hy / pitch) - 1) / 2) * pitch;
-            box(g.len - 0.1, sw, 0.03, 'slot', 0, oy, hz + 0.01); box(g.len - 0.1, sw, 0.03, 'slot', 0, oy, -hz - 0.01);
-          }
+          put(bar(hy, hz, pitch), 'alu').scale.x = g.len;
         }
       } else if (t === 'plate') {
         place(c, g.k, g.sg, g.t, 1);                 // local y away from the face, local z across, local x along
@@ -211,7 +236,7 @@
       } else if (t === 'wheel') {
         place(c, (g.axis + 2) % 3, 1, g.axis, g.end);
         s = spinner(g.end, g.body);
-        if (opts.bare && model('wheel')) model('wheel').slice(0, 3).forEach(function (b) { s.add(new THREE.Mesh(b.geo, over || b.mat)); });      // without its bolts, for a step where they are tightened one by one
+        if (opts.bare && model('wheel')) { model('wheel').slice(0, 3).forEach(function (b) { s.add(new THREE.Mesh(b.geo, over || b.mat)); }); if (!opts.mat) s.add(look.drawn(ink('wheel', 0, 3))); }      // without its bolts, for a step where they are tightened one by one
         if (s.children.length || detail('wheel', s)) { s.scale.set(g.rad / 18, g.rad / 18, (g.fw || g.f) * RB.TIRE_W / 13.5); return grp; }      // the model is the real 145/70-6 tyre, 360 x 135 mm; other sizes are scaled from it
         if (g.f && g.f !== 1) s.scale.setScalar(g.f);         // 8, 10 or 16 inch: the same wheel, scaled
         put(tireGeo, 'rubber', 0, 0, 0, s);
@@ -240,9 +265,11 @@
         stand();
         if (detail(ek)) { /* drawn */ }
         else if (ek === 'duo') {                     // the board, its row of power terminals, the two signal sockets and the cooling plate
-          box(es[0], es[1], 0.2, 'green', 0, 0, 0.6); box(es[0] * 0.96, es[1] * 0.5, 2.2, 'dark', 0, 0.3, 1.8);
-          for (i = 0; i < 6; i++) box(1.1, 1.2, 1.6, 'cast', [-4.1, -2.9, -0.7, 0.7, 2.9, 4.1][i], -es[1] / 2 + 0.7, 1.4);
-          box(2.4, 0.8, 0.8, 'plastic', -1.9, 3.6, 1.1); box(2.4, 0.8, 0.8, 'plastic', 1.2, 3.6, 1.1);
+          box(es[0], es[1], 0.2, 'green', 0, 0, 0.6);
+          box(es[0] * 0.96, es[1] * 0.5, 0.5, 'dark', 0, 0.3, 0.95); for (i = 0; i < 11; i++) box(es[0] * 0.96, 0.14, 1.7, 'dark', 0, 0.3 + (i - 5) * es[1] * 0.048, 2.05);      // the cooling plate and its fins
+          for (i = 0; i < 6; i++) { var tx = [-4.1, -2.9, -0.7, 0.7, 2.9, 4.1][i], ty = -es[1] / 2 + 0.7; box(1.1, 1.2, 1.6, 'cast', tx, ty, 1.4); cylZ(0.36, 0.1, 'steel', tx, ty + 0.12, 2.22); box(0.6, 0.09, 0.04, 'dark', tx, ty + 0.12, 2.28); box(0.7, 0.05, 0.75, 'dark', tx, ty - 0.6, 1.2); }
+          [-1.9, 1.2].forEach(function (q0) { box(2.4, 0.8, 0.8, 'plastic', q0, 3.6, 1.1); for (i = 0; i < 4; i++) box(0.09, 0.09, 0.5, 'steel', q0 - 0.75 + i * 0.5, 3.6, 1.35); });
+          [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q0) { cylZ(0.28, 0.5, 'brass', q0[0] * (es[0] / 2 - 0.35), q0[1] * (es[1] / 2 - 0.35), 0.25, null, hex); cylZ(0.27, 0.16, 'steel', q0[0] * (es[0] / 2 - 0.35), q0[1] * (es[1] / 2 - 0.35), 0.78); });
         } else if (ek === 'start') {                 // the box of the button, its collar and a green cap
           box(es[0], es[1], 4.2, 'grey', 0, 0, 2.1); cylZ(1.45, 0.5, 'steel', 0, 0, 4.45); cylZ(1.15, 1.2, 'green', 0, 0, 5.3);
         } else if (ek === 'relay') {                 // the socket, and the clear relay plugged into it
@@ -306,12 +333,12 @@
         else if (p.kind === 'cyl') { sm.scale.set(p.d / 2, p.len, p.d / 2); if (g.axis === 0) sm.rotation.z = Math.PI / 2; else if (g.axis === 2) sm.rotation.x = Math.PI / 2; }
         else sm.scale.set(p.s[0], p.s[1], p.s[2]);
         if (sm) grp.add(sm);
+        if (sm && !opts.mat) sm.add(look.drawn(inkOf(sm.geometry), true));
         if (p.rot) grp.rotation.set(p.rot[0] * Math.PI / 180, p.rot[1] * Math.PI / 180, p.rot[2] * Math.PI / 180);       // turned at any angle
       } else if (t === 'brace') {                    // a diagonal profile, lying along its own direction, with a pivot joint at each end
         grp.position.set(c[0], c[1], c[2]);
         grp.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(g.dir[0], g.dir[1], g.dir[2]));
-        box(g.len, g.r * 2, g.r * 2, 'alu');
-        box(g.len - 0.6, g.r * 0.5, g.r * 2 + 0.06, 'slot'); box(g.len - 0.6, g.r * 2 + 0.06, g.r * 0.5, 'slot');
+        put(bar(g.r, g.r, g.r * 2), 'alu').scale.x = g.len;
         [1, -1].forEach(function (e) {             // at each end, a joint plate on both sides, bolted through, reaching over onto the profile
           [1, -1].forEach(function (sd) { box(g.r * 3.2, g.r * 1.8, 0.3, 'grey', e * (g.len / 2 - g.r * 0.4), 0, sd * (g.r + 0.15)); });
           cylZ(0.4, g.r * 2 + 0.9, 'steel', e * (g.len / 2 - g.r * 1.1), 0, 0, null, hex);
@@ -352,6 +379,7 @@
           me.userData.own = true; me.matrixAutoUpdate = false;
           me.matrix.makeBasis(new THREE.Vector3().fromArray(q.u), new THREE.Vector3().fromArray(q.v), new THREE.Vector3().fromArray(q.n)).setPosition(q.o[0], q.o[1], q.o[2]);
           if (q.mat === 'clear') me.renderOrder = 4;
+          if (!opts.mat) { var ln = look.lines([ge], true); ln.userData.crowd = 0.25; me.add(look.drawn(ln)); me.children[0].userData.own = true; }
           grp.add(me);
         });
         if (g.win) { var F = g.F, f = new THREE.Group(), wx = (g.win[0] + g.win[2]) / 2, wy = (g.win[1] + g.win[3]) / 2, ww = g.win[2] - g.win[0], wh = g.win[3] - g.win[1];      // the window over the breaker: a frame and a small clear door
@@ -364,7 +392,7 @@
       }
       /* a real roller chain: roller links and pin links in turn, one instanced mesh for each kind */
       function links(g) {
-        var kinds = [model('chain_inner')[0], model('chain_outer')[0]], half = g.n / 2, ims = kinds.map(function (k) { var q = new THREE.InstancedMesh(k.geo, over || k.mat, Math.ceil(half)); grp.add(q); return q; });
+        var kinds = [model('chain_inner')[0], model('chain_outer')[0]], half = g.n / 2, ims = kinds.map(function (k) { var q = new THREE.InstancedMesh(k.geo, over || k.mat, Math.ceil(half)); grp.add(q); if (!opts.mat) grp.add(look.instanced(q, inkOf(k.geo, true))); return q; });
         var o = new THREE.Object3D(), mx = new THREE.Matrix4(), zv = vec(g.axis, 1), xv = new THREE.Vector3(), yv = new THREE.Vector3(), step = g.belt.len / g.n;
         function lay(off) {
           for (var q = 0; q < g.n; q++) {          // a link lies between two pins, so it is set from the places of both
@@ -394,7 +422,7 @@
       }
       return (boltGeos[k] = g);
     }
-    var boltMat = new THREE.MeshStandardMaterial({ color: 0x3b4046, metalness: 0.75, roughness: 0.35, side: THREE.DoubleSide });
+    var boltMat = M(0x3b4046, 0.75, 0.35);
     /* many bolts at once: one instanced mesh for each size. `off` lifts them out of their holes (cm) */
     function bolts(list, off) {
       var by = {}, out = new THREE.Group(), o = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0);
@@ -402,11 +430,12 @@
       Object.keys(by).forEach(function (k) {
         var q = k.split('|'), im = new THREE.InstancedMesh(boltGeo(q[0], +q[1]), boltMat, by[k].length);
         by[k].forEach(function (b, i) { var n = new THREE.Vector3().fromArray(b.n); o.position.set(b.p[0] + b.n[0] * (off || 0), b.p[1] + b.n[1] * (off || 0), b.p[2] + b.n[2] * (off || 0)); o.quaternion.setFromUnitVectors(up, n); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
-        im.castShadow = true; out.add(im);
+        im.castShadow = true; out.add(im); out.add(look.instanced(im, inkOf(im.geometry, true)));
       });
       return out;
     }
     function dispose() {
+      look.dispose(); Object.keys(bars).forEach(function (k) { bars[k].dispose(); });
       Object.keys(boltGeos).forEach(function (k) { boltGeos[k].dispose(); }); boltMat.dispose();
       Object.keys(models).forEach(function (k) { models[k].forEach(function (b) { b.geo.dispose(); }); });
       Object.keys(modelMats).forEach(function (k) { modelMats[k].dispose(); });
@@ -415,6 +444,6 @@
       Object.keys(sprGeo).forEach(function (k) { sprGeo[k].dispose(); });
       Object.keys(tints).forEach(function (k) { tints[k].dispose(); });
     }
-    return { mesh: mesh, dispose: dispose, mat: mat, textSprite: textSprite, bolts: bolts, boltGeo: boltGeo, boltMat: boltMat, model: model };
+    return { mesh: mesh, dispose: dispose, mat: mat, textSprite: textSprite, bolts: bolts, boltGeo: boltGeo, boltMat: boltMat, model: model, look: look, inkOf: inkOf };
   };
 })(window.PICO);
