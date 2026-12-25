@@ -14,7 +14,7 @@
     G.add(marks); G.add(live); G.add(flow);
     var cables = new THREE.Group(); G.add(cables);
     var fxG = new THREE.Group(), fx = null, puffTex = null; G.add(fxG);
-    var spots = [], routes = {};
+    var spots = [], routes = {}, tails = {};
     function mat(hex, o) {
       var k = hex + '|' + (o || '');
       if (mats[k]) return mats[k];
@@ -78,8 +78,8 @@
       var A = store.A, W = store.wire, hands = store.hands && store.hands.on() ? store.hands : null;
       var lab = !hands && W.on && LAB.test(W.view) && store.wireScene ? store.wireScene() : null, dimmed = lab && lab.layer ? {} : null;
       var d = lab && lab.d || store.d;               // "Wire it alone" and "What if" show other wires between the same parts
-      effects(lab && lab.fx, A);
-      if (!d.wires && !W.on) return;
+      effects(lab && lab.fx, A); tails = {};
+      if (!d.wires && !W.on) { if (store.dmm) store.dmm.sync(null); return; }
       if (dimmed) (d.wires || []).forEach(function (w) { if (lab.layers[w.id] && lab.layers[w.id][lab.layer]) dimmed[w.id] = 1; });
       var sim = lab ? (lab.look || dimmed ? { wires: lab.look || {}, dim: dimmed } : null) : !hands && W.on && W.view === 'power' ? E.power(d, W.sw) : null, order = !hands && W.on && W.view === 'build' ? { cur: W.cur } : null, parts = {};
       d.parts.forEach(function (p) { parts[p.id] = p; });
@@ -105,7 +105,8 @@
         if (order && order.cur === w.id) current(w, r, parts, own(w));
       });
       if (W.on && (W.view === 'join' || (lab && lab.spots))) terminals(d, A, lab);
-      if (lab) { [['r', '#e0222b'], ['b', '#2b2f34']].forEach(function (q) { if (lab[q[0]]) needle(lab[q[0]], q[1], q[0] === 'r' ? 1 : -1, A, parts); }); flowing(); }
+      if (lab) { [['r', '#e0222b'], ['b', '#2b2f34']].forEach(function (q) { if (lab[q[0]]) needle(lab[q[0]], q[1], q[0] === 'r' ? 1 : -1, A, parts, q[0]); }); flowing(); }
+      if (store.dmm) store.dmm.sync(lab && lab.dmm || null, tails);
     }
     /* ---------- the current: small arrows that run along the wire, the way the current goes ---------- */
     function arrows(w, r, lab, wait) {
@@ -182,10 +183,14 @@
     }
     var calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     /* a probe of the multimeter, with its point on the terminal */
-    function needle(e, hex, side, A, parts) {
+    function needle(e, hex, side, A, parts, who) {
       var g = A.G[e[0]], at = g && !g.bad && E.place(g, e[1]); if (!at) return;
       var x = E.term(parts[e[0]], e[1]), k = x.fit === 'pin' || x.fit === 'grove' ? 0.55 : 1, me = new THREE.Group(), out = g.ez, n = new THREE.Vector3(out[0], out[1], out[2]).addScaledVector(new THREE.Vector3(at.d[0], at.d[1], at.d[2]), -0.25).addScaledVector(new THREE.Vector3(0, 1, 0), 0.45).addScaledVector(new THREE.Vector3(g.ex[0], g.ex[1], g.ex[2]), 0.42 * side).normalize(), d = [n.x, n.y, n.z], col = mat(hex, 'volt');
       along(geoSleeve, mat('#d5dade', 'metal'), at.p, d, 0, 1.6 * k, 0.07 * k + 0.02, null, me); along(geoSleeve, col, at.p, d, 1.5 * k, 2.1 * k, 0.55 * k, null, me); along(geoSleeve, col, at.p, d, 2 * k, 7.5 * k, 0.36 * k, null, me);
+      if (store.dmm) {                                // the lead is drawn by the multimeter itself (robot-meter.js), from its socket to the tail of the probe
+        var q0 = [0, 1, 2].map(function (j) { return at.p[j] + d[j] * 7.5 * k; }); tails[who] = { tip: at.p, tail: q0, me: me }; along(geoSleeve, col, at.p, d, 7.4 * k, 8.3 * k, 0.2 * k, null, me);
+        me.traverse(function (o) { o.raycast = function () { }; }); marks.add(me); return;
+      }
       var p0 = new THREE.Vector3(at.p[0], at.p[1], at.p[2]), a = p0.clone().addScaledVector(n, 7.4 * k), b = p0.clone().addScaledVector(n, 11 * k), c = b.clone().add(new THREE.Vector3(n.x * 4, -9, n.z * 4 + side * 2).multiplyScalar(k)), pts = [];
       for (var i = 0; i <= 14; i++) { var t = i / 14, u = 1 - t; pts.push([0, 1, 2].map(function (j) { return u * u * a.getComponent(j) + 2 * u * t * b.getComponent(j) + t * t * c.getComponent(j); })); }
       var lead = new THREE.Mesh(tube(pts, 0.15 * k, 6), col); lead.userData.own = true; me.add(lead);

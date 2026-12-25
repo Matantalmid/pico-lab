@@ -14,6 +14,7 @@
   var E = P.robotElec, V = P.robotVolt, B = function (he, en) { return { he: he, en: en }; };
   var ALL = /^(home|power|meter|fault|solo|what|run|ends)$/;
   var L = {
+    live: { volt: 1, beep: 1, ohm: 1 },              // the places of the dial that measure something here
     listT: B('לא רואים את הרכיב? בחרו מהרשימה', 'Cannot see the part? Choose it from the list'),
     /* the list */
     homeH: B('מבינים את החשמל', 'Understand the electricity'), homeT: B('שבעה תרגולים, מהקל לקשה. האחרון הוא המבחן: חיווט של הרובוט בלי עזרה.', 'Seven exercises, from easy to hard. The last one is the test: wiring the robot with no help.'), nextH: B('הבא בתור', 'Next'),
@@ -30,7 +31,8 @@
     sw: { off: B('מחבר XT90', 'XT90 plug'), breaker: B('מפסק ראשי', 'Main breaker'), psu: B('ספק', 'Supply'), estop: B('לחצן חירום', 'Emergency stop'), start: B('לחצן התנעה', 'Start button'), go: B('שלט', 'Remote') },
     sv: { off: [B('מחובר', 'Joined'), B('מנותק', 'Open')], breaker: [B('כבוי', 'Off'), B('מופעל', 'On')], estop: [B('משוחרר', 'Released'), B('לחוץ', 'Pressed')], start: [B('משוחרר', 'Released'), B('לחוץ', 'Held')] }, press: B('לחצו', 'Press'),
     /* meter */
-    meterH: B('מולטימטר', 'Multimeter'), modes: { volt: B('מתח', 'Volts'), beep: B('צפצוף', 'Beep'), ohm: B('התנגדות', 'Resistance') }, modeT: { volt: B('כמה מתח יש בין שתי הנקודות. מודדים כשהרובוט דלוק.', 'How much voltage there is between the two points. Measured with the robot on.'), beep: B('האם שתי הנקודות מחוברות. מודדים רק כשה-XT90 מנותק.', 'Whether the two points are joined. Measured only with the XT90 open.'), ohm: B('כמה קשה לזרם לעבור. מודדים רק כשה-XT90 מנותק.', 'How hard it is for current to pass. Measured only with the XT90 open.') },
+    meterH: B('מולטימטר', 'Multimeter'), modes: { volt: B('מתח', 'Volts'), beep: B('צפצוף', 'Beep'), ohm: B('התנגדות', 'Resistance'), ac: B('מתח חילופין', 'AC volts'), amp: B('זרם', 'Current'), off: B('כבוי', 'Off') },
+    dialT: B('סובבו את החוגה על המולטימטר, או בחרו כאן. לחיצה על המסך שלו מגדילה אותו.', 'Turn the dial on the multimeter, or choose here. A tap on its screen makes it bigger.'), modeT: { off: B('המולטימטר כבוי. סובבו את החוגה אל V⎓ כדי למדוד מתח.', 'The multimeter is off. Turn the dial to V⎓ to measure voltage.'), ac: B('זה מצב למתח חילופין, כמו בשקע בקיר, ולכן הוא מראה כאן 0. ברובוט יש מצבר, והמתח ישר: עברו אל V⎓.', 'This place is for AC, as in a wall socket, so it shows 0 here. The robot has a battery, and its voltage is DC: move to V⎓.'), amp: B('זרם לא מודדים בין שתי נקודות. במצב הזה, עם החוט בשקע 10A, המולטימטר הוא כמו חוט: חוד על פלוס וחוד על מינוס זה קצר. כאן אנחנו מודדים רק מתח, צפצוף והתנגדות.', 'Current is not measured between two points. In this place, with the lead in the 10A socket, the meter is like a wire: one probe on plus and one on minus is a short. Here we measure only volts, the beep and resistance.'), volt: B('כמה מתח יש בין שתי הנקודות. מודדים כשהרובוט דלוק.', 'How much voltage there is between the two points. Measured with the robot on.'), beep: B('האם שתי הנקודות מחוברות. מודדים רק כשה-XT90 מנותק.', 'Whether the two points are joined. Measured only with the XT90 open.'), ohm: B('כמה קשה לזרם לעבור. מודדים רק כשה-XT90 מנותק.', 'How hard it is for current to pass. Measured only with the XT90 open.') },
     red: B('חוד אדום', 'Red probe'), black: B('חוד שחור', 'Black probe'), put: B('לחצו על רכיב, ואז על הדק', 'Tap a part, then a terminal'), pickT: B('לחצו על רכיב במודל כדי להתקרב אליו, ואז על הדק. אפשר גם לבחור הדק מהרשימה.', 'Tap a part on the model to come near, and then a terminal. A terminal can also be chosen from the list.'), far: B('↩ לכל הלוח', '↩ The whole board'), pinT: B('לחיצה על חוד קובעת שרק הוא זז, והשני נשאר במקום.', 'A tap on a probe makes only that one move, and the other one stays.'), clear: B('הרימו את החודים', 'Lift the probes'),
     safe: B('במציאות מודדים עם מתח רק יחד עם איש סגל. האצבעות נשארות מאחורי הטבעת של החוד, והחוד נוגע רק בהדק אחד.', 'In reality measure with power on only together with staff. Keep your fingers behind the ring of the probe, and touch one terminal only.'),
     m: {
@@ -72,6 +74,8 @@
 
   /* ---------- a short beep ---------- */
   var audio = null;
+  /* the soft click of the dial */
+  function tock() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.resume) audio.resume(); var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime; o.type = 'triangle'; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.03); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045); o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.06); } catch (e) { /* no sound here */ } }
   function beep() { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.resume) audio.resume(); var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime; o.type = 'square'; o.frequency.value = 2300; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t + 0.01); g.gain.setValueAtTime(0.05, t + 0.28); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32); o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.34); } catch (e) { /* no sound */ } }
 
   P.robotLab = function (store, h) {
@@ -116,7 +120,7 @@
 
     /* ---------- the multimeter ---------- */
     function read(sound) {
-      var was = S.res; S.res = S.r && S.b ? V.meter(circuit(), sw(), S.mode, S.r, S.b, opt()) : null;
+      var was = S.res; S.res = S.r && S.b && L.live[S.mode] ? V.meter(circuit(), sw(), S.mode, S.r, S.b, opt()) : null;
       if (sound && S.res && S.res.t === 'beep' && S.res.on && !(was && was.t === 'beep' && was.on)) beep();
       return S.res;
     }
@@ -143,6 +147,13 @@
       read(true); check(); h.render();
     }
 
+    /* the screen of the meter. With a probe in the air it shows what a real one does: 0 volts, or no way at all */
+    function screen() {
+      var r = S.res, f = figures(r), v = S.mode === 'volt';
+      return { mode: S.mode, txt: r ? f[0] : v || !L.live[S.mode] ? '0.00' : 'OL', unit: r ? f[1] : v || S.mode === 'ac' ? 'V' : S.mode === 'amp' ? 'A' : 'Ω', v: r && r.t === 'V' ? r.v : 0, err: !!r && r.t === 'live', on: !!r && r.t === 'beep' && r.on, act: S.act, r: S.r, b: S.b };
+    }
+    function dial(m) { S.mode = m; tock(); read(true); check(); h.render(); }
+
     /* ---------- pieces of the panel ---------- */
     function tile(k, on, text, attr, cls) { return '<button type="button" class="lb-tile' + (on ? ' on' : '') + (cls ? ' ' + cls : '') + '" ' + attr + '><small>' + T(k === 'breaker' && !has('breaker') ? L.sw.psu : L.sw[k]) + '</small><b>' + text + '</b></button>'; }
     function switches() {
@@ -168,8 +179,10 @@
     function device() {
       var r = S.res, f = figures(r);
       function slot(k, name) { var e = S[k]; return '<button type="button" class="lb-probe ' + k + (S.act === k ? ' act' : '') + '" data-lact="' + k + '" title="' + T(L.pinT) + '"><i></i><span><small>' + (S.pin === k ? '📌 ' : '') + T(name) + (e ? ' · ' + esc(short(part(e[0]))) : '') + '</small><b>' + (e ? '<bdi>' + esc(T(E.termName(part(e[0]), e[1]))) + '</bdi>' : S.act === k ? T(L.put) : '…') + '</b></span></button>'; }
-      return '<div class="lb-dmm"><div class="lb-lcd' + (r && r.t === 'live' ? ' err' : '') + '" dir="ltr"><b>' + (r ? f[0] : '- - -') + '</b><span>' + (r && r.t === 'live' ? '' : f[1] || (S.mode === 'volt' ? 'V' : S.mode === 'ohm' ? 'Ω' : '')) + '</span>' + (r && r.t === 'beep' && r.on ? '<em>🔊</em>' : '') + '</div><div class="lb-modes">' + ['volt', 'beep', 'ohm'].map(function (m) { return btn('data-lmode="' + m + '"', '<i>' + { volt: 'DC V', beep: '•))', ohm: 'Ω' }[m] + '</i>' + T(L.modes[m]), S.mode === m ? 'lb-m on' : 'lb-m'); }).join('') + '</div>' + slot('r', L.red) + slot('b', L.black) + '</div>' +
-        (r ? '<p class="lb-mean' + (r.t === 'live' ? ' bad' : '') + '">' + T(meaning(r)) + '</p>' : '<p class="muted lb-small">' + T(L.modeT[S.mode]) + '</p>');
+      /* the meter itself stands at the side of the screen (robot-meter.js). Here: what it says in words, and the same dial and probes as buttons */
+      var said = r ? '<b class="lb-val" dir="ltr">' + (r.t === 'live' ? 'Err' : f[0] + (f[1] ? ' ' + f[1] : '')) + (r.t === 'beep' && r.on ? ' 🔊' : '') + '</b> ' : '';
+      return '<div class="lb-dmm"><small class="muted lb-dt">' + T(L.dialT) + '</small><div class="lb-modes">' + ['volt', 'beep', 'ohm'].map(function (m) { return btn('data-lmode="' + m + '"', '<i dir="ltr">' + { volt: 'V⎓', beep: '•))', ohm: 'Ω' }[m] + '</i>' + T(L.modes[m]), S.mode === m ? 'lb-m on' : 'lb-m'); }).join('') + '</div>' + slot('r', L.red) + slot('b', L.black) + '</div>' +
+        (r ? '<p class="lb-mean' + (r.t === 'live' ? ' bad' : '') + '" aria-live="polite">' + said + T(meaning(r)) + '</p>' : '<p class="' + (L.live[S.mode] ? 'muted lb-small' : 'rw-note') + '">' + T(L.modeT[S.mode]) + '</p>');
     }
     /* a board with dozens of pins: the display stays above its long list */
     function many() { return !!store.sel && /^(pico|receiver)$/.test(E.kindOf(part(store.sel) || {})); }
@@ -318,7 +331,7 @@
       if (a('lgo')) { change(function (s) { s.go = +v; }); read(true); check(); h.render(); return true; }
       if (a('lstep')) { goStep(+v); return true; }
       if (a('llay')) { S.layer = v; h.render(); return true; }
-      if (a('lmode')) { S.mode = v; read(true); check(); h.render(); return true; }
+      if (a('lmode')) { dial(v); return true; }
       if (a('lact')) { if (v === 'far') { store.sel = null; h.render(); h.plate(); } else if (v === 'steps') { S.real = null; h.view('build'); } else { S.pin = S.pin === v ? null : v; S.act = v; h.render(); } return true; }
       if (a('ltask')) {
         var ts = tasks(), t = curTask(), i = ts.map(function (x) { return x.key; }).indexOf(t && t.key);
@@ -365,7 +378,7 @@
       html: function (v) { if (v === 'home') return homeHtml(); if (more[v]) return whole() || v === 'ends' ? more[v].html() : '<p class="callout">' + T(L.todo) + '</p>' + h.example(); if (v !== 'power') read(false); return v === 'power' ? powerHtml() : v === 'meter' ? meterHtml() : faultHtml(); },
       has: function (v) { return ALL.test(v); }, name: function (v) { return v === 'home' ? '⚡ ' + T(L.homeH) : ICON[v] + ' ' + title(v); },
       join: function (e) { more.solo.join(e); }, wires: function () { return W.view === 'solo' ? more.solo.wires() : null; }, more: more,
-      click: click, probe: probe,
+      click: click, probe: probe, dial: dial, grab: function (k) { S.pin = S.pin === k ? null : k; S.act = k; h.render(); },
       open: function (v) {
         Object.keys(more).forEach(function (k) { if (k !== v && k === was && more[k].leave) more[k].leave(); }); was = v; memo = null; S.wave = null; S.fx = null;
         if (v === 'home' || more[v]) { W.flash = []; W.sel = null; S.layer = 'all'; if (more[v] && whole()) more[v].open(); else if (v === 'ends') more.ends.open(); return; }
@@ -384,7 +397,7 @@
         if (!whole()) return null;
         if (more[W.view]) return more[W.view].scene(now());
         var r = now(), hunt = W.view === 'fault' && S.hunt, m = W.view !== 'power';
-        return { spots: m, look: m ? null : r.look, amps: m ? null : r.amps, layer: S.layer === 'all' ? null : S.layer, layers: layers(), wave: m ? null : S.wave, r: m ? S.r : null, b: m ? S.b : null, act: S.act, lost: hunt && hunt.end && hunt.x.wire };
+        return { spots: m, look: m ? null : r.look, amps: m ? null : r.amps, layer: S.layer === 'all' ? null : S.layer, layers: layers(), wave: m ? null : S.wave, r: m ? S.r : null, b: m ? S.b : null, act: S.act, lost: hunt && hunt.end && hunt.x.wire, dmm: W.view === 'meter' || hunt ? screen() : null };
       }
     };
   };

@@ -116,6 +116,7 @@
       C.limit(inside ? 1.5 : 2.3, inside ? 560 : 1200, inside ? -70 : 0);
     }
     var partsG = new THREE.Group(), ghostG = new THREE.Group(), marksG = new THREE.Group(), handlesG = new THREE.Group(), measureG = new THREE.Group();
+    var dmm = P.robotMeter ? P.robotMeter(THREE, { kit: kit, store: store, el: el, cam: cam }) : null; store.dmm = dmm;      // the multimeter at the side of the screen
     var wires = P.robotWires(THREE, kit, store); scene.add(wires.group); wires.group.matrixAutoUpdate = false;
     scene.add(partsG); scene.add(ghostG); scene.add(marksG); scene.add(handlesG); scene.add(measureG);
     var ghostOk = new THREE.MeshBasicMaterial({ color: 0x2ecc71, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
@@ -480,7 +481,7 @@
     /* the part of the canvas that no panel covers: its centre and size, as fractions of the canvas */
     function freeArea() {
       var r = el.getBoundingClientRect(), a = { l: r.left, r: r.right, t: r.top, b: r.bottom };
-      document.querySelectorAll(play && play.on() ? '.rp-card, .rp-head' : '.rf-parts, .rf-drawer, .rf-top').forEach(function (e) {
+      document.querySelectorAll(play && play.on() ? '.rp-card, .rp-head' : '.rf-parts, .rf-drawer, .rf-top, .lb-meterbox').forEach(function (e) {
         var q = e.getBoundingClientRect();
         if (e.hidden || q.width < 4 || q.height < 4 || q.right <= a.l || q.left >= a.r || q.bottom <= a.t || q.top >= a.b) return;
         var w = a.r - a.l, h = a.b - a.t, cut = [(q.right - a.l) * h, (a.r - q.left) * h, (q.bottom - a.t) * w, (a.b - q.top) * w], m = Math.min.apply(null, cut);      // cut off the side it takes least from
@@ -865,12 +866,12 @@
       if (went && go) { tired = gap > 62 ? tired + 1 : Math.max(0, tired - 1); if (tired > 24 && weak < 2) { weak++; tired = 0; if (weak === 1) { renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() * 0.7)); size(); } } }
       if (weak > 1 && turned !== bare) { bare = turned; kit.look.show(!bare); }
       if (dirty) renderer.shadowMap.needsUpdate = true;
-      renderer.render(scene, cam); dirty = turned = glow = false; went = go;
+      renderer.render(scene, cam); if (dmm) dmm.render(renderer); dirty = turned = glow = false; went = go;
     }
 
     var last = performance.now();
     function frame(now) {
-      if (!host.isConnected) { wires.dispose(); kit.dispose(); renderer.dispose(); return; }       // the page was left
+      if (!host.isConnected) { if (dmm) dmm.dispose(); wires.dispose(); kit.dispose(); renderer.dispose(); return; }       // the page was left
       var gap = now - last, dt = Math.min(0.05, gap / 1000); last = now;
       if (rig) { jointT += dt; driveStep(dt); spin(); applyJoints(); if (rig.dl !== undefined) steerAt(rig.dl); dirty = true; }
       else if (store.motorDir) {
@@ -882,6 +883,7 @@
       C.tick(now);
       flushDrag();
       if (wires.tick(now)) glow = true;                 // the current runs in the wires
+      if (dmm && dmm.tick(now)) glow = true;
       var t = play && play.tick(now); if (t === 'glow') glow = true; else if (t) dirty = true;
       if (ghostPend) { var ga = ghostPend; ghostPend = null; if (store.tool) showGhost(ga); }
       if (hoverPend) { var ha = hoverPend; hoverPend = null; if (!store.tool && !rig && !Object.keys(ptrs).length) doHover(ha); }
