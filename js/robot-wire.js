@@ -445,7 +445,7 @@
     }
     function html() {
       if (!E.hasElec(store.d)) return '<p>' + T(L.intro) + '</p><p class="muted">' + T(L.how) + '</p><div class="rf-acts">' + btn('data-wact="load"', T(L.load), 'btn') + '</div><p class="muted" style="font-size:.85rem">' + T(L.loadNote) + '</p>' + (store.sel && part(store.sel) && E.kindOf(part(store.sel)) ? joinHtml() : '');
-      if (lab.full()) return '<div class="lb-tabs">' + (W.view === 'home' ? '' : btn('data-wview="home" title="' + T(L.allLabs) + '"', '☰ ' + T(L.allLabs), 'lb-tab lb-all')) + '<b class="lb-name">' + lab.name(W.view) + '</b>' + btn('data-wview="join" aria-label="' + T(L.toWire) + '" title="' + T(L.toWire) + '"', '↩', 'lb-tab lb-out') + '</div>' + lab.html(W.view);
+      if (lab.full()) return '<div class="lb-tabs">' + (W.view === 'home' ? '' : btn('data-wview="home" title="' + T(L.allLabs) + '"', '☰ ' + T(L.allLabs), 'lb-tab lb-all')) + '<b class="lb-name">' + lab.name(W.view) + '</b>' + lab.sound() + btn('data-wview="join" aria-label="' + T(L.toWire) + '" title="' + T(L.toWire) + '"', '↩', 'lb-tab lb-out') + '</div>' + lab.html(W.view);
       return '<div class="chips rw-views">' + Object.keys(L.views).map(function (v) { return btn('data-wview="' + v + '"', T(L.views[v]), 'chip' + (W.view === v || (v === 'home' && lab.has(W.view)) ? ' on' : '')); }).join('') + '</div>' + ({ join: joinHtml, build: buildHtml, code: codeHtml }[W.view] || function () { return lab.html(W.view); })();
     }
 

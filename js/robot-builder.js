@@ -871,7 +871,7 @@
 
     var last = performance.now();
     function frame(now) {
-      if (!host.isConnected) { if (dmm) dmm.dispose(); wires.dispose(); kit.dispose(); renderer.dispose(); return; }       // the page was left
+      if (!host.isConnected) { if (P.robotSound) P.robotSound.quiet(); if (dmm) dmm.dispose(); wires.dispose(); kit.dispose(); renderer.dispose(); return; }       // the page was left
       var gap = now - last, dt = Math.min(0.05, gap / 1000); last = now;
       if (rig) { jointT += dt; driveStep(dt); spin(); applyJoints(); if (rig.dl !== undefined) steerAt(rig.dl); dirty = true; }
       else if (store.motorDir) {
@@ -880,6 +880,7 @@
         spin(); dirty = true;
       }
       else if (store.run) { jointT += dt; theta += dt * 3.2; spin(); applyJoints(); dirty = true; }
+      if (P.robotSound) P.robotSound.frame(store.wire.on ? store.motorDir : null, store.wireLab && store.wireLab.stall());
       C.tick(now);
       flushDrag();
       if (wires.tick(now)) glow = true;                 // the current runs in the wires

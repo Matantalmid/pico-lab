@@ -163,7 +163,7 @@
     checks: B('בדיקות', 'checks'), check1: B('בדיקה אחת', '1 check'), last: B('עברתם את המבחן. עכשיו אפשר לגשת לכבלים האמיתיים, עם הרשימה מ"שלב אחרי שלב" ועם איש סגל.', 'You passed the test. Now go to the real wires, with the list from "Step by step" and with staff.')
   };
   P.robotSolo = function (cx) {
-    var S = cx.S, W = cx.W, T = cx.T, esc = cx.esc, btn = cx.btn, store = cx.store, h = cx.h, saved = cx.saved, g = null;
+    var S = cx.S, W = cx.W, T = cx.T, esc = cx.esc, btn = cx.btn, store = cx.store, h = cx.h, saved = cx.saved, g = null, snd = P.robotSound;
     saved.s = saved.s || {};
     function live() { if (g && g.base !== store.d) g = null; return g; }
     function name(w) { return esc(T(E.endName(g.d, w.a))) + ' ⇄ ' + esc(T(E.endName(g.d, w.b))); }
@@ -181,25 +181,26 @@
     function changed() { g.res = null; g.wrong = null; g.open = {}; cx.forget(); store0(); }
     function join(e) {
       if (!live() || g.done) return; g.say = null; S.fx = null; W.sel = null;
-      if (!W.from) { W.from = e; W.via = []; if (store.sel) { store.sel = null; h.render(); h.top(); h.plate(); } else h.render(); return; }
-      if (W.from[0] === e[0] && W.from[1] === e[1]) { W.from = null; h.render(); return; }
+      if (!W.from) { snd.play('pick'); W.from = e; W.via = []; if (store.sel) { store.sel = null; h.render(); h.top(); h.plate(); } else h.render(); return; }
+      if (W.from[0] === e[0] && W.from[1] === e[1]) { snd.play('pull'); W.from = null; h.render(); return; }
       var by = {}, no = E.joinError(g.d, W.from, e), full = [W.from, e].some(function (q) { g.d.parts.forEach(function (p) { by[p.id] = p; }); return g.d.wires.filter(function (w) { return [w.a, w.b].some(function (x) { return x[0] === q[0] && x[1] === q[1]; }); }).length >= E.maxOf(by[q[0]], q[1]); });
-      if (no || full) { g.say = no || L.full; W.from = null; h.render(); return; }
-      var w = E.addWire(g.d, W.from, e); tidy(g.d, g.base); W.from = null; W.sel = w.id; changed(); h.render(); h.top();
+      if (no || full) { snd.play('no'); g.say = no || L.full; W.from = null; h.render(); return; }
+      var w = E.addWire(g.d, W.from, e); snd.play('join'); tidy(g.d, g.base); W.from = null; W.sel = w.id; changed(); h.render(); h.top();
       if (store.sel) { store.sel = null; h.render(); h.plate(); }
     }
-    function drop(id) { g.d.wires = g.d.wires.filter(function (w) { return w.id !== id || w.given; }); W.sel = null; g.say = null; S.fx = null; changed(); h.render(); }
+    function drop(id) { snd.play('pull'); g.d.wires = g.d.wires.filter(function (w) { return w.id !== id || w.given; }); W.sel = null; g.say = null; S.fx = null; changed(); h.render(); }
     function check() {
       g.n++; g.say = null; g.open = {}; W.sel = null; W.from = null; store.sel = null; g.res = judge(g.base, g.lv, g.d); S.fx = null;
-      if (g.res.burn) { var ids = []; g.res.bad.forEach(function (c) { if (BURNS[c.key]) c.ids.forEach(function (i) { if (ids.indexOf(i) < 0 && E.kindOf(g.base.parts.filter(function (p) { return p.id === i; })[0]) !== 'battery') ids.push(i); }); }); S.fx = { t: performance.now(), smoke: ids.slice(0, 3) }; }
+      if (g.res.burn) { var ids = []; g.res.bad.forEach(function (c) { if (BURNS[c.key]) c.ids.forEach(function (i) { if (ids.indexOf(i) < 0 && E.kindOf(g.base.parts.filter(function (p) { return p.id === i; })[0]) !== 'battery') ids.push(i); }); }); S.fx = { t: performance.now(), smoke: ids.slice(0, 3) }; snd.play('spark'); snd.play('sizzle', 0.2); }
+      snd.play(g.res.good ? 'win' : 'no', g.res.burn ? 0.7 : 0);
       if (g.res.good) { g.done = true; saved.s[g.lv] = Math.max(saved.s[g.lv] || 0, g.help ? 1 : 2); delete saved.o; S.sw = V.stand(g.d, {}); } else store0();
       cx.keep(); cx.forget(); h.render(); h.top(); h.plate();
     }
     function show() {
       g.help++; g.res = null; g.open = {}; S.fx = null; W.from = null; store.sel = null; var r = help(g.base, store.A.G, g.lv, g.d);
       if (!r) return check();
-      if (r.wrong) { g.wrong = r.wrong.id; W.sel = r.wrong.id; g.say = L.wrong; h.render(); h.top(); h.focusWire(r.wrong.id); return; }
-      var w = E.addWire(g.d, r.add[0], r.add[1]); tidy(g.d, g.base); changed(); W.sel = w.id; g.say = L.added; h.render(); h.top(); h.focusWire(w.id);
+      if (r.wrong) { snd.play('no'); g.wrong = r.wrong.id; W.sel = r.wrong.id; g.say = L.wrong; h.render(); h.top(); h.focusWire(r.wrong.id); return; }
+      var w = E.addWire(g.d, r.add[0], r.add[1]); snd.play('join'); tidy(g.d, g.base); changed(); W.sel = w.id; g.say = L.added; h.render(); h.top(); h.focusWire(w.id);
     }
     function listHtml() {
       var o = rest(), ls = levels(store.d), first = ls.filter(function (l) { return !saved.s[l.k]; })[0];

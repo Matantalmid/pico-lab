@@ -53,13 +53,15 @@
     good: B('קצה מצוין!', 'An excellent end!'), out: B('החוט יצא', 'The wire came out'), torn: B('החוט נקרע', 'The wire broke'), stay: B('החוט מחזיק, אבל הקצה לא טוב', 'The wire holds, but the end is not good'), again: B('לחתוך ולנסות שוב', 'Cut and try again'), next: B('לקצה הבא', 'To the next end'), see: B('כך נראה קצה טוב:', 'This is what a good end looks like:'), fin: B('יש לכם ידיים טובות. בסדנה מתחילים על חתיכת חוט מיותרת, ורק אז על הכבלים של הרובוט.', 'You have good hands. In the workshop start on a spare piece of wire, and only then on the wires of the robot.')
   };
   P.robotEnds = function (cx) {
-    var S = cx.S, W = cx.W, T = cx.T, btn = cx.btn, store = cx.store, h = cx.h, saved = cx.saved, g = null, view = null, press = null;
+    var S = cx.S, W = cx.W, T = cx.T, btn = cx.btn, store = cx.store, h = cx.h, saved = cx.saved, g = null, view = null, press = null, snd = P.robotSound;
     saved.e = saved.e || {};
     function count(e) { var sh = E.shopping(store.d, store.A.G).ends, n = 0; Object.keys(sh).forEach(function (k) { if (e.fits.indexOf(k.split('|')[0]) >= 0) n += sh[k]; }); return n; }
     function begin(e) { g = { e: e, i: 0, r: { awg: null, mm: 4, tube: null, crimp: 0, crimp2: 0, depth: 0, heat: 0, shrink: 0 }, say: null, side: 0, done: null, t: 0 }; }
     function step() { return g.e.steps[g.i]; }
     function next() { g.i++; g.say = null; if (step() === 'heat' && !g.r.tube) g.i++; if (g.i >= g.e.steps.length) finish(); }
-    function finish() { g.done = verdict(g.e, g.r); if (g.done.good) { saved.e[g.e.k] = 1; cx.keep(); } }
+    function finish(k) {
+      var v = verdict(g.e, g.r); if (k !== 'shrink') snd.play(v.holds ? 'thud' : v.faults[0].k === 'nick' ? 'snap' : 'pop'); snd.play(v.good ? 'win' : 'no', k === 'shrink' ? 0.1 : 0.45);
+      g.done = v; if (g.done.good) { saved.e[g.e.k] = 1; cx.keep(); } }
 
     /* ---------- the close-up ---------- */
     var CY = 215;
@@ -169,16 +171,16 @@
     /* ---------- holding a button ---------- */
     var raf = 0, last = 0;
     function start(k) { press = { k: k }; last = performance.now(); g.t = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
-    function stop() { if (!press) return; var k = press.k; press = null; cancelAnimationFrame(raf); if (g && !g.done && W.view === 'ends') { if (k === 'pull') g.t = 0; paint(); } }
+    function stop() { if (!press) return; var k = press.k; press = null; snd.hold(null); cancelAnimationFrame(raf); if (g && !g.done && W.view === 'ends') { if (k === 'pull') g.t = 0; paint(); } }
     function tick(now) {
-      if (!press || !g || W.view !== 'ends' || !W.on) { press = null; return; }
+      if (!press || !g || W.view !== 'ends' || !W.on) { press = null; snd.hold(null); return; }
       var dt = Math.min(0.08, (now - last) / 1000), r = g.r, v, end = false; last = now; g.t += dt;
-      if (press.k === 'crimp') { var q = g.side ? 'crimp2' : 'crimp'; r[q] = Math.min(1, r[q] + dt / 1.5); v = r[q]; end = v >= 1; }
-      else if (press.k === 'heat') { r.heat = Math.min(1.2, r.heat + dt / 3.4); v = r.heat / 1.2; var s = document.querySelector('.le [data-le="say"]'); if (s) s.innerHTML = '<b>' + T(L.warm[r.heat < 0.12 ? 0 : r.heat < 0.6 ? 1 : r.heat <= 0.95 ? 2 : 3]) + '</b>'; end = r.heat >= 1.2; }
-      else if (press.k === 'shrink') { r.shrink = Math.min(1, r.shrink + dt / 1.6); v = r.shrink; end = v >= 1; }
-      else { v = Math.min(1, g.t / 1.3); end = v >= 1 || (v > 0.45 && !verdict(g.e, r).holds); }
+      if (press.k === 'crimp') { var q = g.side ? 'crimp2' : 'crimp'; var c = Math.floor(r[q] * 9); r[q] = Math.min(1, r[q] + dt / 1.5); v = r[q]; end = v >= 1; if (end) snd.play('crimped'); else if (Math.floor(v * 9) > c) snd.play('ratchet'); }
+      else if (press.k === 'heat') { r.heat = Math.min(1.2, r.heat + dt / 3.4); v = r.heat / 1.2; snd.hold('solder', r.heat < 0.12 ? 0 : v); var s = document.querySelector('.le [data-le="say"]'); if (s) s.innerHTML = '<b>' + T(L.warm[r.heat < 0.12 ? 0 : r.heat < 0.6 ? 1 : r.heat <= 0.95 ? 2 : 3]) + '</b>'; end = r.heat >= 1.2; }
+      else if (press.k === 'shrink') { r.shrink = Math.min(1, r.shrink + dt / 1.6); v = r.shrink; end = v >= 1; snd.hold('gun', v); }
+      else { v = Math.min(1, g.t / 1.3); snd.hold('strain', v); end = v >= 1 || (v > 0.45 && !verdict(g.e, r).holds); }
       var bar = document.querySelector('.le [data-le="bar"] i'); if (bar) bar.style.width = Math.round(v * 100) + '%';
-      if (end) { var k = press.k; press = null; if (k === 'pull') { g.t = 0; var w = verdict(g.e, r); if (w.holds && g.e.steps[g.i + 1] === 'heat' && r.tube) next(); else finish(); } else if (k === 'shrink') finish(); paint(); return; }
+      if (end) { var k = press.k; press = null; snd.hold(null); if (k === 'pull') { g.t = 0; var w = verdict(g.e, r); if (w.holds && g.e.steps[g.i + 1] === 'heat' && r.tube) { snd.play('thud'); next(); } else finish(k); } else if (k === 'shrink') finish(k); paint(); return; }
       paint(false); raf = requestAnimationFrame(tick);
     }
     function pd(e) { var b = e.target.closest && e.target.closest('[data-leh]'); if (!b || !g) return; e.preventDefault(); start(b.getAttribute('data-leh')); }
@@ -196,12 +198,13 @@
       open: function () { g = null; press = null; unmount(); }, leave: function () { g = null; press = null; unmount(); }, scene: function () { return null; },
       click: function (b) {
         var v = b.getAttribute('data-lee'); if (v) { begin(ENDS.filter(function (e) { return e.k === v; })[0]); paint(); h.top(); return true; }
-        if ((v = b.getAttribute('data-len'))) { if (!g) return true; if (NOTCH.indexOf(v) < NOTCH.indexOf(g.e.awg)) { g.say = L.big; } else { g.r.awg = v; next(); } paint(); return true; }
-        if ((v = b.getAttribute('data-let'))) { if (!g) return true; g.r.tube = v === 'yes'; next(); paint(); return true; }
+        if ((v = b.getAttribute('data-len'))) { if (!g) return true; if (NOTCH.indexOf(v) < NOTCH.indexOf(g.e.awg)) { g.say = L.big; snd.play('no'); } else { g.r.awg = v; snd.play('metal'); next(); } paint(); return true; }
+        if ((v = b.getAttribute('data-let'))) { if (!g) return true; g.r.tube = v === 'yes'; if (g.r.tube) snd.play('slide'); next(); paint(); return true; }
         if (b.hasAttribute('data-leh')) return true;
         v = b.getAttribute('data-le1'); if (!v) return false;
         if (v === 'all') { g = null; paint(); h.top(); return true; }
         if (!g) return true;
+        if (step() === 'strip') snd.play('strip'); else if (step() === 'push') snd.play('lever');
         if (step() === 'crimp' && g.e.k === 'splice' && !g.side) { g.side = 1; g.say = null; } else next();
         paint(); return true;
       },

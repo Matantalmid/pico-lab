@@ -99,23 +99,27 @@
     fin: B('עברתם על כל הטעויות. עכשיו אתם יודעים ממה להיזהר, ולמה.', 'You went over all the mistakes. Now you know what to be careful of, and why.')
   };
   P.robotWhat = function (cx) {
-    var S = cx.S, W = cx.W, T = cx.T, btn = cx.btn, store = cx.store, h = cx.h, saved = cx.saved, g = null, pool = null, timer = 0;
+    var S = cx.S, W = cx.W, T = cx.T, btn = cx.btn, store = cx.store, h = cx.h, saved = cx.saved, g = null, pool = null, timer = 0, snd = P.robotSound;
     saved.w = saved.w || {};
     function cases() { if (!pool || pool.d !== store.d) pool = { d: store.d, l: list(store.d) }; return pool.l; }
     function live() { if (g && cases().indexOf(g.x) < 0) { clearTimeout(timer); g = null; } return g; }
     function design() { if (!live()) return null; var m = g.x.m; return g.step === 'told' ? m.after : g.step === 'ask' && (m.gone || g.x.k === 'bigfuse') ? store.d : m.d; }
     function stand() { var m = g.x.m, end = g.step === 'told' || (g.step === 'run' && !m.spark && !m.stuck); S.sw = V.stand(design(), end ? m.to : m.from, { prog: g.x.prog }); S.lastGo = S.sw.go; S.wave = null; W.jump = false; cx.forget(); }
     function look() { var m = g.x.m, p = (m.spark || m.smoke || [])[0] || m.stuck || m.air; if (p) h.focusPart(p); else if (m.mark && store.d.wires.some(function (w) { return w.id === m.mark[0]; })) h.focusWire(m.mark[0]); else h.plate(); }
-    function pick(x) { clearTimeout(timer); g = { x: x, step: 'ask', guess: null }; S.fx = null; store.sel = null; W.sel = null; stand(); h.render(); h.top(); look(); }
+    /* what is heard when the switches or the circuit change by themselves */
+    function then(fn) { var s0 = S.sw, r0 = cx.now(); fn(); snd.turn(design(), { s: s0, r: r0 }, { s: S.sw, r: cx.now() }); }
+    function pick(x) { clearTimeout(timer); snd.quiet(); g = { x: x, step: 'ask', guess: null }; S.fx = null; store.sel = null; W.sel = null; stand(); h.render(); h.top(); look(); }
     function run(i) {
-      var m = g.x.m; if (i !== null) g.guess = i; g.step = 'run'; stand();
+      var m = g.x.m; if (i !== null) g.guess = i; else { snd.quiet(); g.step = 'ask'; stand(); }
+      then(function () { g.step = 'run'; stand(); });
+      if (m.gone) snd.play('snap'); if (m.air) snd.play('radioOff'); if (m.spark) { snd.play('spark', 0.04); snd.play('spark', 0.92); } if (m.smoke) snd.play('sizzle', 0.25); if (m.hot && !m.short) snd.play('cook', 0.1);
       S.fx = { t: performance.now(), smoke: m.smoke, hot: m.hot, spark: (m.spark || []).concat(m.short && m.pop ? m.pop : []) };
       var me = g, wait = m.stuck || m.melt ? 3800 : m.smoke || m.spark ? 2700 : 1600; h.render(); h.top();
       if (m.stuck) h.plate();
       timer = setTimeout(function () { if (g !== me || g.step !== 'run' || W.view !== 'what' || !W.on) return; tell(); }, wait);
     }
     function tell() {
-      var m = g.x.m; g.step = 'told'; stand(); S.fx = { t: performance.now() - 2500, end: true, smoke: m.smoke, dead: m.dead, pop: m.pop };
+      var m = g.x.m; if (m.pop) snd.play('blow'); then(function () { g.step = 'told'; stand(); }); snd.play(g.guess === g.x.c.a ? 'good' : 'so', 0.75); S.fx = { t: performance.now() - 2500, end: true, smoke: m.smoke, dead: m.dead, pop: m.pop };
       saved.w[g.x.k] = Math.max(saved.w[g.x.k] || 0, g.guess === g.x.c.a ? 2 : 1); cx.keep(); h.render(); h.top();
       if (m.pop && !m.short) h.focusPart(m.pop[0]); else if (m.spin || m.gone || m.air || g.x.k === 'no' || m.short) h.plate();
     }
@@ -142,7 +146,7 @@
         var v = b.getAttribute('data-lwc'); if (v) { pick(cases().filter(function (x) { return x.k === v; })[0]); return true; }
         if ((v = b.getAttribute('data-lwg')) !== null) { if (live() && g.step === 'ask') run(+v); return true; }
         v = b.getAttribute('data-lw'); if (!v) return false;
-        if (v === 'all') { clearTimeout(timer); g = null; S.fx = null; S.sw = V.stand(store.d, {}); cx.forget(); h.render(); h.top(); h.plate(); }
+        if (v === 'all') { clearTimeout(timer); snd.quiet(); g = null; S.fx = null; S.sw = V.stand(store.d, {}); cx.forget(); h.render(); h.top(); h.plate(); }
         else if (v === 'again' && live()) { look(); run(null); }
         return true;
       }

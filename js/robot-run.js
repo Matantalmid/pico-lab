@@ -108,7 +108,7 @@
     tasks: B('נסו בעצמכם', 'Try it yourself'), task: B('ניסיון', 'Try'), of: B('מתוך', 'of'), next: B('לניסיון הבא', 'To the next one'), all: B('ניסיתם הכול. עכשיו אתם יודעים מה הרובוט "חושב" בכל רגע.', 'You tried everything. Now you know what the robot "thinks" at every moment.'), full: B('לתוכנית המלאה', 'To the full program'), led: B('נורית ב-Pico', 'Light on the Pico'), drag: B('גררו את העיגול. אפשר גם עם חיצי המקלדת.', 'Drag the circle. The arrow keys work too.')
   };
   P.robotRun = function (cx) {
-    var S = cx.S, W = cx.W, T = cx.T, esc = cx.esc, btn = cx.btn, store = cx.store, h = cx.h, saved = cx.saved, g = null, timer = 0, then = 0;
+    var S = cx.S, W = cx.W, T = cx.T, esc = cx.esc, btn = cx.btn, store = cx.store, h = cx.h, saved = cx.saved, g = null, timer = 0, then = 0, snd = P.robotSound;
     saved.r = saved.r || {};
     function make() {
       var l = loop(store.d, store.A, T); g = l && { base: store.d, l: l, s: Sim(l.map), mem: {}, ts: tasks(l.map), slow: false, line: null, sig: '', ran: [], at: 0, ok: null, lang: T(L.h), out: null };
@@ -162,7 +162,10 @@
       var set = {}; ran.forEach(function (k) { set[k] = 1; }); var key = Object.keys(set).join(); if (key !== g.set) { g.set = key; mark(set); }
       after();
     }
-    function watch() { var c = cur(); if (c && !g.ok && c.ok(g.s, g.mem)) { g.ok = c.k; saved.r[c.k] = 1; cx.keep(); g.fresh = 1; } }
+    function watch() {
+      if (!!g.s.ready !== !!g.lit) { g.lit = !!g.s.ready; snd.play(g.lit ? 'wake' : 'sleep', 0.05); }       // the light on the Pico: the program lets it drive, or stopped by itself
+      var c = cur(); if (c && !g.ok && c.ok(g.s, g.mem)) { g.ok = c.k; saved.r[c.k] = 1; cx.keep(); g.fresh = 1; snd.play('good', 0.35); }
+    }
     function after() {
       watch(); if (g.fresh) { g.fresh = 0; put('task', taskHtml()); }
       put('now', T(L.why[mood()])); put('pins', pinRows());
@@ -198,7 +201,7 @@
       leave: function () { clearInterval(timer); timer = 0; store.motorPhase = null; g = null; },
       scene: function (r) { return { look: r.look, amps: r.amps }; },
       click: function (b) {
-        var v = b.getAttribute('data-lrs'); if (v) { g.s[v] = !g.s[v]; b.classList.toggle('on', g.s[v]); b.querySelector('b').textContent = T(v === 'on' ? (g.s.on ? L.on : L.off) : g.s.arm ? L.armed : L.safe); return true; }
+        var v = b.getAttribute('data-lrs'); if (v) { g.s[v] = !g.s[v]; snd.play(v === 'arm' ? 'flip' : g.s.on ? 'radioOn' : 'radioOff'); b.classList.toggle('on', g.s[v]); b.querySelector('b').textContent = T(v === 'on' ? (g.s.on ? L.on : L.off) : g.s.arm ? L.armed : L.safe); return true; }
         if ((v = b.getAttribute('data-lrl'))) { g.line = g.line === +v ? null : +v; var n = node('code'); if (n) { n.innerHTML = codeHtml(); g.set = ''; } return true; }
         if ((v = b.getAttribute('data-lrv'))) { var q = v.split('|'), s = g.s; if (q[0] === 'max') s.max = Math.round(Math.max(0.1, Math.min(1, s.max + 0.1 * q[1])) * 10) / 10; else { var rs = [0.005, 0.01, 0.02, 0.05, 0.1]; s.ramp = rs[Math.max(0, Math.min(4, rs.indexOf(s.ramp) + +q[1]))]; } var p = panel(); h.render(); panel(p); return true; }
         if ((v = b.getAttribute('data-lrt'))) { if (v === 'next') { var i = g.ts.indexOf(cur()), nx = g.ts.slice(i + 1).concat(g.ts.slice(0, i)).filter(function (t) { return !saved.r[t.k]; })[0]; v = nx ? nx.k : g.task; } g.task = v; g.ok = null; g.mem = {}; h.render(); h.top(); return true; }

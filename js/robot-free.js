@@ -421,6 +421,7 @@
     }
     function kindOfElec(p) { return P.robotElec.kindOf(p); }
     /* ---------- the wiring tab (robot-wire.js) ---------- */
+    P.robotSound.use({ ui: function () { return ui; }, saveUi: function (u) { ls('pico.robot.ui', u); } });
     var wirePanel = P.robotWirePanel(store, {
       render: function () { render(); }, hint: function (t, ok) { store.hint(t, ok); }, wiring: function () { if (view) view.wiring(); },
       lab: function () { return (ls('pico.robot') || {}).lab; }, saveLab: function (x) { var cur = ls('pico.robot') || {}; cur.lab = x; ls('pico.robot', cur); },
